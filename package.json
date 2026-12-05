@@ -1,0 +1,12 @@
+{
+  "name": "divide-and-conquer",
+  "private": true,
+  "type": "module",
+  "description": "Divide And Conquer: a three-sided campaign RTS built from Operation Falcon Sweep",
+  "scripts": {
+    "check": "node tools/check.mjs divide-and-conquer.html"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
