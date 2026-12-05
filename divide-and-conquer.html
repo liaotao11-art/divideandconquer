@@ -6991,10 +6991,10 @@ function blueSees(r){
   if(S.seen) return S.seen.has(r.id);
   return computeSeen(r);
 }
-function computeSeen(r){
+function computeSeen(r, sensors){
   // inside a J-16D's cover, each of your radars only holds it from inside its burn-through range
   const J = r.jamBy ? S.byId.get(r.jamBy) : null;
-  for(const [u, R5] of (S.sensors || blueSensors())){
+  for(const [u, R5] of (sensors || S.sensors || blueSensors())){
     const dx = u.x - r.x, dy = u.y - r.y, R1 = R5*1.3;
     if(dx > R1 || dx < -R1 || dy > R1 || dy < -R1) continue;
     const d = Math.sqrt(dx*dx + dy*dy);
@@ -7016,6 +7016,61 @@ function blueSensors(){
     if(R5) L.push([u, R5]);
   }
   return L.sort((a,b)=>b[1]-a[1]);
+}
+/* ---- a picture for every side. Blue's is the one above (S.seen). Any other side's is built the same way from its own radars
+   (S.pic[side]), and only when there are three sides: a two-sided battle builds nothing extra. */
+// a unit's own radar's range against the 5 m² the ranges are given for, by the convention of the AI that flies it: a Blue
+// jet's is its T.radar, a Red jet's its T.rdrX (65 where a type gives none), a ship's SHIP_RADAR, a radar plane's T.det or T.aewR
+function radarOf(u){
+  const T = u.T;
+  if(T.det) return T.det;
+  if(T.aewR) return T.aewR;
+  if(T.fighter) return doctrineOf(u) === 'red' ? (T.rdrX || 65) : (T.radar || 0);
+  if(T.ship) return SHIP_RADAR[u.type] || 0;
+  return 0;
+}
+// every radar of this side with its 5 m² range, the longest first: a fighter's own set, a ship's, a radar plane's
+function sensorsOf(side){
+  if(side === 'blue') return blueSensors();
+  const L = [];
+  for(const u of S.units){
+    if(!u.alive || u.side !== side) continue;
+    if(u.T.rdr && !u.on) continue;
+    const R5 = radarOf(u) * (u.radarOut ? SHIP_DMG.radar : 1);
+    if(R5) L.push([u, R5]);
+  }
+  return L.sort((a,b)=>b[1]-a[1]);
+}
+// the pictures of the sides other than Blue, rebuilt every step, with Blue's S.seen taking in the other hostile sides' units
+function buildPictures(){
+  for(const sd of sidesOn()){
+    const sensors = sd === 'blue' ? S.sensors : sensorsOf(sd);
+    const seen = sd === 'blue' ? S.seen : new Set();
+    if(sd !== 'blue') S.pic[sd] = {sensors, seen};
+    for(const r of S.units){
+      if(!r.alive || !hostile(sd, r)) continue;
+      if(sd === 'blue' && r.side === 'red') continue;               // Blue's picture of Red is built above, by its own rules
+      if(sd === 'red' && r.side === 'blue') continue;               // and Red's of Blue is its command's (redSees)
+      if(computeSeen(r, sensors)) seen.add(r.id);
+    }
+  }
+}
+// does this side have this unit on its picture? Its own units, always.
+function seenBy(side, r){
+  if(r.side === side) return true;
+  if(side === 'blue' && r.side === 'red') return blueSees(r);
+  if(side === 'red' && r.side === 'blue') return redSees(r);
+  const P = S.pic && S.pic[side];
+  return !!(P && P.seen.has(r.id));
+}
+// a shooter's track on a target, any two hostile units: 1 = firing quality off its own radar, 0.6 = cued off its side's picture,
+// 0 = none. (Red's jets against Blue's keep their own rules, redTrack, with the VHF ground control and stealth.)
+function trackOf(rf, b){
+  if(rf.side === 'red' && b.side === 'blue') return redTrack(rf, b);
+  const R5 = radarOf(rf) || 65;
+  const J = b.jamBy ? S.byId.get(b.jamBy) : null, jf = J ? jamM(rf, J) : 1, d = dist(rf, b);
+  if(d <= R5*1.3*jf && d <= radarR(R5, b, rf) * jf) return 1;
+  return seenBy(rf.side, b) ? 0.6 : 0;
 }
 // returns 0 = no track, 1 = firing-quality, 0.6 = GCI-cued only (degraded)
 function redTrack(rf, b){
@@ -7348,6 +7403,8 @@ function buildCaches(){
   S.sensors = blueSensors();
   S.seen = new Set();
   for(const r of S.units){ if(r.alive && r.side==='red' && (r.T.ship || (r.jamming && r.fixed) || computeSeen(r))) S.seen.add(r.id); }
+  S.pic = {blue:{sensors:S.sensors, seen:S.seen}};
+  if(sidesOn().length > 2) buildPictures();                  // three sides: each has its own picture of the other two
   // the false contacts are on the picture of the side they were painted for; what your fighters, the
   // island's and Japan's, and the island's batteries look for targets among: their aircraft and the
   // false ones on your picture
@@ -10300,8 +10357,9 @@ function stepBlueCmd(){
 }
 function plotted(u){
   if(u.tutShow) return true;
-  if(!redPlay()) return u.side !== 'red' || !S.seen || S.seen.has(u.id);
+  if(!redPlay()) return u.side === 'blue' || !S.seen || S.seen.has(u.id);
   if(u.side === 'red') return true;
+  if(u.side === 'grey') return seenBy('red', u);
   const fired = S.t - (u.firedT == null ? -99 : u.firedT);
   if(u.T.sub) return !!u.hunt || fired < 5;
   if(u.T.cdb || u.T.mlrs || u.T.owal) return fired < gndMove(u);
