@@ -1,6 +1,11 @@
 # Phase 1 plan: the level loader and objectives
 
-**Status: DRAFT, waiting for the designer's OK.** The game file is unchanged since Phase 0.
+**Status: APPROVED.** The designer's answers to §7:
+1. Real regions, no stand-ins.
+2. Retire One battle and the Five-day war from the menus now (step 6). The tutorial and training range stay.
+3. AI personalities come in Phase 3 with the Grey commander.
+4. The new hold-the-air rule, for every level: you hold the air over a zone in a minute when at least one of your aircraft is there and yours outnumber all hostile aircraft there more than two to one. The old Taiwan war keeps its rule until it becomes Level 11 (Phase 5), so the golden traces hold.
+5. A kill count ends at the kill that meets it.
 
 **Delivers (outline, build plan):** a `LEVELS` table, forces placed from data, an objective evaluator.
 **Gate:** Blue 1 (*First Contact*) and Red 1 (*Southwest Corner*) play from start to finish.
@@ -142,7 +147,7 @@ Each step is a small edit. After each one: `node tools/check.mjs`, `t07` exact (
 | 3 | **Loader.** `LEVELS` (B1, R1); the book-name → `TYPE` table; `levelStart`; start forces from `FORCES.oob` with counts checked; level bases; the carrier's deck for its jets | new code beside `labBuild`; `homeDeck`, Red's return to base | `t14-levels`: each level builds the right units in the right places, with no Taiwan war left in `S` |
 | 4 | **Waves and the computer's orders.** `stepLevelWaves`; the PLACEHOLDER level AI | new; hooked in `stepBody` | `t14`: the waves arrive on time and go for their zone; the AI's jets fight and go home |
 | 5 | **Objectives.** `S.obj`, `stepObjectives`, the four types, the zone air counter; the end of the level; `battleResult` | new; `endGame`, `battleResult` | `t14`: scripted wins and losses for each objective type end the level correctly |
-| 6 | **Cards and debrief.** The level branches of the opening card, the Objectives card, the status strip and the debrief; the temporary Levels list on the start screen | `objIntroHtml`, `objHtml`, `hud`, `aarHtml`, the start screen | `t15-level-ui`, at 1366×1024 and 1920×1080: start each level from the menu, read its card, play, end, debrief |
+| 6 | **Cards, debrief and menus.** The level branches of the opening card, the Objectives card, the status strip and the debrief. The start screen loses One battle and the Five-day war and gains a Levels list; the tutorial and training range stay. The tests that started the old modes through the menu (`t01`, `t05`, `t06`) start them through `newGame` instead, which the old war still has for its tests | `objIntroHtml`, `objHtml`, `hud`, `aarHtml`, the start screen | `t15-level-ui`, at 1366×1024 and 1920×1080: start each level from the menu, read its card, play, end, debrief |
 | 7 | **Gate.** Blue 1 and Red 1 played start to finish, in four runs: hands-off (the player's units defend on their own) and with a scripted player who wins, each under several seeds. Full `run-all` | | `t14` and `t15`; record the results in `progress.md`; tag `gate-1` |
 
 ## 5. Out of scope for Phase 1
