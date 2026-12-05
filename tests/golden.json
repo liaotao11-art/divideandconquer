@@ -1,0 +1,92 @@
+{
+ "blue-3-T10": {
+  "t": 10,
+  "n": 326,
+  "alive": 286,
+  "msl": 30,
+  "h": 504520580,
+  "redKill": 2,
+  "blueLost": 9,
+  "leak": 0
+ },
+ "blue-3-T30": {
+  "t": 30,
+  "n": 331,
+  "alive": 287,
+  "msl": 209,
+  "h": 895010216,
+  "redKill": 49,
+  "blueLost": 12,
+  "leak": 0
+ },
+ "blue-3-T60": {
+  "t": 60,
+  "n": 378,
+  "alive": 290,
+  "msl": 395,
+  "h": 1840195518,
+  "redKill": 64,
+  "blueLost": 17,
+  "leak": 16860
+ },
+ "red-5-T10": {
+  "t": 10,
+  "n": 326,
+  "alive": 283,
+  "msl": 98,
+  "h": 1407663004,
+  "redKill": 6,
+  "blueLost": 7,
+  "leak": 0
+ },
+ "red-5-T30": {
+  "t": 30,
+  "n": 369,
+  "alive": 316,
+  "msl": 211,
+  "h": 1928546537,
+  "redKill": 25,
+  "blueLost": 17,
+  "leak": 8580
+ },
+ "red-5-T60": {
+  "t": 60,
+  "n": 440,
+  "alive": 347,
+  "msl": 290,
+  "h": 856757736,
+  "redKill": 37,
+  "blueLost": 20,
+  "leak": 38580
+ },
+ "blue-17-T10": {
+  "t": 10,
+  "n": 320,
+  "alive": 282,
+  "msl": 37,
+  "h": 635186051,
+  "redKill": 1,
+  "blueLost": 8,
+  "leak": 0
+ },
+ "blue-17-T30": {
+  "t": 30,
+  "n": 335,
+  "alive": 285,
+  "msl": 130,
+  "h": 294659247,
+  "redKill": 36,
+  "blueLost": 13,
+  "leak": 0
+ },
+ "blue-17-T60": {
+  "t": 60,
+  "n": 381,
+  "alive": 275,
+  "msl": 221,
+  "h": 531663818,
+  "redKill": 58,
+  "blueLost": 20,
+  "leak": 12280
+ }
+}
