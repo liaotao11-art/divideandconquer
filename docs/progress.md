@@ -69,8 +69,8 @@
 - Step time in the three-way skirmish is 14.6–16.2 ms late in the battle, against 11.9–14.2 ms two-sided.
 
 ## Next
-- The designer's playtest of Blue 1 and Red 1 from the menu, and the answer on the ships' anti-air in the war.
-- Phase 2 (`docs/plans/phase-2.md`, to write): the wave clock, the on-map cap and queue, package choices, the command sidebar and control groups. The level's sidebar still shows some of the war's cards (Sorties, Tanker).
+- The designer's playtest of Blue 1 and Red 1 from the menu.
+- Phase 2 (`docs/plans/phase-2.md`, drafted, waiting for the designer's OK and six answers): the wave clock, the on-map cap and queue, package choices, the command sidebar and control groups. The level's sidebar still shows some of the war's cards (Sorties, Tanker).
 - Phase 2: Blue's AI chooses Red ships from Blue's picture (agreed for Phase 1 or 2; not yet done).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
