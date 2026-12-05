@@ -85,8 +85,9 @@ Load order; each file layers onto the global `FORCES`:
 3. `forces-new-units.js`: the KJ-600, Type 093, Type 039A, P-8A, MH-60R, E-767, Japan's E-2D, EA-6B and K-278
 4. `forces-grey-team.js`: the Grey Team, the upgraded missiles, the CL-1201 and Habakkuk as units, and the orders of battle (`FORCES.oob`)
 5. `forces-balance.js`: the balanced orders of battle (it rebuilds `FORCES.oob`) and the strength ratings
+6. `forces-railguns.js`: heavy railguns on Habakkuk (4) and the arsenal ships (2 each, in place of the 155 mm guns), and the railgun mount drawing
 
-- **Inlining.** Put the five files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the six files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;
