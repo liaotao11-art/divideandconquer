@@ -5412,6 +5412,7 @@ function addUnit(type, x, y, o){
     wp:null, dash:false, defend:false, defTimer:0, state:'', merge:null,
     firedAt:new Set(), lastShot:-99, tanking:false, r172: 0, retro:false, asm:T.asm||0, agm:T.agm||0, dmg:0, tlam:T.tlam||0,
   }, o);
+  if(S.sides && !S.sides.includes(u.side)) S.sides.push(u.side);      // a unit of a third side puts it in the battle
   if(T.fighter && T.s==='blue' && !T.deck){
     if(T.jp){ if(!u.cs){ S.jcn=(S.jcn||0)+1; u.cs = 'JASDF-'+S.jcn; } }
     else if(T.roc){ S.rcn=(S.rcn||0)+1; u.cs = 'ISL-'+S.rcn; }
@@ -7275,7 +7276,7 @@ function stepFakes(dt){
     const type = FAKE.look[j.side];
     F.push({id:uid++, fake:1, by:j.id, side:j.side, type, T:TYPE[type], x, y, hdg:(j.jamAx || 0) + (rnd()*2 - 1)*0.6,
             spd:FAKE.spd, t0:S.t, life:FAKE.life[0] + rnd()*(FAKE.life[1] - FAKE.life[0]), alive:true, cs:'', bvr:0, wvr:0});
-    const k = S.stat.fakes || (S.stat.fakes = {red:0, blue:0}); k[j.side]++;
+    const k = S.stat.fakes || (S.stat.fakes = {red:0, blue:0}); k[j.side] = (k[j.side]||0) + 1;
   }
   stepPhantoms();
   for(const f of F){
@@ -7303,7 +7304,7 @@ function fakeGone(f){
 // one looked at, or a missile at it finding nothing
 function fakeFound(f){
   f.alive = false; f.found = S.t;
-  const k = S.stat.fakeFound || (S.stat.fakeFound = {red:0, blue:0}); k[f.side]++;
+  const k = S.stat.fakeFound || (S.stat.fakeFound = {red:0, blue:0}); k[f.side] = (k[f.side]||0) + 1;
   if(f.side==='red' && !S.fakeSaid){ S.fakeSaid = 1;
     sayBlue('That contact was false: there was nothing there. The J-16Ds\' jammers paint aircraft on your radars that do not exist, in the arc ahead of them. Your fighters find out when they get within about '+FAKE.resolve+' nm of one, or when a missile finds nothing.', 'red'); }
 }
@@ -7332,10 +7333,10 @@ function buildCaches(){
   S.byId = new Map();
   for(const u of S.units) S.byId.set(u.id, u);
   S.engaged = new Set(); S.engagedM = new Set(); S.outBy = new Map(); S.pdGrid = new Map();
-  S.mByTgt = new Map(); S.strikeOf = {red:[], blue:[]};
-  S.airOf = {red:[], blue:[]}; S.shipsOf = {red:[], blue:[]};
+  S.mByTgt = new Map(); S.strikeOf = {}; S.airOf = {}; S.shipsOf = {};
+  for(const sd of sidesOn()){ S.strikeOf[sd] = []; S.airOf[sd] = []; S.shipsOf[sd] = []; }       // one list of each for every side in the battle
   for(const u of S.units){ if(u.alive && S.airOf[u.side]) (u.T.ship ? S.shipsOf : S.airOf)[u.side].push(u); }
-  S.shipList = S.shipsOf.blue.concat(S.shipsOf.red);
+  S.shipList = [].concat(...sidesOn().map(sd=>S.shipsOf[sd]));
   for(const m of S.missiles){
     if(m.tgtM) S.engagedM.add(m.tgtM); else { S.engaged.add(m.tgt); if(!m.dead) mIndex(m); }
     if(m.from != null) S.outBy.set(m.from, (S.outBy.get(m.from)||0) + 1);
@@ -10308,7 +10309,7 @@ function plotted(u){
   if(u.T.ship || u.T.sam) return true;
   return redSees(u);
 }
-function carriersOf(side){ return (side==='red' ? S.cvrs : S.cvns) || []; }
+function carriersOf(side){ return (side==='red' ? S.cvrs : side==='blue' ? S.cvns : S.cvgs) || []; }      // (the Grey Team's: S.cvgs, none yet)
 function carrierOf(side){ for(const c of carriersOf(side)) if(c.alive) return c; return null; }
 function nearestCarrier(side, p){
   let best = null, bd = 1e9;
@@ -11785,7 +11786,7 @@ function kill(u, how){
     if(u.sunk && u.T.amph) u.lives = (u.lives || 0) + ((SHIP_CREW[u.type] || 0) + (u.troops || 0)) * TOLL.sunk;   // and those aboard go down with her
     const k = S.stat.shipsOut || (S.stat.shipsOut = {blue:{sunk:0, afloat:0}, red:{sunk:0, afloat:0}});
     if(u.T.rocn) S.stat.rocnLost = (S.stat.rocnLost||0) + 1;      // the island's navy: counted on its own
-    else k[u.side][u.sunk ? 'sunk' : 'afloat']++;
+    else (k[u.side] || (k[u.side] = {sunk:0, afloat:0}))[u.sunk ? 'sunk' : 'afloat']++;
   }
   casualty(u, how);
   if(u.rq != null && S.rcs && S.rcs[u.rq]) S.rcs[u.rq].down++;
