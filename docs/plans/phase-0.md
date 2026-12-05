@@ -1,6 +1,8 @@
 # Phase 0 plan: the three-sided core
 
-**Status: APPROVED to start step 1 (the audit). Strict fog is to be switched on at the end of Phase 0 (step 8). Question 1 is answered: the test Grey force borrows Red's AI.**
+**Status: steps 1–8 done; gate 0 run (see `docs/progress.md`). Approved earlier: start with the audit; strict fog on at step 8; the test Grey force borrows Red's AI.**
+
+_Earlier: Status: APPROVED to start step 1 (the audit). Strict fog is to be switched on at the end of Phase 0 (step 8). Question 1 is answered: the test Grey force borrows Red's AI._
 
 _Earlier status: DRAFT, waiting for the designer's OK. `divide-and-conquer.html` is still the unmodified copy of the reference.**
 

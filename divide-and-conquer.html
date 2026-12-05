@@ -5453,7 +5453,7 @@ function relaunchRed(g){
   S.stat.redSorties = (S.stat.redSorties||0) + 1;
   S.stat.redRelaunch = (S.stat.redRelaunch||0) + 1;
   if(!S.relaunchSaid){ S.relaunchSaid = 1;
-    say('Red aircraft are refuelling, rearming and coming back.', 'red', 'hi'); }
+    sayRed('Red aircraft are refuelling, rearming and coming back.', 'red', 'hi'); }
 }
 
 /* ---------------- their second objective: your carrier ---------------- */
@@ -6108,7 +6108,7 @@ function stepOneRedGroup(cv){
   if(cv.orbit && Math.hypot(goal[0]-cv.orbit[0], goal[1]-cv.orbit[1]) < 6) return;      // already on her way there
   sendShip(cv, goal[0], goal[1]);
   if(!S.rgSaid && mine){ S.rgSaid = 1;
-    say('Red carrier groups are moving to keep Blue carriers inside YJ-18 range.', 'red', 'hi'); }
+    sayRed('Red carrier groups are moving to keep Blue carriers inside YJ-18 range.', 'red', 'hi'); }
 }
 // ---- sea-skimmers round the island. A pure anti-ship sea-skimmer (isle in WPN: the YJ-18, YJ-83K,
 // Harpoon, Hsiung Feng II and III, ASM-2 and the loitering munitions) flies a few metres over the water
@@ -6551,7 +6551,7 @@ function stepRsq(){
     if(!R.started){ R.started = true; opened.push(...us); }
     R.next = S.t + RSQ_RELIEF;
   });
-  if(opened.length) say('Red: '+opened.length+' aircraft crossing, '+typeCount(opened)+'.', 'red', 'hi');
+  if(opened.length) sayRed('Red: '+opened.length+' aircraft crossing, '+typeCount(opened)+'.', 'red', 'hi');
   stepRaidPlan(c);
   stepPackages(c);
 }
@@ -6586,7 +6586,7 @@ function stepRaidPlan(c){
     }
     const nb = raid.bombers.length, nm = nb*TYPE.H6K.asm;
     const aim = carriersOf('blue').length > 1 ? raidAim(raid.kind) : null, to = aim ? nameOf(aim) : 'your carrier';
-    say('Red bomber raid: '+nb+' H-6Js with '+nm+' YJ-12s heading for the Blue carrier, '+raid.escorts.length+' J-20s ahead of them, in range in about '+raidEta(raid.kind)+' min.', 'bad', 'hi');
+    sayRed('Red bomber raid: '+nb+' H-6Js with '+nm+' YJ-12s heading for the Blue carrier, '+raid.escorts.length+' J-20s ahead of them, in range in about '+raidEta(raid.kind)+' min.', 'bad', 'hi');
     if(raid.away) cmdNote('route', 'Sent the raid on '+to+' round the '+raid.kind+' of the island, not the '+raid.away,
       'It could see more of your fighters to the '+raid.away);
     if(raid.esc2 && raid.escorts.length) cmdNote('escort', 'Sent eight J-20s ahead of the raid on '+to+', not four',
@@ -6699,6 +6699,7 @@ function cmdNote(kind, what, why, msg, tone, later){
   const e = {t:S.t, kind, what, why};
   S.cmd.log.push(e);
   const line = 'Red command: '+teamWords(what)+'.';
+  if(!redPlay() && strictFog()) msg = 0;                     // under strict fog Blue does not hear what Red's command decides
   if(msg && later) (S.cmd.out = S.cmd.out || []).push([line, tone || 'red', 'hi']);
   else if(msg) say(line, tone || 'red', 'hi');
   return e;
@@ -6992,6 +6993,7 @@ function blueSees(r){
   return computeSeen(r);
 }
 function computeSeen(r, sensors){
+  if(r.T.sub) return false;                                  // a submarine is under the sea, out of every radar's sight
   // inside a J-16D's cover, each of your radars only holds it from inside its burn-through range
   const J = r.jamBy ? S.byId.get(r.jamBy) : null;
   for(const [u, R5] of (sensors || S.sensors || blueSensors())){
@@ -7012,7 +7014,7 @@ function blueSensors(){
   for(const u of S.units){
     if(!u.alive || u.side!=='blue') continue;
     if(u.T.rdr && !u.on) continue;               // an island radar that is switched off sees nothing
-    const R5 = (u.T.det || (u.T.fighter ? u.T.radar : 0)) * (u.radarOut ? SHIP_DMG.radar : 1);
+    const R5 = (u.T.det || (u.T.fighter ? u.T.radar : 0) || (u.T.ship && strictFog() ? SHIP_RADAR[u.type] || 0 : 0)) * (u.radarOut ? SHIP_DMG.radar : 1);
     if(R5) L.push([u, R5]);
   }
   return L.sort((a,b)=>b[1]-a[1]);
@@ -7402,7 +7404,8 @@ function buildCaches(){
   buildJamming();
   S.sensors = blueSensors();
   S.seen = new Set();
-  for(const r of S.units){ if(r.alive && r.side==='red' && (r.T.ship || (r.jamming && r.fixed) || computeSeen(r))) S.seen.add(r.id); }
+  const free = !strictFog();                                 // the old picture: every Red ship on it, seen or not
+  for(const r of S.units){ if(r.alive && r.side==='red' && ((free && r.T.ship) || (r.jamming && r.fixed) || computeSeen(r))) S.seen.add(r.id); }
   S.pic = {blue:{sensors:S.sensors, seen:S.seen}};
   if(sidesOn().length > 2) buildPictures();                  // three sides: each has its own picture of the other two
   // the false contacts are on the picture of the side they were painted for; what your fighters, the
@@ -7523,16 +7526,16 @@ function stepBody(dtMin){
     const back = cmdOn() && S.cmd.aewBack;
     spawnAew(true);
     if(back){
-      say('Another KJ-500 is climbing out, to an orbit further back this time, nearer the coast, with two J-20s flying cover over it.', 'red');
+      sayRed('Another KJ-500 is climbing out, to an orbit further back this time, nearer the coast, with two J-20s flying cover over it.', 'red');
       if(!S.cmd.aewNoted){ S.cmd.aewNoted = 1;
         cmdNote('aew', 'Pulled the next KJ-500 back '+CMD.aewBack+' nm, with two J-20s over it', 'You had shot down the one before'); }
-    } else say('Another KJ-500 is climbing out to the orbit west of the strait.', 'red');
+    } else sayRed('Another KJ-500 is climbing out to the orbit west of the strait.', 'red');
   }
   // their sub-hunters: a fresh KQ-200 up to the empty orbit half an hour after one is lost
   if(!S.tutHold && S.aswNext && S.t >= S.aswNext && (S.aswLeft||0) > 0){
     const i = ASW.at.findIndex(p=>!S.units.some(u=>u.alive && u.T.asw && u.station && u.station[0]===p[0] && u.station[1]===p[1]));
     S.aswNext = 0;
-    if(i >= 0){ S.aswLeft--; spawnAsw(ASW.at[i], true, ASW.lg[i]); say('Another KQ-200 is up from the coast, back to the sub-hunters\' orbit over the strait.', 'red'); }
+    if(i >= 0){ S.aswLeft--; spawnAsw(ASW.at[i], true, ASW.lg[i]); sayRed('Another KQ-200 is up from the coast, back to the sub-hunters\' orbit over the strait.', 'red'); }
   }
   stepBombersBack();
   if(!S.tutHold){ stepJapan(dtMin); stepDDGJ(dtMin); stepBlueCmd(); }                 // the Americans' own commander, when you command their side
@@ -8419,7 +8422,7 @@ function stepFighter(u, dt){
       u.wp = {x:p[0], y:p[1]};
       u.loiter = p[2];
       if(u.loiter && !S.patrolSaid){ S.patrolSaid = 1;
-        say(redPlay() ? 'The first of them are settling into a patrol round the island. Anything of Blue\'s inside it, they will go after.' : 'The first of them are settling into a patrol round the island. Anything of yours inside it, they will go after.','red'); }
+        sayRed(redPlay() ? 'The first of them are settling into a patrol round the island. Anything of Blue\'s inside it, they will go after.' : 'The first of them are settling into a patrol round the island. Anything of yours inside it, they will go after.','red'); }
     }
     moveTo(u, dt, false);
   }
@@ -8852,7 +8855,7 @@ function stepOneDeck(cv){
     let sent = 0;
     while(pool().length && air < cap){ go('cover', 'J35'); sent++; air++; }
     if(sent && !cv.j15CoverSaid){ cv.j15CoverSaid = 1;
-      say(wingJets(c)+' off '+Name+' are covering the landing force.', 'red', 'hi'); }
+      sayRed(wingJets(c)+' off '+Name+' are covering the landing force.', 'red', 'hi'); }
     launched();
     return;
   }
@@ -8872,20 +8875,20 @@ function stepOneDeck(cv){
         if(pool().length >= J15_STRIKE){
           const js = []; for(let k=0;k<J15_STRIKE;k++) js.push(go('strike', c === FUJIAN ? 'J15T' : 'J15'));
           (raid.j15by = raid.j15by || {})[c] = 1;
-          say(upFirst(redWhat(js))+' off '+Name+' with YJ-12s, timed to reach their launch line on '+nameOf(prey)+' with the H-6Js: about '
+          sayRed(upFirst(redWhat(js))+' off '+Name+' with YJ-12s, timed to reach their launch line on '+nameOf(prey)+' with the H-6Js: about '
               +Math.round(j15StrikeMin(cv, prey))+' minutes.', 'bad');
         } else hold = pool().length;
       } else hold = Math.min(J15_STRIKE, pool().length);             // kept on deck for it
     } else if(!raidsToCome() && S.t >= (cv.j15Solo||0) && pool().length >= J15_STRIKE){
       const js = []; for(let k=0;k<J15_STRIKE;k++) js.push(go('strike', c === FUJIAN ? 'J15T' : 'J15'));
       cv.j15Solo = S.t + 30;
-      say(upFirst(redWhat(js))+' off '+Name+(c === FUJIAN ? '\'s catapults' : '\'s ski jump')+', heading for '+nameOf(prey)+' with YJ-12s.', 'red');
+      sayRed(upFirst(redWhat(js))+' off '+Name+(c === FUJIAN ? '\'s catapults' : '\'s ski jump')+', heading for '+nameOf(prey)+' with YJ-12s.', 'red');
     }
   }
   let sent = 0;
   while(pool().length > hold && air < cap){ go('island', 'J35'); sent++; air++; }
   if(sent && !cv.j15IslandSaid){ cv.j15IslandSaid = 1;
-    say(wingJets(c)+' off '+Name+' are joining the fight over the island, from the '+(c === 1 ? 'north-west.' : c === 2 ? 'west.' : 'south-west.'), 'red'); }
+    sayRed(wingJets(c)+' off '+Name+' are joining the fight over the island, from the '+(c === 1 ? 'north-west.' : c === 2 ? 'west.' : 'south-west.'), 'red'); }
   launched();
 }
 // the one of your carriers a group of theirs works against: the nearest to its own waters
@@ -9226,7 +9229,7 @@ function ocaMove(u){
     }
     u.ocaT = tgt ? tgt.id : 0;
     if(tgt && !S.ocaSaid){ S.ocaSaid = 1;
-      say('Red fighters are hunting Blue aircraft, support aircraft first.', 'red', 'hi'); }
+      sayRed('Red fighters are hunting Blue aircraft, support aircraft first.', 'red', 'hi'); }
   }
   u.commit = tgt ? tgt.id : 0;
   if(tgt){
@@ -9369,6 +9372,11 @@ function sayMine(text, kind, lvl){ say.mine = 1; try { say(text, kind || 'mine',
 // Blue Team's own business: its decks, tankers, fuel, relief flights, orders and squadron names. Commanding Red
 // Team you hear of Blue only what your radars and sensors show, so these lines are not said at all.
 function sayBlue(text, kind, lvl){ if(!redPlay()) say(text, kind, lvl); }
+// Strict fog of war (the setting fog:'strict', on for every new game): every side sees only what its own sensors see.
+// Blue no longer has Red's ships on its picture for nothing, nor hears what Red's command decides and launches.
+function strictFog(){ return !!(S && S.cfg && S.cfg.fog === 'strict'); }
+// Red Team's own business: what it launches, where it sends it and why. Under strict fog Blue hears none of it.
+function sayRed(text, kind, lvl){ if(redPlay() || !strictFog()) say(text, kind, lvl); }
 // what a Red commander can tell of a Blue aircraft: its type, never its callsign or squadron
 function blueSeen(u){ return redPlay() ? 'A Blue '+(u.T.n || 'aircraft') : (u.cs || u.T.n); }
 // What is on the plot. Yours always; theirs as your picture holds them: commanding the Americans, what
@@ -20692,7 +20700,7 @@ function campResumeButton(){
 }
 
 /* ---------------- briefing screen ---------------- */
-const cfg={side:'blue', base:'andersen', stealth:1, bpk:0.80, rpk:0.80, roc:1, sam:1, msam:1, rocn:1, mines:1, csg:1, plan:3, ew:'even', ready:'surge', strike:1, adapt:1, posture:'ring', invade:1, owaCtl:0, subs:1, japan:2, campaign:0};
+const cfg={side:'blue', base:'andersen', stealth:1, bpk:0.80, rpk:0.80, roc:1, sam:1, msam:1, rocn:1, mines:1, csg:1, plan:3, ew:'even', ready:'surge', strike:1, adapt:1, posture:'ring', invade:1, owaCtl:0, subs:1, japan:2, campaign:0, fog:'strict'};
 function optGroup(id, key, cast){
   el(id).querySelectorAll('button').forEach(b=>{
     b.onclick = ()=>{
@@ -20838,7 +20846,7 @@ function begin(withTour){
 // groups of ours and all three of theirs, Japan fully in and Blue flying from Kadena, the planned and prototype
 // systems on the plot, the readiness, electronic-warfare and probability settings at their middle values. The old
 // questions are still there, folded away under Advanced settings.
-const FIXED = {base:'kadena', stealth:1, bpk:0.80, rpk:0.80, roc:1, sam:1, msam:1, rocn:1, mines:1, csg:2, plan:3, ew:'even', ready:'surge', strike:1, adapt:1, posture:'ring', invade:1, owaCtl:0, subs:1, japan:2};
+const FIXED = {base:'kadena', stealth:1, bpk:0.80, rpk:0.80, roc:1, sam:1, msam:1, rocn:1, mines:1, csg:2, plan:3, ew:'even', ready:'surge', strike:1, adapt:1, posture:'ring', invade:1, owaCtl:0, subs:1, japan:2, fog:'strict'};
 function applyFixed(){
   Object.assign(cfg, FIXED);
   const on = (id, v)=>{ const g = el(id); if(g) g.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v === String(v))); };
