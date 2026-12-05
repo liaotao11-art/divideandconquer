@@ -7449,6 +7449,44 @@ function step(dtMin){
   S.inStep = true;
   try { stepBody(dtMin); } finally { S.inStep = false; }
 }
+/* ---------------- PLACEHOLDER (Phase 0): a three-way skirmish of existing units ----------------
+   The whole war as it stands, with a Grey force added: existing unit types (Red's), on Grey's side and flying Red's AI,
+   set down in the East China Sea north of Taiwan, and a fresh flight sent in every 30 minutes for the first two hours. Its
+   jets go for whatever of Blue's or Red's they find on the way to Taiwan's air, the strait or Red's coast. It exists to test the
+   three-sided core and gives way to the level loader (Phase 1) and the Grey Team's own units (Phase 3). */
+const SKIRMISH3 = {
+  at:[300, 25],                                               // where the Grey force starts: north of Taiwan, as far from Red as from Blue
+  ships:['T55', 'T52', 'T52', 'T54A'], aew:1,
+  start:{J20:6, FLK:8, J10:8},                                // the jets up at the start
+  wave:{every:30, until:120, mix:['J20', 'FLK', 'FLK', 'J10']},
+};
+function skirmish3(over){
+  CAMP = null;
+  newGame(Object.assign({}, cfg, FIXED, over || {}));
+  const G = SKIRMISH3, [gx, gy] = G.at;
+  G.ships.forEach((ty, i)=>addUnit(ty, gx + (i % 2)*9, gy + Math.floor(i/2)*9 - 5, {side:'grey', cs:'Grey '+TYPE[ty].n+' '+(i + 1), hdg:Math.PI}));
+  if(G.aew) addUnit('KJ500', gx - 25, gy, {side:'grey', cs:'Grey radar plane', hdg:Math.PI});
+  S.grey = {next:G.wave.every, flights:0};
+  for(const ty in G.start) for(let i=0;i<G.start[ty];i++) greySend(ty);
+  return S;
+}
+// one Grey jet into the battle, beside its ships, sent to sweep toward Taiwan's air, the strait or Red's coast in turn
+function greySend(ty){
+  const G = SKIRMISH3, n = S.grey.flights++, z = GEO.twZone;
+  const goal = n % 3 === 0 ? [(z.x0 + z.x1)/2, (z.y0 + z.y1)/2] : n % 3 === 1 ? [140, 120 + (n*37) % 160] : [70, 60 + (n*53) % 280];      // Taiwan's air, the strait, Red's coast
+  const u = addUnit(ty, G.at[0] - 15 + (n % 4)*3, G.at[1] - 20 + (n % 7)*6, {side:'grey', cs:'Grey '+TYPE[ty].n+'-'+(n + 1), hdg:Math.PI});
+  u.pOrder = {kind:'move', x:goal[0], y:goal[1], ai:1};
+  return u;
+}
+// the waves, while the Grey ships are still afloat to send them
+function stepGreyScaffold(){
+  const Gs = S.grey, G = SKIRMISH3;
+  if(S.t < Gs.next || S.t > G.wave.until) return;
+  Gs.next += G.wave.every;
+  if(!S.units.some(u=>u.alive && u.side === 'grey' && u.T.ship)) return;
+  for(const ty of G.wave.mix) greySend(ty);
+}
+
 function stepBody(dtMin){
   S.t += dtMin;
   if(S.t - (S.pruned||0) > 5){                  // a long war leaves a lot of wreckage in the list
@@ -7677,6 +7715,7 @@ function stepBody(dtMin){
   resolveMerges(dtMin);
   stepAsbm();
   if(!S.tutHold) stepMsams(dtMin);
+  if(S.grey) stepGreyScaffold();                         // PLACEHOLDER: the Phase 0 three-way skirmish's waves
   stepMines(dtMin);
   if(!S.tutHold){ stepRedGroup(); stepSweeps(); stepSurface(); }
   if(!S.range) stepGrowlerRotation();
@@ -8193,6 +8232,9 @@ function stepFighter(u, dt){
         moveTo(u, dt, false);
         return;
       }
+      // PLACEHOLDER (Phase 0): a Grey jet flying Red's AI has no airfield of its own and must never be turned round at Red's,
+      // which would send it back up as Red's. It leaves the battle. Phase 3 gives the Grey Team its flying carriers.
+      if(u.side !== 'red'){ u.alive = false; u.landed = 1; return; }
       let best=null, bd=1e9, bi=0;
       GEO.bases.forEach((p,i)=>{ const d=Math.hypot(u.x-p[0], u.y-p[1]); if(d<bd){ bd=d; best=p; bi=i; } });
       u.wp = best ? {x:best[0], y:best[1]} : {x:20, y:u.y};
@@ -9145,7 +9187,7 @@ function damageShip(t, dmg, m){
     } else what = 'she is on fire'+(t.ad ? ', and part of her magazine is gone' : '');
   }
   const fxs = S.stat.shipFx || (S.stat.shipFx = {blue:{radar:0, engine:0, fire:0}, red:{radar:0, engine:0, fire:0}});
-  fxs[t.side][fx]++;
+  (fxs[t.side] || (fxs[t.side] = {radar:0, engine:0, fire:0}))[fx]++;          // any side's ships
   const who = blue || t.T.carrier ? upFirst(nameOf(t)) : (redPlay() ? 'Your ' : 'Their ')+nameOf(t).replace(/^the /,'');
   if(!(m && m.owa)) note('hit:'+t.id+':'+fx, t, v=>who+' is hit — '+what+'.', vs=>who+' is hit — '+what+'.', blue ? 'bad' : 'good');
 }
@@ -9576,7 +9618,7 @@ function redOrderMove(u){
   }
   if(o.kind === 'attack'){
     const t = byId(o.tgt);
-    if(t && t.alive && redSees(t)){ u.wp = {x:t.x, y:t.y}; u.loiter = false; u.commit = t.id; return true; }
+    if(t && t.alive && seenBy(u.side, t)){ u.wp = {x:t.x, y:t.y}; u.loiter = false; u.commit = t.id; return true; }
     u.pOrder = {kind:'move', x:u.x, y:u.y};                         // lost it: holds where it is
   }
   if(o.kind === 'strike'){
@@ -9598,9 +9640,9 @@ function redOrderMove(u){
   }
   if(!u.T.bomber && !u.T.striker && (u.bvr > 0 || u.wvr > 0)){
     let best = null, bd = 1e9;
-    for(const b of (S.airOf ? S.airOf.blue : S.units)){
-      if(!b.alive || b.side!=='blue' || !(b.T.fighter || b.T.hva) || Math.hypot(b.x-P.x, b.y-P.y) > RORD.chase) continue;
-      const d = dist(u,b); if(d >= bd || !redTrack(u,b)) continue;
+    for(const b of foeList(S.airOf, u.side, S.units)){
+      if(!b.alive || !hostile(u, b) || !(b.T.fighter || b.T.hva) || Math.hypot(b.x-P.x, b.y-P.y) > RORD.chase) continue;
+      const d = dist(u,b); if(d >= bd || !trackOf(u,b)) continue;
       bd = d; best = b;
     }
     u.commit = best ? best.id : 0;
@@ -10390,8 +10432,8 @@ function homeBoat(u){
 }
 // a J-15's deck: her own carrier, or the other one; null if both are gone
 function homeDeck(u){
-  const c0 = u.cvi != null ? carriersOf('red')[u.cvi] : null, c = c0 && c0.alive ? c0 : nearestCarrier('red', u);
-  if(c && deckShut(c)) return carriersOf('red').find(z=>z.alive && z !== c && !deckShut(z)) || null;
+  const c0 = u.cvi != null ? carriersOf(u.side)[u.cvi] : null, c = c0 && c0.alive ? c0 : nearestCarrier(u.side, u);      // her own side's carriers
+  if(c && deckShut(c)) return carriersOf(u.side).find(z=>z.alive && z !== c && !deckShut(z)) || null;
   return c;
 }
 // An escort's place in her carrier's screen: her own station if her whole hull fits there at sea
@@ -15779,7 +15821,8 @@ function drawUnitF(u){ if(focusDim(u)){ ctx.save(); ctx.globalAlpha *= 0.28; dra
 function drawUnit(u, dim){
   const [x,y] = w2s(u.x,u.y);
   const sel = S.sel.includes(u.id);
-  const c = u.side==='blue'
+  const c = u.side==='grey' ? TEAM_COLOR.grey                // the Grey Team, in violet
+    : u.side==='blue'
     ? ((u.T.sam || u.T.cdb || u.T.mlrs || u.T.owal || u.T.rocn || u.T.rdr || u.T.gpd) ? '#6FB08A'
       : u.T.roc ? '#7FC9A6'
       : u.T.jp ? '#7FC9A6'
