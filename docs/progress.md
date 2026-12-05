@@ -45,20 +45,39 @@
 - **Golden traces re-recorded under strict fog:** the new fingerprints are byte-identical to the old ones. Strict fog changes what the player's picture and messages show, but not the simulated battle: Blue's AI does not read `S.seen` to choose ship targets (see the open questions).
 - Golden traces stayed exact through steps 2–7.
 
+## Phase 1: the level loader and objectives (plan: `docs/plans/phase-1.md`, approved)
+- **Theatres.** A level runs on its own box of the world map (`THEATRES`, `setBox`, `S.box`), with the real coastline (Natural Earth, already in the file) as its land. The map edges, the off-map rule, ship clamps, the camera fit, the graticule and the edge shading all use the box. The war's box is `[0, 0, 570, 400]`, so the war's arithmetic is unchanged. Saves keep the box.
+  - Blue 1 is fought in the Luzon Strait, box `[110, 230, 530, 530]`; Red 1 in the South China Sea, box `[-450, 300, 60, 600]`. Both in their real regions, no stand-ins (designer's answer 1).
+- **The unit pack is inlined** by `tools/inline-pack.mjs`, five blocks between markers (brought forward from Phase 3: the loader needs `FORCES.oob`).
+- **Levels as data** (`LEVELS.B1`, `LEVELS.R1`). Start forces come from the pack's order-of-battle groups (`OOB_TYPE` maps the pack's book names to `TYPE` ids) and `levelCheck` refuses a level that takes more than its groups hold. Waves come on a timetable from a map edge. Each side's jets go home to their deck, field or map edge to turn round (`levelHome`).
+  - The computer's jets are put back on their level orders each minute: Red's through `pOrder`, Blue's through `station`. This is the PLACEHOLDER level AI; personalities come in Phase 3 (answer 3).
+- **Objectives** (`stepObjectives`): hold the air (the designer's rule for every level: at least one of yours over the zone and more than twice all hostile aircraft there; answer 4), a kill count (ends at the kill that meets it; answer 5), protect a unit, and units lost. A lose condition met, or a win condition out of reach, ends the level at once.
+- **Screens.** The first page lists the levels. One battle, the Five-day war and the quick tour of the controls (which started One battle) are hidden from the menu with the `retired` class (answer 2); their code stays, for the war's tests and for Level 11. The guided tutorial and the training range stay. A level opens on its own objectives card, keeps its count in the status strip and the objectives pop-up, names its own places on the map, and ends on its own debrief (Play it again, Back to the levels, Look at the final plot). The war's own labels, its Taiwan zone, its GCI cover and its quarter-hour summary are left out of levels.
+- **Bugs found and fixed on the way:**
+  - **Warships never fired at aircraft** in the reference: two functions were called `airReach`, and the drawing helper, defined later, replaced the ship one, so every ship's anti-air reach was 0. Renamed to `shipAirReach`. This changes the war: golden traces re-recorded. Checked first that with only this one call reverted, all 12 old traces matched exactly. In the 60-minute traces the war's kills move by a few each way (for example seed 3: Blue lost 17 → 22, Red lost 64 → 60). **The designer is asked whether the war keeps the fix** (open questions).
+  - A level helper named `inZone` replaced the war's landing function of the same name (Japan's jets crashed). Renamed `lvInZone`. A check for duplicate top-level names now finds none.
+  - Red's HUD assumed the war's squadrons (`rsqCounts`, the squadron cards); a Red level has none.
+  - Taiwan's jets in a level started with `rearming` (the war's Air Force fuel rule) and never flew to their station: `levelAdd` clears it, the war's fuel rules skip levels, and Blue's jets in a level fly to their station as the Air Force's do.
+- **Tests:** `t13-theatre` (21), `t14-levels` (36), `t15-level-ui` (56, both viewports, screenshots in `tests/shots/`, not committed), a level save case in `t05`. `t01` and `t06` start the war from code (`begin`) since its buttons are retired.
+- **Gate runs** (`t14`, seeds 1–3): Blue 1 won at 2:14–2:40 hands-off and scripted; Red 1 won at 1:41–2:04. All end, with no errors.
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
 - Step time in the three-way skirmish is 14.6–16.2 ms late in the battle, against 11.9–14.2 ms two-sided.
 
 ## Next
-- Phase 1, the level loader: `docs/plans/phase-1.md` is written and waits for the designer's OK, with five questions in its §7.
-- Phase 1 or 2: Blue's AI chooses Red ships from Blue's picture (agreed).
+- The designer's playtest of Blue 1 and Red 1 from the menu, and the answer on the ships' anti-air in the war.
+- Phase 2 (`docs/plans/phase-2.md`, to write): the wave clock, the on-map cap and queue, package choices, the command sidebar and control groups. The level's sidebar still shows some of the war's cards (Sorties, Tanker).
+- Phase 2: Blue's AI chooses Red ships from Blue's picture (agreed for Phase 1 or 2; not yet done).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
 ## Open questions for the designer
 - (answered) Blue's AI still picks Red ships from the full unit list (ship strikes, Taiwan's coastal batteries, Japan's ships). The designer agreed: move it onto Blue's picture (`seenBy('blue', …)`) in Phase 1 or 2 with the levels, and rebalance in Phase 7.
 - (answered) The air-share display is removed from Blue's view: done, above.
 - (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
+- **Ships' anti-air in the Taiwan war.** The reference never let a warship fire at an aircraft (the `airReach` bug above). Levels need it fixed (Blue 1's carrier group cannot defend itself otherwise). Keep the fix in the war too (now done, traces re-recorded), or keep the war as the original and fix it in levels only?
+- **Balance, for Phase 7:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
@@ -66,6 +85,9 @@
 - `npx playwright install chromium` fails here (proxy blocks `cdn.playwright.dev`). `tests/lib.mjs` launches the Chromium already at `/opt/pw-browsers` instead.
 - The game is deterministic under seeded `Math.random` with `requestAnimationFrame` stubbed; tests rely on it. Anything that reads real time or unseeded randomness in `step` would break `t07`.
 - Page-level `let`/`const` globals (`S`, `cfg`, `FIXED`, `CAMP`, `LAB_LESSONS`, `TUT2_CH`) are reachable from `page.evaluate` by bare name.
+- The war's start buttons are retired (hidden): start the war with `CAMP = null; begin(false)` (with its objectives card) or `newGame(...)` (without). Pick the side buttons by `#bp-side .side[data-side="blue"]`: the level buttons are `.side` too.
+- In a level, `S.tutHold` is set (the war's commands and `checkEnd` are off) and `S.lv` holds the level's state. Gate new level behaviour on `S.lv` so the war's traces hold.
+- Top-level function names must be unique across the file: a later `function x` silently replaces an earlier one (the `airReach` and `inZone` bugs).
 - Start the battle through the UI and an objectives card holds the clock (`S.gate`) until `#os-go` is clicked; tests that call `newGame` directly skip the gate.
 - Full test run is about 20 minutes with `t11`; `node tests/run-all.mjs --fast` shortens the two-sided soaks (set `SOAK3_MIN=40` for `t11`).
 - The audit's `hostility` kind is a first sort only: a filter on one named side can mean the scanner's enemy, its own side, or that side's own kind of thing. Read each in context; never bulk-replace.

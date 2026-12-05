@@ -5,7 +5,7 @@ const T = suite('t06 objectives, end of battle and debrief');
 const browser = await launch();
 for (const side of ['blue', 'red']) {
   const { page, errors } = await openGame(browser, { seed: 9 });
-  await page.click(`#bp-side .side.${side}`); await page.click('#startskip'); await page.click('#os-go');
+  await page.click(`#bp-side .side[data-side="${side}"]`); await page.evaluate(() => { CAMP = null; begin(false); }); await page.click('#os-go');   // (its menu button is retired)
   await run(page, 25);
   await page.evaluate(() => { popToggle('objp', true); objTick(true); });
   T.ok(await page.locator('#objp').isVisible() && (await page.textContent('#objp')).length > 100, `${side}: the Objectives card opens with content`);

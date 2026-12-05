@@ -17,7 +17,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     // the start screen: the levels, and none of the old modes
     T.ok(await visible(page, `#lvlist [data-lv="${id}"]`) && await fits(page, `#lvlist [data-lv="${id}"]`, vp), `${tag} ${id}: its button is on the first page and fits the screen`);
     T.ok(!(await visible(page, '#resume')), `${tag} ${id}: no Resume the war on the first page`);
-    await page.click('#bp-side .side.blue');
+    await page.click('#bp-side .side[data-side="blue"]');
     T.ok(await visible(page, '#guided') && await visible(page, '#tutorial'), `${tag} ${id}: the tutorial and the training range are still offered`);
     T.ok(!(await visible(page, '#start')) && !(await visible(page, '#startskip')) && !(await visible(page, '#opt-campaign')), `${tag} ${id}: One battle and the Five-day war are gone from the menu`);
     await page.click('#bp-back');

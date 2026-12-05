@@ -363,6 +363,7 @@
   .tog.on{border-color:var(--steel);background:#132430;color:var(--steel);}
   .tog.low:not(.on){border-color:var(--sodium-dim);color:var(--sodium);}
   .hidden{display:none !important;}
+  .retired{display:none !important;}      /* One battle and the Five-day war, retired from the menus */
 
   /* =====================================================================================
      Step 6: the inspector, the objectives, the display settings, the rail put away, the
@@ -851,11 +852,14 @@
     <!-- page one: which side -->
     <div id="bp-side">
       <h1><em>THE NARROW SEA, 2027</em>Operation Falcon Sweep</h1>
-      <p class="lede">Pick a side to read its briefing and start. Everything about the war is below.</p>
+      <p class="lede">Pick a level to play it, or a side for its guided tutorial and training range.</p>
       <button class="go hidden" id="contbtn"></button>
-      <button class="go hidden" id="resume">Resume the war</button>
+      <button class="go hidden retired" id="resume">Resume the war</button>
 
-      <h2>Which side do you command?</h2>
+      <h2>The levels</h2>
+      <div class="sidepick" id="lvlist"></div>
+
+      <h2>The tutorial and the training range: which side?</h2>
       <div class="sidepick">
         <button class="side blue" data-side="blue"><em>BLUE TEAM</em><b>Hold the air, or stop the landing.</b>F-22s, F-35s and F-15EXs, one or two carrier air wings, B-1Bs and submarines, with the island's F-16s, batteries and drones and Japan beside you, both of them NPCs that the game plays. Red comes on its plan.</button>
         <button class="side red" data-side="red"><em>RED TEAM</em><b>Take the air. Put the landing ashore.</b>J-20s, J-16s and J-10Cs crossing in pushes, JH-7As for the island's batteries, H-6J bombers, three carrier groups with their YJ-18s, and twenty landing ships. Blue fights under a commander of its own.</button>
@@ -1020,12 +1024,12 @@
     </div>
     <p class="small">Any of their ships crossing a field under way risks a mine with every mile, and each one set off thins the field. In the five-day war their minesweepers clear part of each field every night, and the island lays more while its stock lasts.</p>
 
-    <h2>How long is the war?</h2>
-    <div class="opt" id="opt-campaign">
+    <h2 class="retired">How long is the war?</h2>
+    <div class="opt retired" id="opt-campaign">
       <button data-v="0" class="on"><b>One battle</b>From the opening strike until their first landing is decided: ashore, turned back or sunk.</button>
       <button data-v="1"><b>Up to five days</b>A battle a day, with what each side has left.</button>
     </div>
-    <p class="small">In the five-day war each day is a battle like this one, fought from dawn as their next lift crosses. What either side loses stays lost, and every missile fired is gone from what the theatre holds for the rest of it; your ships reload only in port, a couple of nights away, and your Air Force squadrons get a few replacements from home each night. Theirs are counted the same way: their PL-15s, YJ-83Ks and YJ-12s come out of a theatre stock, and their ships reload only in port. Through the night the island's army fights their troops ashore. Your carriers start it in the fight; each night you decide whether to keep them in or pull them back east, out of reach of the scouts and bombers that would find them for the Rocket Force's carrier killers. They win when they hold 20,000 troops ashore, more than the island's army can push back into the sea, and the air over the island has been theirs for more than half of the war; you win when they have too few landing ships left to cross in, or after five days without both. The war is about the landing, so their invasion fleet is always at sea in it.</p>
+    <p class="small retired">In the five-day war each day is a battle like this one, fought from dawn as their next lift crosses. What either side loses stays lost, and every missile fired is gone from what the theatre holds for the rest of it; your ships reload only in port, a couple of nights away, and your Air Force squadrons get a few replacements from home each night. Theirs are counted the same way: their PL-15s, YJ-83Ks and YJ-12s come out of a theatre stock, and their ships reload only in port. Through the night the island's army fights their troops ashore. Your carriers start it in the fight; each night you decide whether to keep them in or pull them back east, out of reach of the scouts and bombers that would find them for the Rocket Force's carrier killers. They win when they hold 20,000 troops ashore, more than the island's army can push back into the sea, and the air over the island has been theirs for more than half of the war; you win when they have too few landing ships left to cross in, or after five days without both. The war is about the landing, so their invasion fleet is always at sea in it.</p>
 
     <div class="lbl" id="lbl-bpk">Your missile probability of kill</div>
     <input type="range" id="bpk" min="10" max="100" step="5" value="80">
@@ -1039,8 +1043,8 @@
 
       <button class="go" id="guided">Guided tutorial, in chapters</button>
       <button class="go" id="tutorial">Training range: equipment lessons, mini battles and combined-arms games (the only place to play the island and Japan)</button>
-      <button class="ghost" id="start">Quick tour of the controls</button>
-      <button class="ghost" id="startskip">Skip the walkthrough</button>
+      <button class="ghost retired" id="start">Quick tour of the controls</button>
+      <button class="ghost retired" id="startskip">Skip the walkthrough</button>
     </div>
   </div>
 </div>
@@ -8688,7 +8692,8 @@ function levelStart(id){
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
-  S.lv = {id, waveAt:{}, turn:[], kills:{}, lost:{}, obj:[], result:null};
+  S.lv = {id, waveAt:{}, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null};
+  const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
     .concat((L.bonus || []).map(o=>Object.assign({role:'bonus', state:'open', held:0}, o)))
@@ -8813,6 +8818,8 @@ let V_SEQ = 0;
 // a unit lost in a level, for the objectives: who lost it, and whether the other side shot it down
 function levelLoss(u, how){
   const V = S.lv; if(!V) return;
+  if(u.T.ship || u.T.sub) V.sunk[u.side] = (V.sunk[u.side] || 0) + 1;
+  else if(!groundUnit(u) && how !== 'landed') V.down[u.side] = (V.down[u.side] || 0) + 1;
   const fighter = !!(u.T.fighter && !u.T.bomber);
   if(!fighter) return;
   V.lost[u.side] = (V.lost[u.side] || 0) + 1;
@@ -8861,6 +8868,7 @@ function levelEnd(won, why){
   const V = S.lv;
   V.result = {won, t:S.t, why:why ? objWords(why, true) : ''};
   S.over = true; S.speed = 0;
+  levelDebrief();
 }
 // an objective in words, as the player reads it; with lost, what it is that lost the level
 function objWords(o, lost){
@@ -8870,6 +8878,96 @@ function objWords(o, lost){
   if(o.type === 'protect') return lost ? upFirst(o.what || 'it')+' was lost.' : 'Keep '+(o.what || 'it')+' afloat.';
   if(o.type === 'unitsLost') return lost ? upFirst(o.what || o.n+' of your units')+' lost.' : 'Do not lose '+(o.what || o.n+' of your units')+'.';
   return o.type;
+}
+
+/* ---------------- a level on the screen: its place in the menu, its objectives card, the status strip and its debrief ---------------- */
+function levelLabel(L){ return {blue:'BLUE', red:'RED', grey:'GREY TEAM'}[L.player]+' '+L.id.slice(1)+' · '+THEATRES[L.theatre].name.toUpperCase(); }
+// the list of levels on the first page of the briefing
+function levelMenu(){
+  const box = el('lvlist'); if(!box) return;
+  box.innerHTML = Object.values(LEVELS).map(L=>'<button class="side '+L.player+'" data-lv="'+L.id+'"><em>'+levelLabel(L)+'</em><b>'+L.name+'</b>'+L.brief+'</button>').join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
+}
+// a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
+function levelGo(id){
+  for(const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');
+  el('coach').classList.add('hidden'); tutFocus(null);
+  resize(); el('roster').innerHTML = '';
+  levelStart(id);
+  S.sel = []; S.speed = 1; speedShow(1);
+  objGateOpen(); hud();
+}
+// how an objective stands now, in words
+function objNow(o){
+  if(o.type === 'holdAir'){ const a = o.now || {own:0, held:false};
+    return 'Held <b>'+Math.round(o.held)+'</b> of the '+Math.round(o.share*o.until)+' minutes needed. Yours over it now: '+a.own+(a.held ? ' — <b>yours</b>.' : ' — not yours.'); }
+  if(o.type === 'killCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'protect') return o.state === 'met' ? 'Lost.' : 'Still afloat.';
+  if(o.type === 'unitsLost') return '<b>'+(o.got || 0)+'</b> lost so far; losing '+o.n+' loses the level.';
+  return '';
+}
+// the objectives as cards: plain at the start; with how each stands once the level is under way
+function levelObjCards(live){
+  const red = lvDef().player === 'red';
+  return S.lv.obj.map((o, i)=>{
+    const tag = o.role === 'lose' ? (o.state === 'met' ? ['b', 'LOST'] : ['g', 'SO FAR, SO GOOD'])
+              : o.state === 'met' ? ['g', 'DONE'] : o.state === 'failed' ? ['b', 'OUT OF REACH'] : ['n', o.role === 'bonus' ? 'BONUS' : 'NOT YET'];
+    return '<div class="oc'+(red ? ' red' : '')+'"><div class="oh"><b>'+(o.role === 'lose' ? 'And: ' : (i + 1)+' · ')+objWords(o)+'</b>'
+      +(live ? '<span class="'+tag[0]+'">'+tag[1]+'</span>' : '')+'</div>'+(live ? '<p>'+objNow(o)+'</p>' : '')+'</div>';
+  }).join('');
+}
+// the objectives card that opens a level, with the clock stopped
+function levelIntroHtml(){
+  const L = lvDef();
+  return '<div class="os-body"><button class="pop-x os-x" id="os-x" aria-label="Close the objectives and start">✕</button>'
+    + '<h1 id="os-h"><em>'+levelLabel(L)+' · THE OBJECTIVES</em>'+L.name+'</h1>'
+    + '<p class="os-lead">'+L.brief+'</p>' + levelObjCards(false)
+    + '<p class="small">The boxes at the top of the screen keep the count as you play; tap one to see this again.</p>'
+    + '</div><div class="os-foot"><button class="go" id="os-go">Start the level</button></div>';
+}
+// the objectives, as they stand, in the pop-up from the status strip
+function levelObjHtml(){
+  const L = lvDef();
+  return '<div class="pop-h"><b>'+L.name+': the objectives</b><button class="pop-x" data-close="objp" aria-label="Close">✕</button></div>' + levelObjCards(true)
+    + (S.lv.result ? '<div class="overall"><b>'+(S.lv.result.won ? 'Won' : 'Lost')+'</b> at '+tClock(S.lv.result.t)+'.</div>' : '');
+}
+// the status strip: the first objective in the middle box, and what would lose the level in the box beside it
+function levelStrip(){
+  const red = lvDef().player === 'red', V = S.lv, win = V.obj.find(o=>o.role === 'win'), lose = V.obj.find(o=>o.role === 'lose');
+  const bar = (id, k, f, tick)=>{ objBar(id, k, f, 0, tick); const b = el(id).querySelector('.ob'); if(b) b.style.display = ''; };
+  if(win && win.type === 'holdAir'){ const need = win.share*win.until; setStat('st-tw', Math.round(win.held)+' / '+Math.round(need)+' min', 'air held · '+(win.now && win.now.held ? 'yours now' : 'not yours now'), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : win.now && win.now.held ? 'good' : 'warn'); bar('st-tw', 'air', win.held/win.until, win.share); }
+  else if(win && win.type === 'killCount'){ setStat('st-tw', (win.got || 0)+' / '+win.n, 'shot down · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
+  const other = red ? 'st-fuel' : 'st-hva', ob = el(other).querySelector('.ob');
+  setStat(other, lvDef().name, levelLabel(lvDef()).toLowerCase(), ''); objUnbar(other); if(ob) ob.style.display = 'none';
+  const id = red ? 'st-hva' : 'st-fuel';
+  if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : 'Afloat', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
+  else if(lose && lose.type === 'unitsLost'){ setStat(id, (lose.got || 0)+' / '+lose.n, 'lost · '+lose.n+' loses it', (lose.got || 0) >= lose.n*0.75 ? 'bad' : (lose.got || 0) >= lose.n/2 ? 'warn' : ''); bar(id, 'lost', (lose.got || 0)/lose.n, 1); }
+}
+// the theatre's place names on the map, as the training range draws its own
+function drawLevelNames(){
+  const th = THEATRES[lvDef().theatre]; if(!th.labels) return;
+  ctx.font = mf(10); ctx.fillStyle = 'rgba(100,134,152,.75)'; ctx.textAlign = 'center';
+  for(const [t, wx, wy] of th.labels){ const [px, py] = w2s(wx, wy); if(px > -90 && px < cw + 90 && py > -20 && py < ch + 20) ctx.fillText(t, px, py); }
+  ctx.textAlign = 'left';
+}
+// the debrief at the end of a level: won or lost and why, the objectives, and what each side lost
+function levelDebrief(){
+  const L = lvDef(), V = S.lv, R = V.result, me = L.player, them = S.sides.filter(s=>s !== me);
+  const nm = s=>({blue:'Blue', red:'Red', grey:'the Grey Team'})[s];
+  const air = (s, f)=>S.units.filter(u=>u.side === s && !u.T.ship && !u.T.sub && !groundUnit(u) && f(u)).length, sum = (k, ss)=>ss.reduce((n, s)=>n + (V[k][s] || 0), 0);
+  const rows = [['Fighters shot down: by you / by '+them.map(nm).join(' and '), (V.kills[me] || 0)+' / '+them.reduce((n, s)=>n + (V.kills[s] || 0), 0)],
+                ['Aircraft lost: yours / theirs', sum('down', [me])+' / '+sum('down', them)],
+                ['Ships lost: yours / theirs', sum('sunk', [me])+' / '+sum('sunk', them)],
+                ['Your aircraft in the air at the end', air(me, u=>u.alive)]];
+  const tbl = '<table>'+rows.map(r=>'<tr><td class="k">'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
+  el('debriefbody').innerHTML = '<h1><em>'+levelLabel(L)+' · DEBRIEF — '+tClock(S.t)+'</em>'+L.name+'</h1>'
+    + '<div class="verdict" style="border-left-color:'+(R.won ? '#6FB08A' : '#D8574B')+'"><b>'+(R.won ? 'Level won.' : 'Level lost.')+'</b> '+(R.won ? 'Every objective met.' : R.why)+'</div>'
+    + '<h3>The objectives</h3>' + levelObjCards(true) + '<h3>The count</h3>' + tbl
+    + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button><button class="ghost" id="watch">Look at the final plot</button>';
+  el('debrief').classList.remove('hidden'); el('debrief').scrollTop = 0;
+  el('lv-again').onclick = ()=>levelGo(L.id);
+  el('lv-menu').onclick = ()=>{ el('debrief').classList.add('hidden'); el('brief').classList.remove('hidden'); el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); el('brief').scrollTop = 0; };
+  el('watch').onclick = ()=>el('debrief').classList.add('hidden');
 }
 
 /* ---------------- PLACEHOLDER (Phase 0): a three-way skirmish of existing units ----------------
@@ -9185,7 +9283,7 @@ function stepBody(dtMin){
   for(let i=S.booms.length-1;i>=0;i--){ S.booms[i].a -= dtMin*2.2; if(S.booms[i].a<=0) S.booms.splice(i,1); }
 
   histTick();
-  stepSummary();
+  if(!S.lv) stepSummary();                                  // the war's quarter-hour summary is about Taiwan
   updateWithdrawal();
   checkEnd();
   if(S.tut2) tut2Tick();
@@ -13691,8 +13789,8 @@ function draw(){
     GEO.bases.forEach((b,i)=>{ if(!n[i]) return; const [x,y] = w2s(b[0],b[1]); ctx.fillText(String(n[i]), x+6, y-5); });
   }
 
-  // the defended volume over the island
-  {
+  // the defended volume over the island (the war's)
+  if(!S.lv){
     const z = GEO.twZone;
     const leaking = (S.redOver||0) > (S.blueOver||0)*2 + 1;
     const a = w2s(z.x0,z.y0), b = w2s(z.x1,z.y1), r = 14*cam.k;
@@ -13935,6 +14033,7 @@ function draw(){
   if(redPlay()) drawRedOrders();
   drawJoins();
 
+  if(S.lv) drawLevelNames();
   drawLandingSea();
 
   // ships put out of the fight but still afloat, burning, under everything else
@@ -14019,7 +14118,7 @@ function drawBackground(){
   // the ground controllers' cover, a glow fading out to its edge: shaded straight onto the sea in solid
   // colours (the sea's own, lifted by the glow), which costs far less than laying a see-through glow
   // over the whole screen as the view is drawn in close
-  if(!RM){
+  if(!RM && !S.lv){                      // (the war's mainland controllers; a level has none)
     const g = GEO.gci, [gx,gy] = w2s(g.x,g.y), gR = g.r*cam.k;
     if(Math.hypot(clamp(gx, 0, cw) - gx, clamp(gy, 0, ch) - gy) < gR){
       const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, gR);
@@ -14053,7 +14152,7 @@ function drawBackground(){
   }
 
   // GCI envelope
-  if(!RM){ const g = GEO.gci; ring(g.x,g.y,g.r,'rgba(224,161,56,.28)',[5,6]); }
+  if(!RM && !S.lv){ const g = GEO.gci; ring(g.x,g.y,g.r,'rgba(224,161,56,.28)',[5,6]); }      // the war's, not a level's
 
   // landmass: the mainland runs on past the edge of the plot, and the islands beyond it
   {
@@ -14127,7 +14226,7 @@ function drawBackground(){
     }
   }
 
-  if(UI.labels !== 'min' && !RM){
+  if(UI.labels !== 'min' && !RM && !S.lv){                       // (a level names its own places: drawLevelNames)
   // labels: pulled right back, the plot is too small for them and they only bury each other
   const lf = labelFade();
   if(lf > 0){
@@ -18008,6 +18107,7 @@ function objBar(id, k, fill, pot, tick){
 }
 function objUnbar(id){ const n = el(id); if(n._obj){ n._obj = 0; n.classList.remove('obj'); n.removeAttribute('tabindex'); n.removeAttribute('role'); n.title = ''; } }
 function objStrip(){
+  if(S.lv) return levelStrip();                               // a level keeps its own count
   const O = objState(), a = O.air, sh = O.camp && a.war != null ? a.war : a.share;
   const hid = airShareHidden(), tb = el('st-tw').querySelector('.ob'); if(tb) tb.style.display = hid ? 'none' : '';
   if(hid) objUnbar('st-tw'); else objBar('st-tw', 'air', sh, 0, 0.5);
@@ -18017,6 +18117,7 @@ function objStrip(){
   objUnbar(redPlay() ? 'st-fuel' : 'st-hva');
 }
 function objHtml(){
+  if(S.lv) return levelObjHtml();
   const O = objState(), a = O.air, tr = O.tr, red = redPlay();
   const R = red ? 'You' : 'Red', Rs = red ? 'your' : 'their', B = red ? 'Blue' : 'you', Bc = red ? 'Blue' : 'You';
   const pc = v=>Math.round(100*v)+'%', sh = O.camp && a.war != null ? a.war : a.share;
@@ -18069,6 +18170,7 @@ function objHtml(){
 // The objectives, shown first in the middle of the screen with the clock stopped: the battle (or the war's
 // day) starts when they are closed
 function objIntroHtml(){
+  if(S.lv) return levelIntroHtml();
   const O = objState(), a = O.air, tr = O.tr, red = redPlay(), camp = O.camp, L = S.land;
   const pc = v=>(100*clamp(v, 0, 1)).toFixed(1)+'%';
   let h = '<div class="os-body"><button class="pop-x os-x" id="os-x" aria-label="Close the objectives and start">✕</button>'
@@ -22267,7 +22369,7 @@ function briefFor(side){
   el('guided').textContent = 'Guided tutorial, in '+TUT2_CH[red ? 'red' : 'blue'].length+' chapters: every unit and weapon, one at a time';
   el('bp-main').classList.toggle('red', red);
   el('startskip').textContent = 'Start the battle';
-  el('startskip').className = 'ghost';
+  el('startskip').className = 'ghost retired';
   el('bp-side').classList.add('hidden'); el('bp-main').classList.remove('hidden');
   el('brief').scrollTop = 0;
 }
@@ -22323,6 +22425,7 @@ function applyFixed(){
   main.insertBefore(adv, el('guided')); main.insertBefore(tog, adv);
   applyFixed();
 })();
+levelMenu();
 el('start').onclick = ()=>{ CAMP = null; begin(true); };
 el('startskip').onclick = ()=>{ CAMP = null; begin(false); };
 el('resume').onclick = ()=>{ CAMP = campStored(); if(!CAMP) return campResumeButton(); el('brief').classList.add('hidden'); campNightScreen(); };

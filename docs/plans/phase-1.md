@@ -1,6 +1,6 @@
 # Phase 1 plan: the level loader and objectives
 
-**Status: APPROVED.** The designer's answers to §7:
+**Status: APPROVED; built (steps 1–7), see `docs/progress.md`.** The designer's answers to §7:
 1. Real regions, no stand-ins.
 2. Retire One battle and the Five-day war from the menus now (step 6). The tutorial and training range stay.
 3. AI personalities come in Phase 3 with the Grey commander.

@@ -1,6 +1,6 @@
 // Phase 1: the level loader and the objectives. Every level's forces add up against its order-of-battle groups; Blue 1 and
 // Red 1 start with what their tables say; waves come on time; the hold-air rule is the designer's; each kind of objective
-// is met or failed by a scripted run; and Blue 1 and Red 1 play hands-off from start to finish with no errors.
+// is met or failed by a scripted run; and Blue 1 and Red 1 play from start to finish, hands-off and with a scripted player.
 import { launch, openGame, run, stepErrors, suite } from './lib.mjs';
 const T = suite('t14 levels');
 const browser = await launch();
@@ -76,27 +76,47 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
-// the gate: Blue 1 and Red 1, hands-off, from start to finish
-for (const [id, seed] of [['B1', 3], ['R1', 4]]) {
-  const { page, errors } = await openGame(browser, { seed });
-  await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-  let r = null, maxTurn = 0, bad = [];
-  for (let m = 0; m < 200 && !r; m += 10) {
-    await run(page, 10);
-    const s = await page.evaluate(() => {
-      hud(); draw();
-      const alive = S.units.filter(u => u.alive);
-      return { r: S.lv.result, turn: S.lv.turn.length,
-        bad: alive.filter(u => (u.T.ship && onLand(u.x, u.y)) || (!u.lvHome && (u.x < BX0 - 5 || u.x > BX1 + 5 || u.y < BY0 - 5 || u.y > BY1 + 5))).map(u => u.cs + '@' + u.x.toFixed(0) + ',' + u.y.toFixed(0)) };
-    });
-    r = s.r; maxTurn = Math.max(maxTurn, s.turn); bad = bad.concat(s.bad);
+// the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
+// player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
+const PLAYER = () => {
+  const L = lvDef(), me = L.player, mid = zoneMid(Object.values(L.zones)[0]);
+  for (const u of S.units) {
+    if (!u.alive || u.side !== me || !u.T.fighter || u.lvHome || u.rtb || u.rearming) continue;
+    let best = null, bd = 1e9;
+    for (const r of S.units) if (r.alive && r.side !== me && !r.T.ship && plotted(r)) { const d = dist(u, r); if (d < bd) { bd = d; best = r; } }
+    const p = best && bd < 120 ? [best.x, best.y] : mid;
+    if (me === 'red') u.pOrder = { kind: 'move', x: p[0], y: p[1] }; else { u.station = p.slice(); u.wp = { x: p[0], y: p[1] }; }
   }
-  const end = await page.evaluate(() => ({ kills: S.lv.kills, lost: S.lv.lost, obj: S.lv.obj.map(o => o.type + ':' + o.state), over: S.over }));
-  T.ok(r && end.over, `${id} (seed ${seed}) plays hands-off to an end: ${r ? (r.won ? 'won' : 'lost') + ' at ' + Math.floor(r.t / 60) + ':' + String(Math.round(r.t % 60)).padStart(2, '0') : 'no end'}`, { r, end });
-  T.ok(Object.keys(end.kills).length === 2, `${id}: both sides shot something down`, end);
-  T.ok(!bad.length, `${id}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
-  if (id === 'R1') T.ok(maxTurn > 0, 'R1: Red\'s jets go home to Hainan to turn round', { maxTurn });
-  T.ok(!errors.length && !(await stepErrors(page)).length, `${id}: no page or step errors`, errors.slice(0, 3));
-  await page.context().close();
+};
+const clock = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
+for (const id of ['B1', 'R1']) for (const mode of ['hands-off', 'scripted']) {
+  const res = [], bad = [], errs = []; let maxTurn = 0, mineShot = true; const tally = [];
+  for (const seed of [1, 2, 3]) {
+    const { page, errors } = await openGame(browser, { seed });
+    await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
+    for (let m = 0; m < 200; m += 5) {
+      if (mode === 'scripted') await page.evaluate(`(${PLAYER})()`);
+      await run(page, 5);
+      const s = await page.evaluate(() => {
+        hud(); draw();
+        return { over: S.over, turn: S.lv.turn.length,
+          bad: S.units.filter(u => u.alive && ((u.T.ship && onLand(u.x, u.y)) || (!u.lvHome && (u.x < BX0 - 5 || u.x > BX1 + 5 || u.y < BY0 - 5 || u.y > BY1 + 5)))).map(u => u.cs + '@' + u.x.toFixed(0) + ',' + u.y.toFixed(0)) };
+      });
+      maxTurn = Math.max(maxTurn, s.turn); bad.push(...s.bad);
+      if (s.over) break;
+    }
+    const r = await page.evaluate(() => ({ r: S.lv.result, kills: S.lv.kills, me: lvDef().player }));
+    res.push(r.r ? `seed ${seed} ${r.r.won ? 'won' : 'lost'} at ${clock(r.r.t)}` : `seed ${seed}: no end`);
+    if (!r.kills[r.me]) mineShot = false;
+    tally.push(Object.entries(r.kills).map(([k, n]) => k + ' ' + n).join(' v '));
+    errs.push(...errors, ...(await stepErrors(page)));
+    await page.context().close();
+  }
+  T.ok(res.every(x => / (won|lost) at /.test(x)), `${id} ${mode}: plays to an end under every seed: ${res.join(', ')}`, res);
+  if (mode === 'scripted') T.ok(res.every(x => / won at /.test(x)), `${id} ${mode}: the scripted player wins`, res);
+  T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance
+  T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
+  if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
+  T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
 }
 await browser.close(); T.done();
