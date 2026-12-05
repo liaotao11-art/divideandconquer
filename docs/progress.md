@@ -13,11 +13,11 @@
 - Designer's answers: go ahead with step 1; switch strict fog on at the end of Phase 0 (step 8).
 
 ## Next
-- Show the designer the audit, then Phase 0 step 2 (helpers `hostile`, `foesOf`, `doc`, `S.sides`, `S.truces`; unused at first, with a `t08-hostile` test). Golden traces (`t07`) must stay exact through steps 2 to 5.
+- Show the designer the audit, then Phase 0 step 2 (helpers `hostile`, `foesOf`, `doctrineOf`, `S.sides`, `S.truces`; unused at first, with a `t08-hostile` test). Golden traces (`t07`) must stay exact through steps 2 to 5.
 - Step 8 re-records the golden traces on purpose when strict fog goes on; log it here.
 
 ## Open questions
-- Does the Phase 0 test Grey force borrow Red's doctrine (the plan's proposal)? Not yet answered; needed at step 7.
+- (answered) The test Grey force borrows Red's AI.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
 ## Gotchas

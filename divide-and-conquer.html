@@ -1642,6 +1642,29 @@ function overIsland(u){
 function dist(a,b){ const dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
 
+/* ---------------- the sides ---------------- */
+// Three sides, each hostile to the other two unless a truce says otherwise. Taiwan's and Japan's forces are Blue's.
+// A unit's side is who it belongs to; its doctrine is which of the game's two existing AIs flies it (a Grey unit borrows
+// Red's until the Grey Team has a commander of its own); the viewer is whose screen it is (cfg.side, redPlay()).
+const SIDES = ['blue', 'red', 'grey'];
+const TEAM_COLOR = {blue:'#8FB9CE', red:'#E0A138', grey:'#B79BEA'};     // grey is drawn in violet: FORCES.TEAMS.grey.color
+function sideOf(x){ return typeof x === 'string' ? x : (x ? x.side : undefined); }
+// the sides in this battle; a game started before the three-sided core, or a save from one, has the two it always had
+function sidesOn(){ return (S && S.sides) || ['blue', 'red']; }
+// is a an enemy of b? Each is a side or a unit. Never the same side; otherwise yes, unless a truce in S.truces
+// ({a, b, from, until}, in game minutes) covers now.
+function hostile(a, b){
+  a = sideOf(a); b = sideOf(b);
+  if(!a || !b || a === b) return false;
+  const tr = S && S.truces;
+  if(tr) for(const k of tr) if(S.t >= k.from && S.t < k.until && ((k.a === a && k.b === b) || (k.a === b && k.b === a))) return false;
+  return true;
+}
+// the sides that are enemies of this one right now
+function foesOf(side){ return sidesOn().filter(s=>hostile(side, s)); }
+// which of the game's AIs flies this unit: its own side's, or for a Grey unit the one it borrows (Red's, for now)
+function doctrineOf(u){ return u.doctrine || (u.side === 'grey' ? 'red' : u.side); }
+
 // leader-relative formation slots: lead, two wingmen, and a trailer
 const FORM = [[0,0],[-7,-6],[-7,6],[-14,-2]];
 // The island air force: how many are up at a time (three squadrons of four), how many more sorties
@@ -5161,6 +5184,7 @@ function newGame(cfg){
     turnLeft: CAMP ? {base:CAMPAIGN.sorties[cfg.base==='kadena' ? 'kadena' : 'andersen'], deck:[CAMPAIGN.sorties.deck, CAMPAIGN.sorties.deck]} : null,
     units:[], missiles:[], booms:[],
     sel:[], cas:[],                   // the casualty list: every aircraft, ship and battery lost
+    sides:['blue', 'red'], truces:[],      // who is in the battle, and the truces between them (see hostile)
     waves:[], sortiesLeft: cfg.base==='andersen'?18:26,
     inbound:[],                       // launched aircraft en route from base
     log:[], leakMin:0,

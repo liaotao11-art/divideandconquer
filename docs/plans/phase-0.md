@@ -1,6 +1,6 @@
 # Phase 0 plan: the three-sided core
 
-**Status: APPROVED to start step 1 (the audit). Strict fog is to be switched on at the end of Phase 0 (step 8). Question 1 (Grey borrows Red's doctrine) is still open and is only needed at step 7.**
+**Status: APPROVED to start step 1 (the audit). Strict fog is to be switched on at the end of Phase 0 (step 8). Question 1 is answered: the test Grey force borrows Red's AI.**
 
 _Earlier status: DRAFT, waiting for the designer's OK. `divide-and-conquer.html` is still the unmodified copy of the reference.**
 
@@ -45,7 +45,7 @@ Run everything with `node tests/run-all.mjs` (`--fast` shortens the soaks to 40 
 Three ideas that today are tangled in the literals `'blue'` and `'red'`, kept apart:
 
 1. **Side** (`u.side`): who a unit belongs to: `'blue' | 'red' | 'grey'`. Used for hostility, scores, drawing, who sees what.
-2. **Doctrine** (`doc(u)`): which existing AI code path flies the unit. Today that is the same as the side. Grey units **borrow** Red's or Blue's doctrine in Phase 0 so they fly and fight with no new AI; Phase 3 gives the Grey Team its own commander and removes the borrowing. Default `doc(u) = u.doc || u.side`, with `'grey'` mapped to a chosen borrowed doctrine.
+2. **Doctrine** (`doctrineOf(u)`): which existing AI code path flies the unit. Today that is the same as the side. Grey units **borrow** Red's or Blue's doctrine in Phase 0 so they fly and fight with no new AI; Phase 3 gives the Grey Team its own commander and removes the borrowing. Default `doctrineOf(u) = u.doc || u.side`, with `'grey'` mapped to a chosen borrowed doctrine.
 3. **Viewer** (`S.cfg.side`, `redPlay()`): whose screen it is. Message wording, the debrief and the HUD stay as they are in Phase 0; they get their viewer rework in Phase 1 with the objectives (the outline lists them as separate changes).
 
 New helpers, added first and used only where the old code is migrated:
@@ -55,7 +55,7 @@ const SIDES = ['blue', 'red', 'grey'];            // the sides in this battle: S
 hostile(a, b)      // a, b: sides or units. false for the same side; otherwise true unless a truce
                    // window in S.truces ({a, b, from, until}, game minutes) covers S.t
 foesOf(side)       // the hostile sides right now
-doc(u)             // the doctrine path for a unit
+doctrineOf(u)             // the doctrine path for a unit
 ```
 
 Truce rules are data from day one (`S.truces`), but no level uses them until Phase 1.
@@ -84,11 +84,11 @@ Each step: small edits, `node tools/check.mjs`, baseline + golden run, commit. S
 | # | Step | Files and functions | Test |
 | --- | --- | --- | --- |
 | 1 | **Side audit tool.** `tools/side-audit.mjs` lists every site of `'blue'`, `'red'` and `redPlay()` in the sim (not lab/tutorial/campaign screens), by function, and sorts each into: hostility test, own-side registry, doctrine, viewer text, or other. Output goes to `docs/plans/phase-0-side-audit.md`. No game change | I read the audit; it becomes the migration checklist | none needed |
-| 2 | **Helpers.** `hostile`, `foesOf`, `doc`, `S.sides`, `S.truces`, `TEAM_COLOR` (blue, red, violet). Defined and unused | top of the sim code, near `addUnit` | new `t08-hostile` unit test (truce windows, same side, three sides); `t07` unchanged |
+| 2 | **Helpers.** `hostile`, `foesOf`, `doctrineOf`, `S.sides`, `S.truces`, `TEAM_COLOR` (blue, red, violet). Defined and unused | top of the sim code, near `addUnit` | new `t08-hostile` unit test (truce windows, same side, three sides); `t07` unchanged |
 | 3 | **Hostility in the core.** Replace "the other side" tests with `hostile()` in target pickers and combat resolution: `stepMissiles`, `resolveMerges`, `kill`, SAM and ship air-defence target scans, point defence, and the 41 places that already compare two units' sides | the functions in the audit's "hostility" list | `t07` exact; baseline |
 | 4 | **Per-side registries.** `S.airOf`, `S.shipsOf`, `S.strikeOf`, `carriersOf`, `S.stat` kills and losses keyed by every side in `S.sides`; shapes for `blue` and `red` unchanged | `buildCaches`, `carriersOf`, `kill`, `S.stat` | `t07` exact |
 | 5 | **Sensor picture per side.** `S.pic`, `sensorsOf`, `seenBy`, `computeSeen(side, r)`, aliases for the Blue names; `redTrack` for any hostile pair; jamming checked against every hostile radar. `legacy` fog | `buildCaches`, `blueSensors`, `computeSeen`, `redTrack`, `buildJamming`, `plotted`, `redSees` | `t07` exact; new `t09-pictures`: in a hand-built three-sided scene each side sees only what its own sensors reach |
-| 6 | **Doctrine.** `u.side==='blue'` branches that mean "this unit's own AI" become `doc(u)==='blue'`; their enemy tests use `hostile`. Starts with `stepFighter`, then `stepShip`, `stepSAM`, `stepHVA` and the other per-unit steps | per-unit step functions | `t07` exact; baseline |
+| 6 | **Doctrine.** `u.side==='blue'` branches that mean "this unit's own AI" become `doctrineOf(u)==='blue'`; their enemy tests use `hostile`. Starts with `stepFighter`, then `stepShip`, `stepSAM`, `stepHVA` and the other per-unit steps | per-unit step functions | `t07` exact; baseline |
 | 7 | **Three-way skirmish.** `skirmish3`, violet drawing and last-seen markers by side, a debug toggle for the viewer's picture | new builder; `drawUnit`, `drawTracks` colour lookup | `t10-threeway`: sides really fight each other; Grey kills Blue and Red units and the reverse |
 | 8 | **Strict fog default and gate.** Flip `fog` to `'strict'` for new games, re-record golden traces (logged), run the whole baseline, run a 120-minute three-way soak with each of Blue, Red and Grey as the (hands-off) viewer | `FIXED`/`cfg`, `newGame` | `t10-threeway` soak, full `run-all`, record in `progress.md`; tag `gate-0` |
 
