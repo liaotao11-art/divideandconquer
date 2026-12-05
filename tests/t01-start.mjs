@@ -10,7 +10,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   for (const side of ['blue', 'red']) {
     const { page, errors } = await openGame(browser, { seed: 4, viewport: vp });
     T.ok(await visible(page, '#bp-side') && !(await visible(page, '#bp-main')), `${tag} ${side}: the side choice is the first page`);
-    T.ok(await visible(page, '#bp-side .side.blue') && await visible(page, '#bp-side .side.red'), `${tag} ${side}: both side buttons show`);
+    T.ok(await visible(page, '#bp-side .side[data-side="blue"]') && await visible(page, '#bp-side .side[data-side="red"]'), `${tag} ${side}: both side buttons show`);
     // the side buttons are fully on screen and not overlapped (a tap lands on the button)
     const box = await page.locator(`#bp-side .side[data-side="${side}"]`).boundingBox();
     T.ok(box && box.x >= 0 && box.x + box.width <= vp.width && box.width > 150, `${tag} ${side}: the ${side} button fits the screen`, box);

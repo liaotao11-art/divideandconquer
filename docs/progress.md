@@ -59,6 +59,7 @@
   - Red's HUD assumed the war's squadrons (`rsqCounts`, the squadron cards); a Red level has none.
   - Taiwan's jets in a level started with `rearming` (the war's Air Force fuel rule) and never flew to their station: `levelAdd` clears it, the war's fuel rules skip levels, and Blue's jets in a level fly to their station as the Air Force's do.
 - **Tests:** `t13-theatre` (21), `t14-levels` (36), `t15-level-ui` (56, both viewports, screenshots in `tests/shots/`, not committed), a level save case in `t05`. `t01` and `t06` start the war from code (`begin`) since its buttons are retired.
+- **Gate 1 passed:** full `run-all` (150-minute soaks), all 15 test files pass; tagged `gate-1`.
 - **Gate runs** (`t14`, seeds 1–3): Blue 1 won at 2:14–2:40 hands-off and scripted; Red 1 won at 1:41–2:04. All end, with no errors.
 
 ## Gate 0 results
