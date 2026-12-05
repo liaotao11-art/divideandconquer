@@ -21,7 +21,7 @@ There is no base building and no harvesting. Each level gives you a set force, e
 
 | Falcon Sweep | Divide And Conquer |
 | --- | --- |
-| One battle, or the five-day war, with the full order of battle | 3 campaigns of 12 levels, each with its own forces, theatre and objectives; the old modes retire |
+| One battle, or the five-day war, with the full order of battle | 3 campaigns of 12 levels, each with its own forces, theatre and objectives; the old modes leave the menus and return as free play once a campaign is won |
 | Two sides; Taiwan and Japan fight as AI allies | Three sides, each hostile to the other two; the Blue player commands Taiwan and Japan |
 | One win rule: 5,000 troops ashore and the air held more than 50% of the time | A set of objectives per level; the old rule lives on in the invasion levels |
 | Everything placed at the start, plus limited relief sorties | A deployment mode per level: all at the start, or waves on a clock |
@@ -467,7 +467,7 @@ Almost everything that makes C&C feel like C&C carries over. Base building and h
 
 ## Other modes
 
-The campaigns replace One battle and the Five-day war, which retire. The tutorial and training range stay, so new players still learn the systems first.
+The campaigns replace One battle and the Five-day war on the menus. Both return as free play once a campaign is won (Blue, Red or the Grey Team), beside the Total War skirmish and the final battle's replay; the quick tour of the controls, which started One battle, does not return. The tutorial and training range stay, so new players still learn the systems first.
 
 | Mode | What it is |
 | --- | --- |
@@ -561,7 +561,7 @@ Your answers of 2 and 3 December 2026, all now worked into this outline.
 | CL-1201 load | 11 YF-23 and 11 Su-47, from your updated unit file |
 | Going worldwide | A world map and Global War over map-sized battles |
 | Campaign finale | A single battle first; a short Global War once that mode exists |
-| One battle and Five-day war | Retire them |
+| One battle and Five-day war | Off the menus; back as free play once a campaign is won, without the quick tour (decided 5 December 2026) |
 | Fog of war | Strict for every side; Blue no longer sees Red's command decisions |
 | Hero units | None |
 | Sound | Text announcer now, voice and sound later |

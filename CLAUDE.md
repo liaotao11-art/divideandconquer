@@ -35,7 +35,7 @@ If any pack file or the island drawings file is missing, stop and ask the design
 - **Equal strength budgets** by default (`FORCES.strength`, `FORCES.oobStrength`), shifted by difficulty.
 - **The Grey Team carries Red's and Blue's current missiles** (`FORCES.upgrade`). In its own campaign each upgrade unlocks with the unit; until then the design keeps its old missile (`FORCES.oldLoads`).
 - **Real place names** in all player-facing text: Taiwan, not "the island".
-- **One battle and the Five-day war retire** from the menus. The guided tutorial and the training range stay and must keep working.
+- **One battle and the Five-day war leave the menus** and return as free play once a campaign is won (`freePlayOpen`); the quick tour of the controls does not return. The guided tutorial and the training range stay and must keep working.
 - Text announcer now; sound later.
 - **Tablet and computer, not phone.** Landscape, 1024×768 and up; mouse and keyboard, and touch. Spend no effort on phone layouts.
 - **Global War (the world map) is the last phase.** The final battle ships first as a single battle.

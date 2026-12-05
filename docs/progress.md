@@ -58,6 +58,7 @@
   - A level helper named `inZone` replaced the war's landing function of the same name (Japan's jets crashed). Renamed `lvInZone`. A check for duplicate top-level names now finds none.
   - Red's HUD assumed the war's squadrons (`rsqCounts`, the squadron cards); a Red level has none.
   - Taiwan's jets in a level started with `rearming` (the war's Air Force fuel rule) and never flew to their station: `levelAdd` clears it, the war's fuel rules skip levels, and Blue's jets in a level fly to their station as the Air Force's do.
+- **Follow-up (designer, 5 December):** One battle and the Five-day war return as free play once a campaign is won. Until then they, the war's settings (Advanced settings) and Resume the war are hidden (`freePlayOpen`, the `freeplay` class; a PLACEHOLDER returning false until Phase 4 keeps campaign progress). The quick tour stays retired. Mentions of the five-day war are gone from the first page's text and the guided tutorial's last chapter. Outline and CLAUDE.md updated. `t15` checks both states.
 - **Tests:** `t13-theatre` (21), `t14-levels` (36), `t15-level-ui` (56, both viewports, screenshots in `tests/shots/`, not committed), a level save case in `t05`. `t01` and `t06` start the war from code (`begin`) since its buttons are retired.
 - **Gate 1 passed:** full `run-all` (150-minute soaks), all 15 test files pass; tagged `gate-1`.
 - **Gate runs** (`t14`, seeds 1–3): Blue 1 won at 2:14–2:40 hands-off and scripted; Red 1 won at 1:41–2:04. All end, with no errors.
@@ -77,8 +78,8 @@
 - (answered) Blue's AI still picks Red ships from the full unit list (ship strikes, Taiwan's coastal batteries, Japan's ships). The designer agreed: move it onto Blue's picture (`seenBy('blue', …)`) in Phase 1 or 2 with the levels, and rebalance in Phase 7.
 - (answered) The air-share display is removed from Blue's view: done, above.
 - (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
-- **Ships' anti-air in the Taiwan war.** The reference never let a warship fire at an aircraft (the `airReach` bug above). Levels need it fixed (Blue 1's carrier group cannot defend itself otherwise). Keep the fix in the war too (now done, traces re-recorded), or keep the war as the original and fix it in levels only?
-- **Balance, for Phase 7:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
+- (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.
+- (answered: Phase 7) **Balance:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 

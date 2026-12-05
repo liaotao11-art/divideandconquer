@@ -363,7 +363,8 @@
   .tog.on{border-color:var(--steel);background:#132430;color:var(--steel);}
   .tog.low:not(.on){border-color:var(--sodium-dim);color:var(--sodium);}
   .hidden{display:none !important;}
-  .retired{display:none !important;}      /* One battle and the Five-day war, retired from the menus */
+  .retired{display:none !important;}      /* the quick tour of the controls, retired from the menus */
+  body:not(.free) .freeplay{display:none !important;}   /* One battle and the Five-day war: free play, once a campaign is won */
 
   /* =====================================================================================
      Step 6: the inspector, the objectives, the display settings, the rail put away, the
@@ -854,7 +855,7 @@
       <h1><em>THE NARROW SEA, 2027</em>Operation Falcon Sweep</h1>
       <p class="lede">Pick a level to play it, or a side for its guided tutorial and training range.</p>
       <button class="go hidden" id="contbtn"></button>
-      <button class="go hidden retired" id="resume">Resume the war</button>
+      <button class="go hidden freeplay" id="resume">Resume the war</button>
 
       <h2>The levels</h2>
       <div class="sidepick" id="lvlist"></div>
@@ -868,7 +869,7 @@
       <div id="svwrap" class="hidden"><div id="svlist" class="svlist"></div></div>
       <div class="introtext">
       <p>Red Team's invasion fleet is crossing the strait for the island's west coast, and its fighters cross with it in strength to take the air over the island. Blue Team, the American fighters, carriers and bombers with the island's own forces and Japan beside them, has to hold that air or stop the landing.</p>
-      <p class="win">It comes down to two things: the air over the island, and the troops the landing puts ashore. Red wins only with both: <b>5,000 troops ashore</b> in a battle (<b>20,000</b> holding the beachhead in the five-day war) <b>and air superiority over the island for more than half of it</b>, its aircraft there outnumbering Blue's fighters more than two to one. Blue wins by denying either.</p>
+      <p class="win">It comes down to two things: the air over the island, and the troops the landing puts ashore. Red wins only with both: <b>5,000 troops ashore</b> in a battle <b>and air superiority over the island for more than half of it</b>, its aircraft there outnumbering Blue's fighters more than two to one. Blue wins by denying either.</p>
       <p class="small">Built from the 2008 RAND briefing that argued American air superiority rests on three assumptions: close secure bases, working stealth, and missiles that perform as advertised. Set them and fly the result.</p>
 
       <div class="npcnote"><b>Who you play.</b> In the war you command one side's own forces: Blue's American ones, or Red's. <b>The island's forces</b> (its F-16s, navy, batteries, radars and drone teams) <b>and Japan's</b> (its fighters and ships) <b>are NPCs</b>: the game plays them, each on its own authority, and you cannot take them over. You can play the island and Japan only in the <b>training range</b>, its <b>mini battles</b> and the <b>combined-arms games</b>, all under the training-range button you reach after picking a side.</div>
@@ -1024,12 +1025,12 @@
     </div>
     <p class="small">Any of their ships crossing a field under way risks a mine with every mile, and each one set off thins the field. In the five-day war their minesweepers clear part of each field every night, and the island lays more while its stock lasts.</p>
 
-    <h2 class="retired">How long is the war?</h2>
-    <div class="opt retired" id="opt-campaign">
+    <h2 class="freeplay">How long is the war?</h2>
+    <div class="opt freeplay" id="opt-campaign">
       <button data-v="0" class="on"><b>One battle</b>From the opening strike until their first landing is decided: ashore, turned back or sunk.</button>
       <button data-v="1"><b>Up to five days</b>A battle a day, with what each side has left.</button>
     </div>
-    <p class="small retired">In the five-day war each day is a battle like this one, fought from dawn as their next lift crosses. What either side loses stays lost, and every missile fired is gone from what the theatre holds for the rest of it; your ships reload only in port, a couple of nights away, and your Air Force squadrons get a few replacements from home each night. Theirs are counted the same way: their PL-15s, YJ-83Ks and YJ-12s come out of a theatre stock, and their ships reload only in port. Through the night the island's army fights their troops ashore. Your carriers start it in the fight; each night you decide whether to keep them in or pull them back east, out of reach of the scouts and bombers that would find them for the Rocket Force's carrier killers. They win when they hold 20,000 troops ashore, more than the island's army can push back into the sea, and the air over the island has been theirs for more than half of the war; you win when they have too few landing ships left to cross in, or after five days without both. The war is about the landing, so their invasion fleet is always at sea in it.</p>
+    <p class="small freeplay">In the five-day war each day is a battle like this one, fought from dawn as their next lift crosses. What either side loses stays lost, and every missile fired is gone from what the theatre holds for the rest of it; your ships reload only in port, a couple of nights away, and your Air Force squadrons get a few replacements from home each night. Theirs are counted the same way: their PL-15s, YJ-83Ks and YJ-12s come out of a theatre stock, and their ships reload only in port. Through the night the island's army fights their troops ashore. Your carriers start it in the fight; each night you decide whether to keep them in or pull them back east, out of reach of the scouts and bombers that would find them for the Rocket Force's carrier killers. They win when they hold 20,000 troops ashore, more than the island's army can push back into the sea, and the air over the island has been theirs for more than half of the war; you win when they have too few landing ships left to cross in, or after five days without both. The war is about the landing, so their invasion fleet is always at sea in it.</p>
 
     <div class="lbl" id="lbl-bpk">Your missile probability of kill</div>
     <input type="range" id="bpk" min="10" max="100" step="5" value="80">
@@ -1044,7 +1045,7 @@
       <button class="go" id="guided">Guided tutorial, in chapters</button>
       <button class="go" id="tutorial">Training range: equipment lessons, mini battles and combined-arms games (the only place to play the island and Japan)</button>
       <button class="ghost retired" id="start">Quick tour of the controls</button>
-      <button class="ghost retired" id="startskip">Skip the walkthrough</button>
+      <button class="ghost freeplay" id="startskip">Skip the walkthrough</button>
     </div>
   </div>
 </div>
@@ -22369,7 +22370,7 @@ function briefFor(side){
   el('guided').textContent = 'Guided tutorial, in '+TUT2_CH[red ? 'red' : 'blue'].length+' chapters: every unit and weapon, one at a time';
   el('bp-main').classList.toggle('red', red);
   el('startskip').textContent = 'Start the battle';
-  el('startskip').className = 'ghost retired';
+  el('startskip').className = 'ghost freeplay';
   el('bp-side').classList.add('hidden'); el('bp-main').classList.remove('hidden');
   el('brief').scrollTop = 0;
 }
@@ -22420,12 +22421,16 @@ function applyFixed(){
   for(const e of kids.slice(a, z)) adv.appendChild(e);
   const rest = kids.slice(z, end), campEnd = rest.findIndex((e, i)=>i > 0 && e.tagName === 'P');
   for(const e of rest.slice(campEnd + 1)) adv.appendChild(e);
-  const tog = document.createElement('button'); tog.className = 'ghost'; tog.id = 'advtog'; tog.textContent = 'Advanced settings';
+  const tog = document.createElement('button'); tog.className = 'ghost freeplay'; tog.id = 'advtog';   // the war's settings come with free play tog.textContent = 'Advanced settings';
   tog.onclick = ()=>{ const h = adv.classList.toggle('hidden'); tog.textContent = h ? 'Advanced settings' : 'Hide advanced settings'; };
   main.insertBefore(adv, el('guided')); main.insertBefore(tog, adv);
   applyFixed();
 })();
-levelMenu();
+// free play (One battle and the Five-day war) opens once a campaign is won. PLACEHOLDER until Phase 4 keeps campaign
+// progress on the device: no campaign can be won yet, so it stays shut
+function freePlayOpen(){ return false; }
+function freePlaySync(){ document.body.classList.toggle('free', freePlayOpen()); }
+levelMenu(); freePlaySync();
 el('start').onclick = ()=>{ CAMP = null; begin(true); };
 el('startskip').onclick = ()=>{ CAMP = null; begin(false); };
 el('resume').onclick = ()=>{ CAMP = campStored(); if(!CAMP) return campResumeButton(); el('brief').classList.add('hidden'); campNightScreen(); };
@@ -23876,7 +23881,7 @@ const TUT2_CH = {blue:[
      b:'A B-1B, an F-15EX, a Super Hornet, an F-35A, an F-22, a destroyer and a cruiser all fire at the group, from 190 nm, from 150, from 100, from 30 and from the ships\' own cells. They are launched at different moments, the longest flight first, so that every missile arrives in the same few seconds. That is what beats the ships\' layers: each ship can only fire so many missiles in so many seconds, and what it spends on the first of them is gone for the rest. Each weapon has its own job: the bomber\'s twelve LRASMs go for the carrier, the Tomahawks and the Super Hornet\'s LRASMs for the assault ship, the rest for the escorts.'},
     {phase:['mk48', 'gmlrs', 'hf3', 'owa'], t:'3. Under the water, and behind the beaches', label:'the landing force', fire:'Fire the second wave', cam:[215, 200, 1.5],
      b:'The submarine fires into the group\'s sonar, which has been looking at the strike. The island\'s HIMARS, coastal missiles and drones go for the landing force while their ships\' escorts are busy with the sky. Each of these is cheap, small and hard to find until it has fired, and each makes the escorts look somewhere else.'},
-    N_('That is the lot', 'Every aircraft, ship and battery on your side has been brought in, every weapon fired, and the arms put together. What made the raid work was not any one weapon: the picture and the jamming made the shots possible, the fighters cleared the way, the timing beat the defences, and the submarine and the island took what was behind them. Go back to the briefing and start a battle, a five-day war if you like; the chapters here can be played again from the menu at any time.', 'fit'),
+    N_('That is the lot', 'Every aircraft, ship and battery on your side has been brought in, every weapon fired, and the arms put together. What made the raid work was not any one weapon: the picture and the jamming made the shots possible, the fighters cleared the way, the timing beat the defences, and the submarine and the island took what was behind them. Go back to the briefing and play the levels; the chapters here can be played again from the menu at any time.', 'fit'),
    ]},
 ], red:[
   {t:'Your fighters', sum:'J-20, J-16, J-10C, J-35, J-15, J-16D and the GJ-11 drone; the PL-15, PL-17 and PL-10.', units:['J20', 'FLK', 'J10', 'J35', 'J15', 'J15T', 'J16D', 'GJ11', 'F22', 'F35', 'AWACS'], weapons:['PL15', 'PL10', 'R172', 'ARM'],

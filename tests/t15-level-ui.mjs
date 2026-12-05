@@ -51,4 +51,18 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     await page.context().close();
   }
 }
+// free play: once a campaign is won (Phase 4 will record it), One battle and the Five-day war come back; the quick tour does not
+{
+  const { page, errors } = await openGame(browser, { seed: 5 });
+  await page.click('#bp-side .side[data-side="blue"]');
+  const shut = { battle: await visible(page, '#startskip'), war: await visible(page, '#opt-campaign'), settings: await visible(page, '#advtog') };
+  await page.evaluate(() => { freePlayOpen = () => true; freePlaySync(); });
+  const open = { battle: await visible(page, '#startskip'), war: await visible(page, '#opt-campaign'), settings: await visible(page, '#advtog'), tour: await visible(page, '#start') };
+  T.ok(!shut.battle && !shut.war && !shut.settings, 'before a campaign is won: no One battle, no Five-day war, no war settings', shut);
+  T.ok(open.battle && open.war && open.settings && !open.tour, 'once one is won: One battle and the Five-day war return as free play, without the quick tour', open);
+  await page.click('#startskip'); await page.click('#os-go'); await run(page, 5);
+  T.ok(await page.evaluate(() => !S.lv && inWar() && S.t > 4.9), 'free play starts the Taiwan war');
+  T.ok(!errors.length, 'free play: no errors', errors.slice(0, 3));
+  await page.context().close();
+}
 await browser.close(); T.done();
