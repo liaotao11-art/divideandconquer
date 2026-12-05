@@ -51,7 +51,7 @@
 - Step time in the three-way skirmish is 14.6–16.2 ms late in the battle, against 11.9–14.2 ms two-sided.
 
 ## Next
-- Phase 1, the level loader: `LEVELS` data, waves on a clock, the on-map cap. `skirmish3` gives way to it. Write `docs/plans/phase-1.md` first.
+- Phase 1, the level loader: `docs/plans/phase-1.md` is written and waits for the designer's OK, with five questions in its §7.
 - Phase 1 or 2: Blue's AI chooses Red ships from Blue's picture (agreed).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
