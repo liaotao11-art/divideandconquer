@@ -17,7 +17,16 @@ These live in your claude.ai Project "vibe coded games", in its `claude/` folder
 
 `forces-balance.js` is already in `src/pack/`, and the original game is already in `reference/`.
 
-## 2. Set up, once
+## Using Claude Code in the browser (claude.ai/code)
+
+This repository is already on GitHub, so skip section 2 below.
+
+1. Add the five files above on github.com: open `src/pack`, choose Add file → Upload files, drop in the four `forces-*.js` files and commit. Do the same in `src/drawings` for the island drawings.
+2. At claude.ai/code, start a session on this repository and choose Sonnet.
+3. In the first session, start with: "Run npm install and npx playwright install chromium", then paste the Phase 0 prompt below.
+4. Claude Code works on a branch and commits there. To playtest, open the branch on github.com and download `divide-and-conquer.html`, or turn on GitHub Pages.
+
+## 2. Set up, once (on your own computer)
 
 1. Install Node.js 20 or later, Git and Claude Code.
 2. In a terminal, in this folder:
