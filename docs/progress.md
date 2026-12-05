@@ -37,6 +37,11 @@
   - No radar picture holds a submarine.
   - Blue does not hear Red's command lines (`cmdNote`), nor the launch, raid and intention lines now said through `sayRed`. Red still hears its own.
   - Ballistic-missile launch warnings stay for Blue, because satellites see a launch.
+  - Blue is not told how long Red has held the air over Taiwan (`airShareHidden`), as the designer decided:
+    - The status strip shows only what is over Taiwan now: Blue's fighters against the Red aircraft Blue's picture holds. Its bar is gone.
+    - The objectives card, the opening card and the quarter-hour summary give no share.
+    - Red still sees its own share. The debrief after the battle still shows it.
+  - Test: `t12-fog`. It checks Blue, Red and the old picture.
 - **Golden traces re-recorded under strict fog:** the new fingerprints are byte-identical to the old ones. Strict fog changes what the player's picture and messages show, but not the simulated battle: Blue's AI does not read `S.seen` to choose ship targets (see the open questions).
 - Golden traces stayed exact through steps 2–7.
 
@@ -47,12 +52,13 @@
 
 ## Next
 - Phase 1, the level loader: `LEVELS` data, waves on a clock, the on-map cap. `skirmish3` gives way to it. Write `docs/plans/phase-1.md` first.
+- Phase 1 or 2: Blue's AI chooses Red ships from Blue's picture (agreed).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
 ## Open questions for the designer
-- **Blue's AI still sees Red's ships through the fog.** The fog applies to the player's picture and messages. Blue's AI ship strikes, Taiwan's coastal batteries and Japan's ships still choose Red ships from the full unit list, as in the reference. Making them use Blue's picture (`seenBy('blue', …)`) is the outline's rule ("strict for every side"), but it will shift the Blue/Red balance. Proposal: do it in Phase 1 or 2 with the levels, and re-balance in Phase 7.
-- **The HUD's air-share bars** still show Blue how much of the time Red's aircraft are over Taiwan. This is a running score more than intelligence. Keep it?
-- **A Grey viewer** (the player commanding the Grey Team) is not supported yet, so the three-way soak runs as Blue and as Red. It comes with the Grey campaign.
+- (answered) Blue's AI still picks Red ships from the full unit list (ship strikes, Taiwan's coastal batteries, Japan's ships). The designer agreed: move it onto Blue's picture (`seenBy('blue', …)`) in Phase 1 or 2 with the levels, and rebalance in Phase 7.
+- (answered) The air-share display is removed from Blue's view: done, above.
+- (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 

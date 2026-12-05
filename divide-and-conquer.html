@@ -7778,7 +7778,7 @@ function stepSummary(){
   S.sumR = S.stat.redKill||0; S.sumB = (S.stat.blueLost||0) + (S.stat.hvaLost||0);
   const ra = Math.round(100*redAirShare()), wS = warAirShare();
   const so = wS == null ? ra+'% so far' : ra+'% today, '+Math.round(100*wS)+'% of the war';
-  say('Last 15 min: Red lost '+r+', Blue '+b+'. Air over the island '+(redPlay() ? 'yours' : 'theirs')+' '+so+'; '+(redPlay() ? 'you need' : 'they need')+' over half.', r > 2*b ? 'good' : b > r ? 'bad' : '', 'hi');
+  say('Last 15 min: Red lost '+r+', Blue '+b+'.'+(airShareHidden() ? '' : ' Air over the island '+(redPlay() ? 'yours' : 'theirs')+' '+so+'; '+(redPlay() ? 'you need' : 'they need')+' over half.'), r > 2*b ? 'good' : b > r ? 'bad' : '', 'hi');
 }
 
 // A Red aircraft that stops in the air. An aircraft always makes some way, even on station (a patrol
@@ -9375,6 +9375,9 @@ function sayBlue(text, kind, lvl){ if(!redPlay()) say(text, kind, lvl); }
 // Strict fog of war (the setting fog:'strict', on for every new game): every side sees only what its own sensors see.
 // Blue no longer has Red's ships on its picture for nothing, nor hears what Red's command decides and launches.
 function strictFog(){ return !!(S && S.cfg && S.cfg.fog === 'strict'); }
+// Under strict fog Blue is not told how long Red has held the air over Taiwan: no share in the status strip, the
+// objectives or the quarter-hour summary. Only what is over Taiwan now, as its own picture shows it. The debrief still tells.
+function airShareHidden(){ return !redPlay() && strictFog(); }
 // Red Team's own business: what it launches, where it sends it and why. Under strict fog Blue hears none of it.
 function sayRed(text, kind, lvl){ if(redPlay() || !strictFog()) say(text, kind, lvl); }
 // what a Red commander can tell of a Blue aircraft: its type, never its callsign or squadron
@@ -16577,7 +16580,8 @@ function objBar(id, k, fill, pot, tick){
 function objUnbar(id){ const n = el(id); if(n._obj){ n._obj = 0; n.classList.remove('obj'); n.removeAttribute('tabindex'); n.removeAttribute('role'); n.title = ''; } }
 function objStrip(){
   const O = objState(), a = O.air, sh = O.camp && a.war != null ? a.war : a.share;
-  objBar('st-tw', 'air', sh, 0, 0.5);
+  const hid = airShareHidden(), tb = el('st-tw').querySelector('.ob'); if(tb) tb.style.display = hid ? 'none' : '';
+  if(hid) objUnbar('st-tw'); else objBar('st-tw', 'air', sh, 0, 0.5);
   const tid = redPlay() ? 'st-hva' : 'st-fuel';
   if(O.tr.on) objBar(tid, 'troops', O.tr.ashore/O.tr.scale, (O.tr.ashore + O.tr.afloat)/O.tr.scale, O.tr.need/O.tr.scale);
   else objUnbar(tid);
@@ -16594,6 +16598,11 @@ function objHtml(){
   const gb = redGood=>redGood === red ? 'g' : 'b';           // good or bad for whoever is reading it
   const airTag = lockRed ? [gb(true), (red ? 'YOURS' : 'THEIRS')+' FOR GOOD'] : outRed ? [gb(false), 'OUT OF '+(red ? 'YOUR' : 'THEIR')+' REACH']
                : airMet ? [gb(true), red ? 'YOURS SO FAR' : 'THEIRS SO FAR'] : [gb(false), red ? 'NOT YET' : 'YOURS SO FAR'];
+  const hide = airShareHidden();
+  if(hide) h += '<div class="oc red"><div class="oh"><b>1 · Air superiority over Taiwan, more than half '+(O.camp ? 'the war' : 'the battle')+'</b></div>'
+     + '<p>They hold it in any minute their aircraft over Taiwan outnumber your fighters there more than two to one. How long they have held it so far is not on your picture.</p>'
+     + '<p>Now: yours '+a.bO+', theirs seen '+a.rO+(a.now ? ' — <b>theirs</b>' : ' — <b>yours</b>')+'.</p></div>';
+  else {
   h += '<div class="oc red"><div class="oh"><b>1 · Air superiority over the island, more than half '+(O.camp ? 'the war' : 'the battle')+'</b><span class="'+airTag[0]+'">'+airTag[1]+'</span></div>'
      + '<i class="ob" data-k="air"><i class="pot" style="width:0"></i><i class="fill" style="width:'+(100*clamp(sh, 0, 1)).toFixed(1)+'%"></i><em style="left:50%"></em></i>'
      + '<p>'+(red ? 'Yours' : 'Theirs')+' <b>'+pc(sh)+'</b> of the time'+(O.camp && a.war != null ? ' over the war ('+pc(a.share)+' today)' : ' so far: <b>'+Math.round(a.held)+'</b> of '+Math.round(a.t)+' min')+'. '+(red ? 'You hold it while your aircraft' : 'They hold it while their aircraft')+' over the island outnumber '+(red ? 'Blue\'s' : 'yours')+' more than two to one.</p>'
@@ -16605,6 +16614,7 @@ function objHtml(){
     else h += '<p>'+R+' need'+(red ? '' : 's')+' <b>'+a.redNeeds+' min</b> more of it, in a row from now, to pass half.</p>';
   }
   h += '</div>';
+  }
   // the troops ashore
   if(tr.on){
     const met = tr.ashore >= tr.need, can = tr.ashore + tr.afloat >= tr.need;
@@ -16619,7 +16629,8 @@ function objHtml(){
   // overall, if it ended now
   const airOk = sh > WIN.air, trOk = tr.on && tr.ashore >= tr.need;
   const both = airOk && trOk;
-  h += '<div class="overall">'+(O.camp ? 'The war so far: ' : 'If it ended now: ')+'<b>'+(both ? (red ? 'you would win' : 'Red would win') : (red ? 'Blue would win' : 'you would win'))+'</b>'
+  if(hide){ if(tr.on && !trOk) h += '<div class="overall">'+(O.camp ? 'The war so far: ' : 'If it ended now: ')+'<b>you would win</b> — they lack the troops.</div>'; }
+  else h += '<div class="overall">'+(O.camp ? 'The war so far: ' : 'If it ended now: ')+'<b>'+(both ? (red ? 'you would win' : 'Red would win') : (red ? 'Blue would win' : 'you would win'))+'</b>'
      + (both ? '' : ' — '+(red ? 'you lack ' : 'they lack ')+[!airOk ? 'the air' : '', !trOk ? (tr.on ? 'the troops' : 'a landing') : ''].filter(Boolean).join(' and '))+'.</div>';
   h += '<p class="small" style="margin:6px 0 0">'+(O.camp ? 'The day ends in the afternoon once the landing is decided.' : 'The battle ends a few minutes after the landing is decided, at dusk ('+tClock(DAY_END + (S.dayExtra||0))+', an hour later with the landing still going on), when one side has nothing left to put up, or after half an hour in which neither side loses anything.')+'</p>';
   if(!S.over && !S.range && S.tut2 == null && S.gate == null)
@@ -16638,10 +16649,10 @@ function objIntroHtml(){
        + (red ? 'Blue wins by denying you either.' : 'You win by denying them either.') : 'With no landing at sea, the battle is for the air over the island alone.')+'</p>';
   const sh = camp && a.war != null ? a.war : 0;
   h += '<div class="oc red"><div class="oh"><b>1 · Air superiority over the island, more than half '+(camp ? 'the war' : 'the battle')+'</b></div>'
-     + '<i class="ob" data-k="air"><i class="pot" style="width:0"></i><i class="fill" style="width:'+pc(sh)+'"></i><em style="left:50%"></em></i>'
+     + (airShareHidden() ? '' : '<i class="ob" data-k="air"><i class="pot" style="width:0"></i><i class="fill" style="width:'+pc(sh)+'"></i><em style="left:50%"></em></i>')
      + '<p>'+(red ? 'You hold it in any minute your aircraft over the island outnumber Blue\'s fighters there more than two to one.'
                   : 'They hold it in any minute their aircraft over the island outnumber your fighters there more than two to one.')
-     + (camp && S.day > 1 && a.war != null ? ' Over the war so far it has been '+(red ? 'yours' : 'theirs')+' <b>'+Math.round(100*a.war)+'%</b> of the time.'
+     + (camp && S.day > 1 && a.war != null && !airShareHidden() ? ' Over the war so far it has been '+(red ? 'yours' : 'theirs')+' <b>'+Math.round(100*a.war)+'%</b> of the time.'
                                           : ' '+(red ? 'Keep enough fighters over it, and kill Blue\'s there.' : 'Keep your fighters over it, and kill theirs there.'))+'</p></div>';
   if(tr.on){
     const ships = L.groups.reduce((n, g)=>n + g.us.length, 0);
@@ -17330,7 +17341,8 @@ function hudCore(){
   // than half), and their troops ashore (they need WIN.troops)
   // (in a war, the war's share so far: that is the one they need more than half of)
   const rA = Math.round(100*redAirShare()), wS = warAirShare(), sA = wS == null ? rA : Math.round(100*wS);
-  setStat('st-tw', 'Red '+sA+'%', wS == null ? 'air over the island · '+bO+' v '+rO+' now' : 'air, of the war · today '+rA+'%',
+  if(airShareHidden()) setStat('st-tw', bO+' v '+rO, 'over Taiwan now · yours v theirs seen', holding ? 'good' : 'warn');
+  else setStat('st-tw', 'Red '+sA+'%', wS == null ? 'air over the island · '+bO+' v '+rO+' now' : 'air, of the war · today '+rA+'%',
     sA > 50 ? 'bad' : (sA > 40 || !holding ? 'warn' : 'good'));
   const air = S.units.filter(u=>u.alive&&u.T.fighter&&!u.T.drone&&u.side==='blue'&&!u.T.roc);
   if(S.land && !campOn()){
