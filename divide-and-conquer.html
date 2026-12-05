@@ -7408,7 +7408,7 @@ function buildCaches(){
   // the false contacts are on the picture of the side they were painted for; what your fighters, the
   // island's and Japan's, and the island's batteries look for targets among: their aircraft and the
   // false ones on your picture
-  S.aRed = S.units.filter(r=>r.alive && r.side==='red' && !r.T.ship);
+  S.aRed = S.units.filter(r=>r.alive && hostile('blue', r) && !r.T.ship);        // (the name is older than the Grey Team: it holds every side hostile to Blue)
   for(const f of (S.fakes || [])) if(f.alive){ S.byId.set(f.id, f); if(f.side==='red'){ S.seen.add(f.id); S.aRed.push(f); } }
   for(const q of (S.msams || [])){ S.byId.set(q.radar.id, q.radar); for(const L of q.tels) S.byId.set(L.id, L); }
   for(const f of (S.fieldT || [])) S.byId.set(f.id, f);
@@ -7770,9 +7770,9 @@ function stepFighter(u, dt){
   if(u.type==='B1B'){ stepBomber(u, dt); return; }
   if(u.T.drone){ stepDrone(u, dt); return; }       // a wingman
   // on the way in to a ship strike they fly low, under the ships' radar horizon
-  u.low = u.side==='blue' ? !!(u.strike && !u.tanking && u.state!=='tanker' && !u.rearming)
+  u.low = doctrineOf(u)==='blue' ? !!(u.strike && !u.tanking && u.state!=='tanker' && !u.rearming)
                           : !!(u.T.naval && u.role==='strike' && u.asm > 0 && !u.rtb);
-  if(u.side==='blue'){
+  if(doctrineOf(u)==='blue'){       // Blue's own AI; everyone else's (Red's, and a Grey jet borrowing it) below
     if(u.T.jp){ stepJASDF(u, dt); return; }
     if(u.T.roc){ stepROC(u, dt); return; }
     // During withdrawal, aircraft head to their exit waypoint set by executeWithdrawal
@@ -7814,7 +7814,7 @@ function stepFighter(u, dt){
 
     if(u.tanking){
       const tk = byId(u.boom);
-      const bandit = nearestAlive(u, x=>x.side==='red' && !x.T.ship);
+      const bandit = nearestAlive(u, x=>hostile(u, x) && !x.T.ship);
       if(bandit && dist(u,bandit) < 45){
         u.tanking=false; u.state=''; u.wp=null; u.noTk = S.t + 4;
         const off = u.T.deck ? ' unplugging' : ' breaking off the boom';
@@ -7843,8 +7843,8 @@ function stepFighter(u, dt){
     // --- winchester: no missiles left. Top off if a tanker has gas, then go home.
     let closeBandit = false;
     if(u.bvr<=0 && u.wvr>0){
-      for(const r of (S.airOf ? S.airOf.red : S.units)){
-        if(!r.alive || r.side!=='red' || r.T.ship || !blueSees(r)) continue;
+      for(const r of foeList(S.airOf, u.side, S.units)){
+        if(!r.alive || !hostile(u, r) || r.T.ship || !seenBy(u.side, r)) continue;
         if(dist(u,r) < 30){ closeBandit = true; break; }
       }
     }
@@ -8073,8 +8073,8 @@ function stepFighter(u, dt){
     // out of radar missiles but still carrying heat-seekers: go and use them
     if(!u.defend && !u.tanking && u.state!=='tanker' && !u.strike && u.bvr<=0 && u.wvr>0){
       let t=null, bd=1e9;
-      for(const r of (S.airOf ? S.airOf.red : S.units)){
-        if(!r.alive || r.side!=='red' || r.T.ship || !blueSees(r)) continue;
+      for(const r of foeList(S.airOf, u.side, S.units)){
+        if(!r.alive || !hostile(u, r) || r.T.ship || !seenBy(u.side, r)) continue;
         const d = dist(u,r);
         if(d < bd){ bd=d; t=r; }
       }
@@ -8115,13 +8115,13 @@ function stepFighter(u, dt){
         const pic = S.picture;
         let best=null, bd=1e9;
         for(const r of (S.aRed || S.units)){
-          if(!r.alive || r.side!=='red' || r.T.ship) continue;
+          if(!r.alive || !hostile(u, r) || r.T.ship) continue;
           const d = dist(u,r);
           if(d < u.T.rWVR || (u.T.jammer && d > 25)) continue;
           const J = r.jamBy ? S.byId.get(r.jamBy) : null;
           const Rs = pic ? u.T.rBVR * (J ? Math.max(0.8, picJam(J)) : 1) : Math.round(u.T.rBVR*0.66);
           if(d > Rs || (d > Rs*0.5 && d > shotRange(u, r, Rs))) continue;
-          if(!blueSees(r)) continue;
+          if(!seenBy(u.side, r)) continue;
           if(J && !pic && d > u.T.radar * jamM(u, J)) continue;
           if(pic && engagedBy(r)) continue;
           // not one already turned cold and dragging a shot, unless she is inside the no-escape zone
@@ -8137,8 +8137,8 @@ function stepFighter(u, dt){
         }
       }
       if(u.wvr>0){
-        for(const r of (S.airOf ? S.airOf.red : S.units)){
-          if(!r.alive || r.side!=='red' || r.T.ship) continue;
+        for(const r of foeList(S.airOf, u.side, S.units)){
+          if(!r.alive || !hostile(u, r) || r.T.ship) continue;
           if(dist(u,r) <= u.T.rWVR){ fire(u,r,'AIM9'); u.wvr--; S.stat.aim9++; break; }
         }
       }
@@ -8167,8 +8167,8 @@ function stepFighter(u, dt){
               && !(u.objective==='shipstrike' && u.asm > 0)
               && !(sweep && u.asm > 0 && !WPN[u.T.asmW].gps)){
         let near = false;
-        if(u.wvr > 0) for(const b of (S.airOf ? S.airOf.blue : S.units)){
-          if(b.alive && b.side==='blue' && b.T.fighter && dist(u,b) < 30){ near = true; break; }
+        if(u.wvr > 0) for(const b of foeList(S.airOf, u.side, S.units)){
+          if(b.alive && hostile(u, b) && b.T.fighter && dist(u,b) < 30){ near = true; break; }
         }
         if(!near) why = 'missiles';
       }
@@ -8214,7 +8214,7 @@ function stepFighter(u, dt){
     // a missile on her inside 22 nm: she defends, as your fighters do — turns cold to drag the shot and holds
     // fire while she does. A bomber cannot.
     if(u.defend){ u.defTimer -= dt; if(u.defTimer <= 0) u.defend = false; }
-    if(!u.defend && agile(u) && (S.mByTgt ? (S.mByTgt.get(u.id) || NO_MSL) : S.missiles).some(m=>m.tgt===u.id && m.side==='blue' && dist(m,u) < 22)){
+    if(!u.defend && agile(u) && (S.mByTgt ? (S.mByTgt.get(u.id) || NO_MSL) : S.missiles).some(m=>m.tgt===u.id && hostile(m, u) && dist(m,u) < 22)){
       u.defend = true; u.defTimer = 1.6; S.stat.redDefend = (S.stat.redDefend||0) + 1;
     }
     if(u.defend){ moveTo(u, dt, true); return; }
@@ -8226,11 +8226,11 @@ function stepFighter(u, dt){
     if(u.bvr>0 && (u.objective==='hunt' || u.objective==='oca')){
       const maxMissileThreshold = redStance().thresh;
       let h = null, hd = 1e9;
-      for(const b of (S.airOf ? S.airOf.blue : S.units)){
-        if(!b.alive || b.side!=='blue' || !b.T.hva || b.departing || u.firedAt.has(b.id)) continue;
+      for(const b of foeList(S.airOf, u.side, S.units)){
+        if(!b.alive || !hostile(u, b) || !b.T.hva || b.departing || u.firedAt.has(b.id)) continue;
         const d = dist(u,b);
         if(d > Math.min(radarR(u.T.rdrX || 65, b, u), u.T.rBVR) || d >= hd) continue;
-        let on = 0; for(const m of (S.mByTgt ? (S.mByTgt.get(b.id) || NO_MSL) : S.missiles)) if(m.tgt===b.id && m.side==='red') on++;
+        let on = 0; for(const m of (S.mByTgt ? (S.mByTgt.get(b.id) || NO_MSL) : S.missiles)) if(m.tgt===b.id && m.side===u.side) on++;
         if(on >= maxMissileThreshold) continue;
         hd = d; h = b;
       }
@@ -8246,18 +8246,18 @@ function stepFighter(u, dt){
       // for their ships, then a jammer, then the nearest
       let pick = null, pk = 1e9, pq = 0;
       const Rq = Math.max(u.T.rBVR + 12, u.T.cueShot || 28);
-      for(const b of (S.airOf ? S.airOf.blue : S.units)){
+      for(const b of foeList(S.airOf, u.side, S.units)){
         // a fighter on a sweep at your carrier group shoots at her Hawkeye too: a big, slow radar
         // target it holds on its own radar
         const hawk = b.type==='E2D' && u.objective==='carrier';
-        if(!b.alive || b.side!=='blue' || !(b.T.fighter || hawk)) continue;
+        if(!b.alive || !hostile(u, b) || !(b.T.fighter || hawk)) continue;
         const bdx = b.x - u.x, bdy = b.y - u.y;
         if(bdx > Rq || bdx < -Rq || bdy > Rq || bdy < -Rq) continue;     // out of reach whatever the track
         if(u.firedAt.has(b.id)) continue;
         const d = dist(u,b);
         if(d > Math.max(u.T.rBVR + 12, u.T.cueShot || 28)) continue;   // out of reach whatever the track
         if(u.objective==='hunt' && d > 30) continue;                    // a hunter keeps its rounds for the support aircraft
-        const q = hawk ? (d <= radarR(u.T.rdrX || 65, b, u) ? 1 : 0) : redTrack(u,b);
+        const q = hawk ? (d <= radarR(u.T.rdrX || 65, b, u) ? 1 : 0) : trackOf(u,b);
         if(!q) continue;
         // a solid track supports a shot to the weapon's limit; a cue only supports
         // one from inside the no-escape zone, where the seeker can find you itself
@@ -8284,7 +8284,7 @@ function stepFighter(u, dt){
     // a false contact a Growler has painted on its radar: a fighter of yours as far as it can tell
     if(u.bvr>0 && u.objective !== 'hunt' && S.fakes && S.t - (u.lastFire||-9) > 0.1){
       for(const f of S.fakes){
-        if(!f.alive || f.side!=='blue' || u.firedAt.has(f.id) || engagedBy(f)) continue;   // a false track, one salvo at a time
+        if(!f.alive || !hostile(u, f) || u.firedAt.has(f.id) || engagedBy(f)) continue;   // a false track, one salvo at a time
         const d = dist(u,f), J = byId(f.by);
         if(d > Math.min(u.T.rBVR, radarR(u.T.rdrX || 65, f, u)) || !J || !pointedAt(J, u)) continue;
         const pl15 = u.T.bvrW === 'PL15', salvo = Math.min(pl15?2:4, u.bvr);
@@ -8312,8 +8312,8 @@ function stepFighter(u, dt){
       }
     }
     if(u.wvr>0){
-      for(const b of (S.airOf ? S.airOf.blue : S.units)){
-        if(!b.alive || b.side!=='blue' || !b.T.fighter) continue;
+      for(const b of foeList(S.airOf, u.side, S.units)){
+        if(!b.alive || !hostile(u, b) || !b.T.fighter) continue;
         if(dist(u,b) <= u.T.rWVR && !engagedBy(b)){ fire(u,b,u.T.wvrW || 'AA11',1); u.wvr--; break; }
       }
     }
@@ -8321,7 +8321,7 @@ function stepFighter(u, dt){
     // at its own target, in j15Move, and a bomber at hers, in bomberMove)
     if(u.asm > 0 && !(u.T.naval && u.role==='strike') && !u.T.bomber && !u.T.striker && u.objective !== 'shipstrike'){
       let tgt = null, bd = WPN[u.T.asmW].rng*0.95;
-      for(const z of (S.shipsOf ? S.shipsOf.blue : S.units)){ if(z.alive && z.side==='blue' && z.T.ship && !z.hide){ const d = dist(u,z); if(d < bd){ bd = d; tgt = z; } } }
+      for(const z of foeList(S.shipsOf, u.side, S.units)){ if(z.alive && hostile(u, z) && z.T.ship && !z.hide){ const d = dist(u,z); if(d < bd){ bd = d; tgt = z; } } }
       if(tgt) fireAsm(u, tgt);
     }
     if(u.cool>0) u.cool -= dt;
@@ -8333,7 +8333,7 @@ function stepFighter(u, dt){
       // strike board has not already given enough rounds to; with none radiating, it flies the patrol and waits
       let site=null, bd=1e9;
       for(const z of S.units){
-        if(!z.alive || z.side !== 'blue' || !z.T.rdr || !radarHeard(z) || !redEsm(z)) continue;
+        if(!z.alive || !hostile(u, z) || !z.T.rdr || !radarHeard(z) || !redEsm(z)) continue;
         if(boardLoad(z, u.id) >= 2 || (S.mByTgt && ((S.mByTgt.get(z.id)||NO_MSL).filter(m=>m.w==='ARM').length >= 3))) continue;
         const d = dist(u,z); if(d<bd){ bd=d; site=z; }
       }
