@@ -9,12 +9,15 @@
   - Unit pack and island drawings: the corrected plain-JS files are merged in; all parse and load in order; `FORCES.oobStrength` matches the outline (1,447 / 1,443 / 1,447).
   - `docs/plans/phase-0.md` written (draft).
 
+- **Phase 0, step 1 (done):** `tools/side-audit.mjs` writes `docs/plans/phase-0-side-audit.md`: 879 side sites, 771 in scope, sorted by function and kind. The game file is untouched (still identical to the reference).
+- Designer's answers: go ahead with step 1; switch strict fog on at the end of Phase 0 (step 8).
+
 ## Next
-- The designer reads `docs/plans/phase-0.md` and answers its three questions. **No game edits until then.**
-- Then Phase 0 step 1 (the side audit tool), and on through the plan's steps to `gate-0`.
+- Show the designer the audit, then Phase 0 step 2 (helpers `hostile`, `foesOf`, `doc`, `S.sides`, `S.truces`; unused at first, with a `t08-hostile` test). Golden traces (`t07`) must stay exact through steps 2 to 5.
+- Step 8 re-records the golden traces on purpose when strict fog goes on; log it here.
 
 ## Open questions
-- Phase 0 plan questions: Grey's borrowed doctrine in the scaffold; when strict fog becomes the default; sequencing (audit first or whole plan).
+- Does the Phase 0 test Grey force borrow Red's doctrine (the plan's proposal)? Not yet answered; needed at step 7.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
 ## Gotchas
@@ -25,3 +28,5 @@
 - Real side-test count is 878 (404 `'blue'`, 363 `'red'`, 111 `redPlay()`), about a third of it in training and tutorial code.
 - Full test run is about 10 minutes (the soaks and t06 dominate); use `node tests/run-all.mjs --fast` while working, the full run at a gate.
 - Tool calls over 2 minutes get moved to the background; piping to `tail` hides output until they finish.
+- The audit's `hostility` kind (183 sites) is a first sort only: a filter on one named side can mean the scanner's enemy, the scanner's own side, or that side's own kind of thing. Each must be read in context at step 3; do not bulk-replace.
+- Count corrections: `stepFighter` is 616 lines, not 3,000; side sites are 879, not 878; 108 are out of scope (lab, tutorial, campaign, briefing).

@@ -1,6 +1,8 @@
 # Phase 0 plan: the three-sided core
 
-**Status: DRAFT, waiting for the designer's OK. `divide-and-conquer.html` is still the unmodified copy of the reference.**
+**Status: APPROVED to start step 1 (the audit). Strict fog is to be switched on at the end of Phase 0 (step 8). Question 1 (Grey borrows Red's doctrine) is still open and is only needed at step 7.**
+
+_Earlier status: DRAFT, waiting for the designer's OK. `divide-and-conquer.html` is still the unmodified copy of the reference.**
 
 **Delivers (outline, build plan):** side `'grey'`, a `hostile(a, b)` check, and a sensor picture per side.
 **Gate:** a three-way skirmish of existing units runs a 2-hour soak without errors, and the baseline suite still passes.
@@ -31,9 +33,9 @@ Run everything with `node tests/run-all.mjs` (`--fast` shortens the soaks to 40 
 
 ## 2. What the code audit found
 
-- The real count of side tests is **878** (404 `'blue'`, 363 `'red'`, 111 `redPlay()`), not the outline's ~460. But **about a third are training range, tutorial and campaign-screen code** (`labGuardLesson` 68, `airSc` 60, `campHarvest`, `tut2*`), which stays two-sided and is out of scope.
+- The real count of side tests is **879** (404 `'blue'`, 363 `'red'`, 111 `redPlay()`), not the outline's ~460. Of these, **108 are training range, tutorial and campaign-screen code** (`campHarvest`, `labStd`, `briefFor`, `tut2*`), which stays two-sided and is out of scope. (My first count wrongly gave `labGuardLesson` 68 and `airSc` 60: those were top-level data tables attributed to the nearest function. The audit tool scopes functions properly.) That leaves **771 in scope**, of which 145 are unit and weapon table entries.
 - The rest are concentrated. The top simulation functions: `stepFighter` 20, `stepBody` 17, `kill` 16, `endGame` 12, `stepMissiles` 10, then a long tail of 1–9.
-- `stepFighter` is a 3,000-line function. It is written "me against the one enemy": a Blue branch and a Red branch, each hard-wiring the other literal as the target (`x.side==='red'` inside Blue's branch and the reverse). That is the shape every unit AI has.
+- `stepFighter` is 616 lines (my first draft said 3,000: I measured past its end). It is written "me against the one enemy": a Blue branch and a Red branch, each hard-wiring the other literal as the target (`x.side==='red'` inside Blue's branch and the reverse). That is the shape every unit AI has.
 - Registries are keyed `{red, blue}`: `S.airOf`, `S.shipsOf`, `S.strikeOf`, `carriersOf(side)`. 59 uses.
 - The sensor picture is Blue's alone: `blueSensors()`, `S.sensors`, `S.seen`, `computeSeen(r)`, `blueSees(r)` (20 uses), rebuilt every step in `buildCaches`. And **Red's ships are always on Blue's picture** (`r.T.ship || …`), which is the generosity the outline removes. Red works differently: a per-shooter `redTrack(rf, b)` and the command's `cmdSees`/`redSees`, plus `plotted(u)` for what the human sees.
 - **Taiwan's and Japan's units are already `side:'blue'`** (marked `T.roc`, `T.jp`). So "Blue commands Taiwan and Japan" is a control change (they take orders), not a side change. I will leave it for Phase 1/2 and not touch it here.
