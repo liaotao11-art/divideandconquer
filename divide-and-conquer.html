@@ -1664,6 +1664,16 @@ function hostile(a, b){
 function foesOf(side){ return sidesOn().filter(s=>hostile(side, s)); }
 // which of the game's AIs flies this unit: its own side's, or for a Grey unit the one it borrows (Red's, for now)
 function doctrineOf(u){ return u.doctrine || (u.side === 'grey' ? 'red' : u.side); }
+// the per-side list (S.airOf, S.shipsOf, S.strikeOf...) of everything hostile to this side: with one enemy it is that enemy's own
+// list, as it always was; with two it is both, joined. `all` is what a game with no such lists scans instead.
+const NO_UNITS = [];
+function foeList(reg, side, all){
+  if(!reg) return all;
+  const f = foesOf(side);
+  if(f.length === 1) return reg[f[0]] || NO_UNITS;
+  let out = NO_UNITS; for(const s of f) if(reg[s]) out = out === NO_UNITS ? reg[s] : out.concat(reg[s]);
+  return out;
+}
 
 // leader-relative formation slots: lead, two wingmen, and a trailer
 const FORM = [[0,0],[-7,-6],[-7,6],[-14,-2]];
@@ -2632,7 +2642,7 @@ function stepCDB(u, dt){
 function islandShipTarget(u, R){
   let tgt = null, bk = -1e9;
   for(const z of S.units){
-    if(!z.alive || z.side!=='red' || !z.T.ship) continue;
+    if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
     const d = dist(u,z); if(d > R || (u.T.asmW && asmReach(u, z, u.T.asmW) > R)) continue;
     let k;
     if(z.lg != null){ if(!inZone(z)) continue; k = z.T.amph ? (z.phase==='out' ? 0 : 1000 + (z.troops||0)) : 10; }
@@ -3739,7 +3749,7 @@ function jpShipFire(u){
   const R = WPN.T17.rng*0.95;
   let tgt = null, bk = -1e9;
   for(const z of S.units){
-    if(!z.alive || z.side!=='red' || !z.T.ship) continue;
+    if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
     const d = dist(u,z); if(d > R) continue;
     const k = (z.T.carrier ? 500 : z.T.amph ? 300 + (z.troops||0)/10 : 100) - d;
     if(k > bk){ bk = k; tgt = z; }
@@ -3824,7 +3834,7 @@ function stepSub(u, dt){
       const g = t ? (t.lg != null ? 'l'+t.lg : 'c'+(t.cvi||0)) : '';
       let best = null, bk = -1e9;
       for(const z of S.units){
-        if(!z.alive || z.side!=='red' || !z.T.ship) continue;
+        if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
         if((z.lg != null ? 'l'+z.lg : 'c'+(z.cvi||0)) !== g) continue;
         const k = (z.T.amph ? (z.phase==='out' ? 0 : 1000 + (z.troops||0)) : z.T.carrier ? 900 : 100) - dist(u,z);
         if(k > bk){ bk = k; best = z; }
@@ -3909,7 +3919,7 @@ function stepTorps(dt){
     }
     if(!t || !t.alive){
       let nb = null, bd = 4;
-      for(const z of S.units) if(z.alive && z.side==='red' && z.T.ship){ const d = dist(m,z); if(d < bd){ bd = d; nb = z; } }
+      for(const z of S.units) if(z.alive && hostile(m.side || 'blue', z) && z.T.ship){ const d = dist(m,z); if(d < bd){ bd = d; nb = z; } }
       if(!nb){ T.splice(i,1); continue; }
       m.tgt = nb.id; t = nb;
     }
@@ -5002,7 +5012,7 @@ function subEngage(u){
   let n = 0;
   for(const z of pick) for(let i=0; i<SUB.salvo && u.torps > 0 && n < ready; i++){
     const h = Math.atan2(z.y - u.y, z.x - u.x) + (i - 0.5)*0.08;
-    (S.torps = S.torps || []).push({id:uid++, x:u.x, y:u.y, hdg:h, tgt:z.id, from:u.id, run:0});
+    (S.torps = S.torps || []).push({id:uid++, x:u.x, y:u.y, hdg:h, tgt:z.id, from:u.id, side:u.side, run:0});
     u.torps--; n++;
   }
   if(!n) return;
@@ -10273,7 +10283,7 @@ function stepBlueCmd(){
     if(!u.alive || !(u.torps > 0) || u.strike || u.hunt) continue;
     let best = null, bk = 1e9;
     for(const z of S.units){
-      if(!z.alive || z.side!=='red' || !z.T.ship) continue;
+      if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
       const d = dist(u,z); if(d > BCMD.subReach) continue;
       // not one she cannot catch, unless it is already within her torpedoes' reach
       const v = z.spdNow||0;
@@ -10544,7 +10554,7 @@ function airReach(type, fit){
 function stepShipAD(u, dt){
   const A = u.ad; if(!A) return;
   if(A.cool > 0) A.cool -= dt;
-  const blue = u.side==='blue', foe = blue ? 'red' : 'blue', fit = SHIP_AD[u.type];
+  const blue = u.side==='blue', fit = SHIP_AD[u.type];
 
   // Last ditch: the close-in guns (Phalanx on yours, the Type 1130 on theirs), one burst per
   // gun at each missile about to hit this ship. A gun needs a few seconds per target, so a
@@ -10552,7 +10562,7 @@ function stepShipAD(u, dt){
   if(A.ciws){
     const busy = A.ciwsFree || (A.ciwsFree = []);
     for(const m of (S.mByTgt ? (S.mByTgt.get(u.id) || NO_MSL) : S.missiles)){
-      if(m.dead || m.side!==foe || m.tgt!==u.id || dist(m,u) > 3.2) continue;
+      if(m.dead || !hostile(m, u) || m.tgt!==u.id || dist(m,u) > 3.2) continue;
       if(fit.owaOnly && !m.owa) continue;              // guns that cannot get on to a missile
       for(let k=0; k<A.ciws && !m.dead; k++){
         if((m.ciwsN||0) >= A.ciws) break;               // every gun has had its burst at this one
@@ -10584,8 +10594,8 @@ function stepShipAD(u, dt){
   // by datalink, so an escort can fire at a sea-skimmer the ship it is aimed at has seen come over her
   // horizon, while it is still below the escort's own.
   let best = null;
-  for(const m of (fit.vsM.length ? (S.strikeOf ? S.strikeOf[foe] : S.missiles) : NO_MSL)){      // (nothing to shoot a missile with: nothing to look at)
-    if(m.dead || m.side!==foe || m.tgtM || (S.engagedM && S.engagedM.has(m.id))) continue;
+  for(const m of (fit.vsM.length ? foeList(S.strikeOf, u.side, S.missiles) : NO_MSL)){      // (nothing to shoot a missile with: nothing to look at)
+    if(m.dead || !hostile(m, u) || m.tgtM || (S.engagedM && S.engagedM.has(m.id))) continue;
     if(Math.abs(m.x - u.x) > 150 || Math.abs(m.y - u.y) > 150) continue;     // far beyond any interceptor's reach
     const t = byId(m.tgt); if(!t || !t.alive || t.side!==u.side) continue;
     const Wm = WPN[m.w] || {}, dm = dist(m,u), horizon = Wm.hz || (Wm.skim ? (Wm.lo ? 12 : 18) : 1e9);
@@ -10621,8 +10631,8 @@ function stepShipAD(u, dt){
   let tgt = null, tw = null, td = 1e9;
   const R5 = (blue ? (u.T.det || 175) : (SHIP_RADAR[u.type] || 100)) * (u.radarOut ? SHIP_DMG.radar : 1);
   const Rm = airReach(u.type, fit);                    // the longest round she has for an aircraft: nothing further off is looked at
-  for(const r of (S.airOf ? S.airOf[foe] : S.units)){
-    if(!r.alive || r.side!==foe || r.T.ship || !(r.T.fighter || r.T.hva)) continue;
+  for(const r of foeList(S.airOf, u.side, S.units)){
+    if(!r.alive || !hostile(r, u) || r.T.ship || !(r.T.fighter || r.T.hva)) continue;
     const rdx = r.x - u.x, rdy = r.y - u.y;
     if(rdx > Rm || rdx < -Rm || rdy > Rm || rdy < -Rm || engagedBy(r)) continue;
     const d = dist(u,r); if(d >= td) continue;
@@ -10650,7 +10660,7 @@ function stepSAM(u, dt){
   if(u.mag<=0) return;
   let best=null, bd=1e9;
   for(const r of (S.aRed||S.units)){
-    if(!r.alive || r.side!=='red' || r.T.ship) continue;
+    if(!r.alive || !hostile(u, r) || r.T.ship) continue;
     const d = dist(u,r);
     const R = u.rng || u.T.rng;
     if(d > R) continue;
@@ -11546,7 +11556,7 @@ function stepMissiles(dt){
         m.look = S.t + 0.25;
         let nb = null, bk = 1e9;
         for(const z of (S.shipList || S.units)){
-          if(!z.alive || z.side!=='red' || !z.T.ship) continue;
+          if(!z.alive || !hostile(m, z) || !z.T.ship) continue;
           const d = dist(m,z); if(d > OWA.seek) continue;
           const k = d + 6*((S.mByTgt && S.mByTgt.get(z.id)) || NO_MSL).length;
           if(k < bk){ bk = k; nb = z; }
@@ -11743,19 +11753,25 @@ function shotGeom(m, t){
 }
 
 function resolveMerges(dt){
-  for(const b of (S.airOf ? S.airOf.blue : S.units)){
-    if(!b.alive || b.side!=='blue' || !b.T.fighter) continue;
-    for(const r of (S.airOf ? S.airOf.red : S.units)){
-      if(!r.alive || r.side!=='red' || r.T.ship) continue;
-      if(dist(b,r) > 4) continue;
-      // within-visual-range: relative turn and acceleration performance decides. Out of short-range
-      // missiles, a fighter with a gun and rounds left fights on with the gun, at a lower chance; one with
-      // neither (a J-20, an F-35B or C without the pod, a radar plane) cannot kill at all, only survive
-      const bg = b.wvr > 0 ? 0 : gunLeft(b), rg = r.wvr > 0 ? 0 : gunLeft(r);
-      const p = b.T.wvrSkill * (b.wvr>0 ? 1 : bg > 0 ? 0.28 : 0) * dt * 1.6;
-      const q = r.T.wvrSkill * (r.wvr>0 ? 1 : rg > 0 ? 0.4 : 0) * dt * 1.6;
-      if(rnd() < p){ if(b.wvr>0){b.wvr--;S.stat.aim9++;} else { b.gunB = bg - 1; gunFx(b, -1, r, true); } kill(r,'wvr'); continue; }
-      if(rnd() < q){ if(r.wvr>0) r.wvr--; else { r.gunB = rg - 1; gunFx(r, -1, b, true); } kill(b,'wvr'); break; }
+  // each pair of hostile sides once, the earlier side in S.sides taking the first shot (Blue's, as it always was, against Red's)
+  const sides = sidesOn();
+  for(let ia = 0; ia < sides.length; ia++) for(const b of (S.airOf ? (S.airOf[sides[ia]] || NO_UNITS) : S.units)){
+    if(!b.alive || b.side!==sides[ia] || !b.T.fighter) continue;
+    for(let ib = ia + 1; ib < sides.length; ib++){
+      if(!b.alive) break;
+      if(!hostile(sides[ia], sides[ib])) continue;
+      for(const r of (S.airOf ? (S.airOf[sides[ib]] || NO_UNITS) : S.units)){
+        if(!r.alive || r.side!==sides[ib] || r.T.ship) continue;
+        if(dist(b,r) > 4) continue;
+        // within-visual-range: relative turn and acceleration performance decides. Out of short-range
+        // missiles, a fighter with a gun and rounds left fights on with the gun, at a lower chance; one with
+        // neither (a J-20, an F-35B or C without the pod, a radar plane) cannot kill at all, only survive
+        const bg = b.wvr > 0 ? 0 : gunLeft(b), rg = r.wvr > 0 ? 0 : gunLeft(r);
+        const p = b.T.wvrSkill * (b.wvr>0 ? 1 : bg > 0 ? 0.28 : 0) * dt * 1.6;
+        const q = r.T.wvrSkill * (r.wvr>0 ? 1 : rg > 0 ? 0.4 : 0) * dt * 1.6;
+        if(rnd() < p){ if(b.wvr>0){b.wvr--;S.stat.aim9++;} else { b.gunB = bg - 1; gunFx(b, -1, r, true); } kill(r,'wvr'); continue; }
+        if(rnd() < q){ if(r.wvr>0) r.wvr--; else { r.gunB = rg - 1; gunFx(r, -1, b, true); } kill(b,'wvr'); break; }
+      }
     }
   }
 }
@@ -21932,7 +21948,7 @@ function tut2Shoot(id, quiet){
       else if(sh.T.asmW === sp.w) dec('asm');
     }
     else if(kind === 'torp'){
-      for(let i=0;i<sp.n;i++) (S.torps = S.torps || []).push({id:uid++, x:sh.x, y:sh.y, hdg:Math.atan2(tg.y - sh.y, tg.x - sh.x) + (i - (sp.n-1)/2)*0.08, tgt:tg.id, from:sh.id, run:0});
+      for(let i=0;i<sp.n;i++) (S.torps = S.torps || []).push({id:uid++, x:sh.x, y:sh.y, hdg:Math.atan2(tg.y - sh.y, tg.x - sh.x) + (i - (sp.n-1)/2)*0.08, tgt:tg.id, from:sh.id, side:sh.side, run:0});
       sh.torps = Math.max(0, (sh.torps||0) - sp.n); tubeFire(sh, sp.n); sh.firedT = S.t; S.stat.torpFired = (S.stat.torpFired||0) + sp.n;
       for(const t of S.torps) if(t.id >= m0) ids.add(t.id);
       sh.frozen = 1;
@@ -22507,7 +22523,7 @@ function labFire(w, sh, tg){
   if(bat) sh.am[w] -= n;
   const m0 = uid;
   if(w === 'MK48'){
-    for(let i=0;i<n;i++) S.torps.push({id:uid++, x:sh.x, y:sh.y, hdg:Math.atan2(tg.y - sh.y, tg.x - sh.x) + (i - (n-1)/2)*0.08, tgt:tg.id, from:sh.id, run:0});
+    for(let i=0;i<n;i++) S.torps.push({id:uid++, x:sh.x, y:sh.y, hdg:Math.atan2(tg.y - sh.y, tg.x - sh.x) + (i - (n-1)/2)*0.08, tgt:tg.id, from:sh.id, side:sh.side, run:0});
     S.stat.torpFired = (S.stat.torpFired||0) + n;
   } else if(w === 'GMLRS'){
     tg.phase = 'unload'; S.rkts.push({x0:sh.x, y0:sh.y, x1:tg.x, y1:tg.y, t0:S.t, t1:S.t + MLRS.flight, n, ship:tg.id, beach:null, from:sh.id});
