@@ -1,12 +1,12 @@
 # The unit pack
 
-Add these four files from the claude.ai Project "vibe coded games" (its `claude/` folder):
+All six files are here. They load in this order, each layering onto the global `FORCES`:
 
-- `forces-units.js`
-- `forces-flying-carriers.js`
-- `forces-new-units.js`
-- `forces-grey-team.js`
+1. `forces-units.js`
+2. `forces-flying-carriers.js`
+3. `forces-new-units.js`
+4. `forces-grey-team.js`
+5. `forces-balance.js`
+6. `forces-railguns.js`
 
-`forces-balance.js` is already here.
-
-They load in this order: units, flying carriers, new units, Grey Team, balance. `CLAUDE.md` says how they go into the game.
+`CLAUDE.md` says how they go into the game. The first four also live in the claude.ai Project "vibe coded games", in its `claude/` folder.

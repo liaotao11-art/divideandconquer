@@ -23,7 +23,8 @@ If any pack file or the island drawings file is missing, stop and ask the design
 
 ## Settled decisions (don't revisit them)
 
-- **Three sides, each hostile to the other two.** Blue is the US with Taiwan and Japan, all commanded by the Blue player. Red is the PLA. The Grey Team is every never-built design in the pack: side id `'grey'`, drawn in violet `#B79BEA`, and none goes back to its country of origin. Team colours are in `FORCES.TEAMS`.
+- **Three sides, each hostile to the other two.** Blue is the US with Taiwan and Japan, all commanded by the Blue player. Red is the PLA. The Grey Team is every never-built design in the pack: side id `'grey'`, drawn in violet `#B79BEA`, and none goes back to its country of origin. Team colours are in `FORCES.TEAMS`: Blue `#8FB9CE`, Red `#E8825C`, Grey `#B79BEA`.
+- **One colour a side.** Every unit is drawn in its team's colour, whatever palette its own drawing was made in: pass `FORCES.TEAMS[side].color` as the `color` option to `F.draw()`, `F.drawGame()`, `F.drawCarrier()` and `F.drawMount()`, and use the same colour for the Falcon Sweep ships, ground units and weapons, whose art was drawn in navy, amber and tan. A unit's national or type colour is never used. The same rule holds in the Armory, on intel cards and in any document that shows the units.
 - **36 levels.** 12 per campaign, Level 12 being the shared final battle. The Grey Team campaign opens after Blue or Red is won.
 - **No region twice in a campaign.** Each level's region is in the outline's "Where each level is fought" table. Level 11 is always the Taiwan Strait; Level 12, the final battle, is in the Arctic at the Bering Strait, where Red flies from Russian airfields at Anadyr and Provideniya Bay (the outline's "The final battle"). Russia lends the bases but fields no units.
 - **Russia is not a side.** Red may use any Russian base and what it holds (runways, ports, fuel, munitions, repairs) in any level, Total War or Global War. Russian forces never fight. A Russian base that Red uses counts as Red's for every rule, so Blue and the Grey Team can strike it.
@@ -85,8 +86,9 @@ Load order; each file layers onto the global `FORCES`:
 3. `forces-new-units.js`: the KJ-600, Type 093, Type 039A, P-8A, MH-60R, E-767, Japan's E-2D, EA-6B and K-278
 4. `forces-grey-team.js`: the Grey Team, the upgraded missiles, the CL-1201 and Habakkuk as units, and the orders of battle (`FORCES.oob`)
 5. `forces-balance.js`: the balanced orders of battle (it rebuilds `FORCES.oob`) and the strength ratings
+6. `forces-railguns.js`: heavy railguns on Habakkuk (4) and the arsenal ships (2 each, in place of the 155 mm guns), and the railgun mount drawing
 
-- **Inlining.** Put the five files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the six files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;
