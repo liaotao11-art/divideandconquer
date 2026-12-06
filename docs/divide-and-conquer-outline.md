@@ -497,7 +497,7 @@ The biggest job is making the engine three-sided. Everything else is new data an
 | Grey Team units | Brings the unit pack (forces-units.js, forces-flying-carriers.js, forces-new-units.js, forces-grey-team.js, forces-balance.js, forces-railguns.js) into TYPE and WPN, with new mechanics: trapeze launch and recovery, drone racks, lasers, the railguns (airborne on the CL-1201, heavy on the ships), the remotely aimed arsenal ships, Habakkuk and the Ulyanovsks as bases. The CL-1201 and Habakkuk have loads in the pack but are not yet units | High |
 | Grey AI commander | A Grey commander built on the patterns of stepCommand and stepBlueCmd, with vulture targeting. Both existing AIs must also learn to handle a second enemy | High |
 | Campaign layer | Level select, progress kept on the device, veterans carried over, the Armory screen | Low |
-| Interface | Layouts for tablet and computer screens, with mouse, keyboard and touch input; command sidebar, wave clock, control groups, rank chevrons, the Grey Team drawn in violet | Medium |
+| Interface | Layouts for tablet and computer screens, with mouse, keyboard and touch input; command sidebar, wave clock, control groups, rank chevrons; every unit drawn in its team's colour, the Grey Team in violet | Medium |
 | Performance | Three armies at once, from orders of battle up to twice today's: the on-map cap, spatial grids for aircraft and missile scans, and batched sprite drawing (the handoff's §7.4 list) | High |
 | Map | Extend the map east for the Grey Team's ocean | Low |
 | Sea ice | Pack ice for the Arctic theatre: ships cannot enter it, and a submarine under it is hidden from all but other submarines; icebreakers cut lanes through it that refreeze an hour later | Medium |
@@ -544,6 +544,7 @@ Your answers of 2 and 3 December 2026, all now worked into this outline.
 | Game file | A new file that starts as a copy, so Falcon Sweep stays playable |
 | Title | Divide And Conquer |
 | Name of the third side | Grey Team, drawn in violet |
+| Unit colours | One colour a side, from `FORCES.TEAMS`: Blue `#8FB9CE`, Red `#E8825C`, Grey `#B79BEA`. Every unit, ship, battery and weapon is drawn in its team's colour, whatever palette its own drawing was made in |
 | Place names | Real names everywhere, story text included |
 | Levels per campaign | 12 per side, 36 in all, the final battles included |
 | When the Grey Team campaign opens | After the Blue or Red campaign is won |
