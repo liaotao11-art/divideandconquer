@@ -198,6 +198,7 @@
 - Page-level `let`/`const` globals (`S`, `cfg`, `FIXED`, `CAMP`, `LAB_LESSONS`, `TUT2_CH`) are reachable from `page.evaluate` by bare name.
 - The war's start buttons are retired (hidden): start the war with `CAMP = null; begin(false)` (with its objectives card) or `newGame(...)` (without). Pick the side buttons by `#bp-side .side[data-side="blue"]`: the level buttons are `.side` too.
 - In a level, `S.tutHold` is set (the war's commands and `checkEnd` are off) and `S.lv` holds the level's state. Gate new level behaviour on `S.lv` so the war's traces hold.
+- On a long `&&` condition, put a new term's comment at the end of the line: a `//` mid-line silently cuts off every term after it (this once moved t07's traces). After the step 7 fix, t07, t11, t14–t16, t19 and t21–t26 all pass at 40-minute soaks; t20 fails only the G1, G2 and G4 scripted wins.
 - Top-level function names must be unique across the file: a later `function x` silently replaces an earlier one (the `airReach` and `inZone` bugs).
 - Start the battle through the UI and an objectives card holds the clock (`S.gate`) until `#os-go` is clicked; tests that call `newGame` directly skip the gate.
 - Full test run is about 20 minutes with `t11`; `node tests/run-all.mjs --fast` shortens the two-sided soaks (set `SOAK3_MIN=40` for `t11`).
