@@ -1,6 +1,12 @@
 # Phase 2 plan: waves and the command sidebar
 
-**Status: DRAFT, waiting for the designer's OK and the answers in §7.**
+**Status: APPROVED (6 December 2026).** The designer's answers to §7:
+1. Build the North Pacific theatre now (Natural Earth, its own projection).
+2. Bring the KJ-600 from the unit pack.
+3. The Fujian group is on the map; its hunters turn round on its deck.
+4. With no pick by arrival, the first package comes.
+5. Easy, Normal and Hard go into the waves now; the menu in Phase 4.
+6. Patrol and Strike a named target come with the levels that first need them.
 
 **Delivers (outline, build plan):** the wave scheduler, the wave clock, the command sidebar and control groups.
 **Gate:** Blue 2 (*Eyes and Fuel*) runs on waves, with its clock on the HUD.
