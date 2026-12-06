@@ -53,6 +53,7 @@ T.ok(dk.dead === 2 && dk.stat === 2, "the A380's two lasers kill two drones at 3
 // railguns against a ship: an arsenal ship 50 nm from a Burke, which a Yak-44E tracks for her
 await mk({ grey: [{ group: 'g-uly1', take: { AS01: 1 }, at: 'a', order: { at: 'a' } }, { group: 'g-uly1', take: { YAK44: 1 }, at: 'c', order: { at: 'c' } }], blue: [{ group: 'b-csg5', take: { DDG: 1 }, at: 'd', order: { at: 'd' } }] });
 const r0 = await page.evaluate(() => { const as = S.units.find(u => u.type === 'AS01'), dd = S.units.find(u => u.type === 'DDG');
+  as.asm = 0;                                                    // her missiles held back: only the railguns
   dd.x = as.x + 50; dd.y = as.y; return { d: dist(as, dd) }; });
 await run(page, 0.3);
 const r1 = await page.evaluate(() => { const as = S.units.find(u => u.type === 'AS01');
