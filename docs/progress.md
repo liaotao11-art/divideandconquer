@@ -63,19 +63,37 @@
 - **Gate 1 passed:** full `run-all` (150-minute soaks), all 15 test files pass; tagged `gate-1`.
 - **Gate runs** (`t14`, seeds 1–3): Blue 1 won at 2:14–2:40 hands-off and scripted; Red 1 won at 1:41–2:04. All end, with no errors.
 
+## Phase 2: waves and the command sidebar (plan: `docs/plans/phase-2.md`, approved)
+- **The wave scheduler** (`wavePlan`, `stepWaves`). Each side has a timetable of wave instances. A wave shows on its side's clock 15 minutes before it is due, then arrives at its base or over its edge of the map. If its base has been lost it diverts to another of its side's; with none left it is lost. A side at the on-map cap (`LV_CAP`: 150 aircraft, 30 ships) holds its waves in order until there is room. Easy, Normal and Hard scale only the computer's waves (size 0.75 / 1 / 1.25, Hard 20% more often over the same span); the menu comes in Phase 4. Blue 1 and Red 1 run on it unchanged.
+- **Package choices** (`choose` on a wave, `wavePick`). The player picks on the Reinforcements card. With no pick by arrival, the first package comes (designer's answer 4).
+- **The sidebar in a level:** a Reinforcements card (countdowns, Held at the cap, the choice buttons) and a card for each of your groups (up / turning round / lost); the war's own cards and buttons are hidden. The status strip has a wave clock.
+- **Orders and control groups (levels only):** groups 1–9 (any of your units), a double press goes to the group; T or a double tap selects all of a type; X picks the next idle jet; Sweep (W), Escort (E) and Return (R), on keys and on the tools strip (`lvOrder`, `stepLvCmds`). A Sweep turns on hostile aircraft seen within 40 nm and holds at its point; an Escort keeps station on one of yours and turns on what comes within 30 nm of her; any order of the player's own ends either.
+- **The North Pacific theatre.** `tools/theatre.mjs` builds a theatre's land from Natural Earth 1:10m land and minor islands (downloaded into `tools/.ne-cache`, not committed), in the theatre's own projection, so a mile is a mile at 52°N, and writes it into the game between the `THEATRE-LAND` markers. `northpac` is 165°E to 180°, 48°N to 56°N (554 by 480 nm), placed at world x 3000, y −1500. `thPt(id, lon, lat)` turns a place into map coordinates. The Phase 5 theatres (the Arctic and the rest) go into the same tool's `THEATRES` list.
+- **Blue 2, Eyes and Fuel,** in the North Pacific: the E-3, 2 KC-135s and 4 F-22As from `b-kadena` (the pack has no Alaska group); a wave every 30 minutes, the pick of 2 F-22As or 2 F-35As, from the east edge; Blue's jets turn round at Eareckson on Shemya. Red: the Fujian group on the map in the south-west corner, 8 J-35s and 4 J-15Ts (2 packages of 4 + 2: PLACEHOLDER numbers, answer 3) turning round on its deck, and a KJ-600. Win: the E-3 and both tankers up at 3:00 (`protectUntil`). Bonus: shoot down the KJ-600 (`shootDown`), shown on the cards and in the debrief's verdict. Lose: the E-3.
+- **The KJ-600** is in `TYPE` from the unit pack: its drawing (`FORCES.drawGame`) and its pack values (260 kt cruise, 370 kt dash, 200 nm radar), as starting estimates.
+- **Blue's AI picks Red ships from Blue's own picture** (agreed earlier): the B-1Bs, Taiwan's coastal batteries, F-16 Harpoons, navy and drones, Japan's destroyers, the cruiser's Harpoons and Blue's coordinated strike. A separate commit; one golden trace changed (blue-17 at 1:00, 276 → 272 missiles in flight) and the traces were re-recorded.
+- **Bugs found and fixed on the way:**
+  - The sea lanes were built once for whatever land was loaded first and only inside the war's plot, so a level's ships could not route round its own islands. They are now rebuilt when the land changes and kept to the current box.
+  - Tankers in a level had no fuel to give and left at once: `levelAdd` fills them.
+  - A level's box now fits the screen whole (the war's plot may still run a little past top and bottom, as before).
+  - The KJ-500's map label and its "running for the coast" message named the KJ-500 whatever the radar plane was.
+- **Tests:** `t16-waves` (17), `t18-sidebar` (41, both viewports), `t13` extended with the North Pacific (32), `t14` extended with Blue 2 and its gate runs (66).
+- **Gate runs** (`t14`, seeds 1–3): Blue 2 won at 3:00 in every run, hands-off and with each package choice (pick F-22A, pick F-35A, default), the wave clock on the HUD throughout; the waves bring what was picked. Blue 2 is easy hands-off (balance is Phase 7).
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
 - Step time in the three-way skirmish is 14.6–16.2 ms late in the battle, against 11.9–14.2 ms two-sided.
 
 ## Next
-- The designer's playtest of Blue 1 and Red 1 from the menu.
-- Phase 2 (`docs/plans/phase-2.md`, drafted, waiting for the designer's OK and six answers): the wave clock, the on-map cap and queue, package choices, the command sidebar and control groups. The level's sidebar still shows some of the war's cards (Sorties, Tanker).
-- Phase 2: Blue's AI chooses Red ships from Blue's picture (agreed for Phase 1 or 2; not yet done).
+- The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
+- Phase 3 (plan to write): the rest of the pack's units, the Grey Team's AI and the computer's personalities.
+- Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
 ## Open questions for the designer
-- (answered) Blue's AI still picks Red ships from the full unit list (ship strikes, Taiwan's coastal batteries, Japan's ships). The designer agreed: move it onto Blue's picture (`seenBy('blue', …)`) in Phase 1 or 2 with the levels, and rebalance in Phase 7.
+- (answered, done in Phase 2) Blue's AI picks Red ships from Blue's picture; rebalance in Phase 7.
+- **Blue 2's Blue forces come from Kadena's group**: the pack has no Alaska group, so the E-3, the tankers and the F-22A/F-35A waves are drawn from `b-kadena`, arriving over the east edge as "from Alaska's bases". Should the pack get an Alaska group (Elmendorf, Eielson)?
 - (answered) The air-share display is removed from Blue's view: done, above.
 - (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
 - (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.
@@ -99,4 +117,7 @@
   - The viewer: `S.cfg.side`, `redPlay()`.
 - Red jets' radar range is `T.rdrX || 65` (most Red types have no `rdrX`); use `radarOf(u)`, not raw fields.
 - A Grey unit can reach code that read "not blue" as "red". Two of these are already fixed: landing at Red's bases (which would relaunch the jet as Red) and the `damageShip` tallies. Watch for more.
+- A sweep or escort in progress is not kept in a save: after a load the jets keep their last point but the order is gone.
+- Saves keep a theatre's box, but `THEATRE_LAND` is in the file, not the save: rebuilding a theatre with `tools/theatre.mjs` changes its land for old saves too.
+- `levelStart` alone leaves the briefing up and the keyboard off; tests that press keys start a level with `levelGo(id)` and close its card with `objGateClose()`.
 - `foeList` returns the old single array when a side has only one foe, which is what keeps two-sided play bit-for-bit.

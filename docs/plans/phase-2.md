@@ -1,6 +1,6 @@
 # Phase 2 plan: waves and the command sidebar
 
-**Status: APPROVED (6 December 2026).** The designer's answers to §7:
+**Status: APPROVED (6 December 2026); built.** The designer's answers to §7:
 1. Build the North Pacific theatre now (Natural Earth, its own projection).
 2. Bring the KJ-600 from the unit pack.
 3. The Fujian group is on the map; its hunters turn round on its deck.
