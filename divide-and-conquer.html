@@ -3385,9 +3385,9 @@ function packType(u){
   if(g.radius) T.fuel = Math.min(400, Math.round(1.6*g.radius/cruise));
   // a flying carrier. The three are the game's largest aircraft, biggest first: the CL-1201, the An-225, the A380. The CL-1201
   // (171 m long, 341 m across) keeps her own shape but is drawn 20% longer than the An-225, about 201 m across, or at the game's
-  // aircraft scale she would cover the theatre (drawK; the designer's rule)
+  // aircraft scale she would cover the theatre. All three are then drawn at 80% of that, to leave the map room (drawK; the designer's rules)
   const span = (FORCES.art[id] || {}).span || 0;
-  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:id === 'cl1201' ? +(1.2*FORCES.art.an225.L/FORCES.art.cl1201.L).toFixed(3) : 1}); return T; }
+  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:+(0.8*(id === 'cl1201' ? 1.2*FORCES.art.an225.L/FORCES.art.cl1201.L : 1)).toFixed(3)}); return T; }
   if(g.cruise < 200){ T.helo = 1; return T; }                       // the helicopters: their rules come with the ships (step 4)
   const bvr = pick('bvr'), wvr = pick('wvr'), ag = g.agility || 1;
   if(!bvr.length && !wvr.length && !T.asm){                          // radar planes, the jammer and the sub-hunters
@@ -6969,7 +6969,7 @@ function stepSonar(){
 const PULL = {R:215, margin:28, clearT:12, step:12, say:10};
 function pl17Threats(){
   const out = [];
-  for(const u of (S.airOf ? S.airOf.red : S.units)) if(u.alive && u.side === 'red' && u.type === 'FLK' && blueSees(u)) out.push(u);
+  for(const u of (S.airOf ? S.airOf.red || [] : S.units)) if(u.alive && u.side === 'red' && u.type === 'FLK' && blueSees(u)) out.push(u);
   for(const f of (S.fakes||[])) if(f.alive && f.side === 'red' && f.type === 'FLK' && S.seen && S.seen.has(f.id)) out.push(f);
   return out;
 }
@@ -15719,7 +15719,7 @@ function drawHuntLabels(){
 // a unit you have picked up, or tapped to see what it is: the only ones whose reach is drawn
 function picked(u){ return !!u && (S.sel.includes(u.id) || S.insp === u.id); }
 function drawPl17Rings(){
-  if(redPlay() || !S.cfg.plan && false) return;
+  if(redPlay() || S.cfg.side === 'grey') return;                  // Blue's own picture of the threat
   const th = pl17Threats().filter(picked); if(!th.length) return;
   const hv = S.units.filter(u=>u.alive && u.side === 'blue' && u.T.hva && !u.T.buddy);
   ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 1;

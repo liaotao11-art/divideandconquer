@@ -54,7 +54,7 @@ const shot = await page.evaluate(async ({ L, out, PX }) => {
   g.fillStyle = '#0B1117'; g.fillRect(0, 0, L.W, L.H);
   g.fillStyle = '#E6EDF2'; g.font = '600 38px system-ui, sans-serif'; g.fillText('Divide & Conquer: Indo-Pacific: every aircraft, to one scale', 26, 56);
   g.font = '20px system-ui, sans-serif'; g.fillStyle = '#9FB0BC';
-  g.fillText(`Each drawn by the game itself, nose up, ${PX} pixels a metre (the scale bar is 20 m). The CL-1201 (171 m long, 341 m across) keeps its shape but is drawn 20% longer than the An-225, as it is on the map.`, 26, 90);
+  g.fillText(`Each drawn by the game itself, nose up, ${PX} pixels a metre (the scale bar is 20 m). The three flying carriers are drawn at 80% of their size, as on the map; the CL-1201 (171 m long, 341 m across) keeps its shape, 20% longer than the An-225.`, 26, 90);
   g.fillStyle = '#9FB0BC'; g.fillRect(L.W - 26 - 20*PX, 70, 20*PX, 4);
   const col = { blue: FORCES.TEAMS.blue.color, red: FORCES.TEAMS.red.color, grey: FORCES.TEAMS.grey.color };
   for (const r of L.rows) {
