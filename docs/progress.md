@@ -106,6 +106,13 @@
   - A Grey jet flying Red's AI that turns for home in a level now goes to `levelHome` instead of leaving the battle (the Phase 0 placeholder).
   - **Fix:** `oobCounts` now multiplies a wing by its `per` (a wing on each of several carriers). A CL-1201 group holds 24 F-20s and 40 X-47Bs, not 4 and 8.
   - Test `t21-flycv` (10).
+- **Step 3, lasers and railguns** (`stepLasers`, `stepRails`, `railTarget`, `drawBeams`; the types get `T.hel` and `T.rail` from their pack loads):
+  - Lasers (CL-1201 6, An-225 4, A380 2) shoot any hostile missile or drone within 4 nm. Each turret recharges for 6 seconds between shots; a shot kills a missile 80% of the time and a drone 60% (PLACEHOLDERS, `HEL`). No magazine.
+  - Railguns (CL-1201 2 at 60 nm; Habakkuk 4 and each arsenal ship 2 at 100 nm) fire at a ship or a target ashore on their side's picture, a carrier first. Each turret fires about 10 rounds a minute from 400 (PLACEHOLDERS, `RAIL`).
+  - A round flies at Mach 7 (77 nm a minute). The target's close-in guns get one chance at it (25%). It hits 50% of the time beyond 30 nm and 90% inside, halved if the ship has moved off its aim point. Each hit does a quarter of a missile hit's damage to a ship, and destroys a target ashore.
+  - The arsenal ship's own radar does not see a destroyer at 50 nm; a Yak-44E's track does (step 4 builds the remote aiming properly).
+  - **Flying carriers take the pack's hits** (CL-1201 20, An-225 10, A380 7); before, one missile brought any aircraft down.
+  - Test `t22-lasers-rails` (9). `docs/lasers.png` shows a laser shot.
 - **The three flying carriers are the game's largest aircraft, biggest first: CL-1201, An-225, A380** (the designer's rule). The CL-1201 keeps her own shape (171 m long, 341 m across) and is drawn 20% longer than the An-225: 101 m long and 201 m across, against 84 by 88 m and the A380's 73 by 80 m Then, so they leave the map room, all three are drawn at 80% of that (designer, 6 December): the CL-1201 81 by 161 m, the An-225 67 by 71 m, the A380 58 by 64 m (`drawK` 0.472, 0.8, 0.8). `docs/flying-carriers-on-map.png` shows them at the default zoom.
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
@@ -122,7 +129,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3 step 3: lasers and railguns; then step 4 (arsenal ships, Habakkuk, the Ulyanovsks, K-278, Anchar and Ka-29), step 5 (the Grey AI), step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
+- Phase 3 step 4 (arsenal ships, Habakkuk, the Ulyanovsks, K-278, Anchar and Ka-29), step 5 (the Grey AI), step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 

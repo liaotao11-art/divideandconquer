@@ -3372,6 +3372,9 @@ function packType(u){
              packLoad:load.map(l=>[l.w, l.n]), oldLoad:(FORCES.oldLoads && FORCES.oldLoads[id] && FORCES.oldLoads[id].load) || null};
   const asm = pick('asm').concat(pick('gnd'));
   if(asm.length){ T.asm = asm[0].n; T.asmW = asm[0].k; }
+  // laser turrets, and railguns (each turret with its own magazine): see stepLasers and stepRails
+  const hel = load.filter(l=>l.k === 'PK_HEL').reduce((a, l)=>a + l.n, 0); if(hel) T.hel = hel;
+  const rail = load.find(l=>WPN[l.k].kind === 'gun-EM'); if(rail) T.rail = {n:rail.n, rng:WPN[rail.k].rng, w:rail.k};
   if(u.kind === 'ship'){
     Object.assign(T, {ship:1, cruise:+(g.spd/60).toFixed(3), det:g.radar || 0, hp:g.hits || 2});
     if(g.depth){ delete T.ship; T.sub = 1; T.depth = g.depth; T.ep = 0; }
@@ -3402,7 +3405,7 @@ function packType(u){
     rWVR:wvr.length ? 11 : 0, radar:g.radar || 0, rdrX:g.radar || 0, irst:25, cueShot:30, asm:T.asm || 0, ep:.4});
   if(bvr.length) T.bvrW = bvr[0].k;
   if(wvr.length) T.wvrW = wvr[0].k;
-  if(id === 'x47b'){ T.uav = 1; T.rack = 1; T.striker = 1; }      // a strike drone: she stays out while she has her JSMs                    // unmanned, launched two at a time off the rack on its carrier's back
+  if(id === 'x47b'){ T.uav = 1; T.rack = 1; T.striker = 1; }      // an unmanned striker: off the rack two at a time, and out while she has her JSMs
   return T;
 }
 // fill TYPE and OOB_TYPE's pack ids from the pack, once it is loaded
@@ -9623,6 +9626,106 @@ function flyStranded(u, dt){
   return true;
 }
 
+/* ---------------- lasers ----------------
+   High-energy laser turrets (the CL-1201 has 6, an An-225 4, an A380 2): point defence against any hostile missile or drone
+   within 4 nm of the aircraft carrying them. No magazine; each turret needs a few seconds to recharge between shots.
+   PLACEHOLDER numbers, for Phase 7: the recharge time and the chance a shot kills. */
+const HEL = {rng:4, recharge:0.1, pkMsl:0.8, pkDrone:0.6};
+function stepLasers(dt){
+  for(const u of S.units){
+    if(!u.alive || !u.T.hel) continue;
+    const free = u.helFree || (u.helFree = new Array(u.T.hel).fill(0));
+    let k = free.findIndex(t=>t <= S.t); if(k < 0) continue;
+    // the nearest threat first: missiles, then drones
+    const near = (z)=>Math.abs(z.x - u.x) < HEL.rng && Math.abs(z.y - u.y) < HEL.rng && dist(z, u) < HEL.rng;
+    const ms = S.missiles.filter(m=>!m.dead && hostile(m, u) && near(m) && !m.helShot).sort((a, b)=>dist(a, u) - dist(b, u));
+    const ds = S.units.filter(z=>z.alive && hostile(u, z) && (z.T.drone || z.T.uav) && near(z) && (z.helAt || 0) <= S.t).sort((a, b)=>dist(a, u) - dist(b, u));
+    for(const m of ms){
+      if(k < 0) break;
+      free[k] = S.t + HEL.recharge; m.helShot = 1;                // one turret a missile: a miss leaves it to the next turret's next shot
+      const hit = rnd() < HEL.pkMsl;
+      beam(u, m, hit);
+      if(hit){ m.dead = true; owaFate(m, 'gun'); S.booms.push({x:m.x, y:m.y, a:1, miss:0, icpt:1}); S.stat.helMsl = (S.stat.helMsl || 0) + 1;
+        if(u.side === S.cfg.side && !S.msgHel){ S.msgHel = 1; say('A laser on '+nameOf(u)+' burned a missile out of the sky.', 'good'); } }
+      else m.helShot = 0;
+      k = free.findIndex(t=>t <= S.t);
+    }
+    for(const z of ds){
+      if(k < 0) break;
+      free[k] = S.t + HEL.recharge; z.helAt = S.t + HEL.recharge;
+      const hit = rnd() < HEL.pkDrone;
+      beam(u, z, hit);
+      if(hit){ kill(z, 'laser'); S.stat.helDrone = (S.stat.helDrone || 0) + 1; }
+      k = free.findIndex(t=>t <= S.t);
+    }
+  }
+}
+function beam(u, z, hit){ (S.beams || (S.beams = [])).push({x0:u.x, y0:u.y, x1:z.x, y1:z.y, side:u.side, t:S.t, hit}); if(S.beams.length > 80) S.beams.shift(); }
+
+/* ---------------- railguns ----------------
+   The CL-1201's two (60 nm) and the heavy ones on Habakkuk (4) and each arsenal ship (2), 100 nm. Each turret fires about ten
+   rounds a minute from its own magazine of 400, at a ship or a target ashore that its side's picture holds within reach. A
+   round flies at about Mach 7 (77 nm a minute), so it takes over a minute at full range, and a ship can move off the point it
+   was aimed at; the target's close-in guns get one chance at it. PLACEHOLDER numbers, for Phase 7. */
+const RAIL = {spd:77, gap:0.1, mag:400, dmg:0.25, pkFar:0.5, pkNear:0.9, ciws:0.25};
+function railTarget(u){
+  const R = u.T.rail.rng; let best = null, bd = 1e9;
+  for(const z of S.units){
+    if(!z.alive || !hostile(u, z) || !(z.T.ship || groundUnit(z)) || z.T.sub) continue;
+    const dx = z.x - u.x, dy = z.y - u.y; if(dx > R || dx < -R || dy > R || dy < -R) continue;
+    const d = Math.hypot(dx, dy); if(d > R || !seenBy(u.side, z)) continue;
+    const v = d - (z.T.carrier ? 40 : 0);                        // a carrier in reach before anything else
+    if(v < bd){ bd = v; best = z; }
+  }
+  return best;
+}
+function stepRails(dt){
+  // the rounds in flight
+  const L = S.rounds || [];                                     // (made with the first round, so a battle without railguns is untouched)
+  for(let i=L.length-1;i>=0;i--){
+    const r = L[i]; if(S.t < r.eta) continue;
+    L.splice(i, 1);
+    const t = byId(r.tgt); if(!t || !t.alive){ S.booms.push({x:r.tx, y:r.ty, a:1, miss:1}); continue; }
+    if(t.ad && t.ad.ciws && rnd() < RAIL.ciws){ S.booms.push({x:t.x, y:t.y, a:1, miss:0, icpt:1}); S.stat.railStopped = (S.stat.railStopped || 0) + 1; continue; }
+    const moved = Math.hypot(t.x - r.tx, t.y - r.ty), pk = (r.d > 30 ? RAIL.pkFar : RAIL.pkNear) * (moved > 0.3 ? 0.5 : 1);
+    if(rnd() >= pk){ S.booms.push({x:r.tx, y:r.ty, a:1, miss:1}); continue; }
+    S.stat.railHit = (S.stat.railHit || 0) + 1;
+    if(t.T.ship) damageShip(t, RAIL.dmg, {from:r.from, rail:1, w:r.w});
+    else { S.booms.push({x:t.x, y:t.y, a:1, miss:0}); kill(t, 'railgun'); }
+  }
+  // the turrets
+  for(const u of S.units){
+    if(!u.alive || !u.T.rail) continue;
+    if(!u.railMag) u.railMag = new Array(u.T.rail.n).fill(RAIL.mag);
+    const next = u.railNext || (u.railNext = new Array(u.T.rail.n).fill(0));
+    if(!next.some((t, k)=>t <= S.t && u.railMag[k] > 0)) continue;
+    const t = railTarget(u); if(!t) continue;
+    const d = dist(u, t);
+    for(let k=0;k<next.length;k++){
+      if(next[k] > S.t || u.railMag[k] <= 0) continue;
+      next[k] = S.t + RAIL.gap; u.railMag[k]--;
+      (S.rounds || (S.rounds = [])).push({from:u.id, side:u.side, tgt:t.id, x0:u.x, y0:u.y, tx:t.x, ty:t.y, d, t0:S.t, eta:S.t + d/RAIL.spd, w:u.T.rail.w});
+      S.stat.railFired = (S.stat.railFired || 0) + 1;
+    }
+    if(u.side === S.cfg.side && !u.railSaid){ u.railSaid = 1; say(nameOf(u)+'\'s railguns are firing on '+nameOf(t)+', '+Math.round(d)+' nm off.', 'good'); }
+  }
+}
+// laser shots (a flash along the beam) and railgun rounds (a bright slug, on its way)
+function drawBeams(){
+  ctx.save();
+  for(const b of S.beams || []){
+    const a = 1 - (S.t - b.t)/0.05; if(a <= 0) continue;
+    const [x0, y0] = w2s(b.x0, b.y0), [x1, y1] = w2s(b.x1, b.y1);
+    ctx.strokeStyle = 'rgba(255,255,255,'+(a*0.9).toFixed(2)+')'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = teamColor(b.side); ctx.globalAlpha = a; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for(const r of S.rounds || []){
+    const f = Math.min(1, (S.t - r.t0)/Math.max(1e-6, r.eta - r.t0)), [x, y] = w2s(r.x0 + (r.tx - r.x0)*f, r.y0 + (r.ty - r.y0)*f);
+    ctx.fillStyle = teamColor(r.side); ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 /* The player's orders in a level besides Move. Sweep: to a point, turning on the way to fight any hostile aircraft seen
    within 40 nm. Escort: station round one of yours, turning on any hostile aircraft seen within 30 nm of her. Return: home
    to turn round, missiles and fuel or not. Any other order of the player's own ends a sweep or an escort. Also the control
@@ -10425,6 +10528,8 @@ function stepBody(dtMin){
   }
   stepFakes(dtMin);
   stepMissiles(dtMin);
+  stepLasers(dtMin);                                              // the lasers, then the railguns and their rounds in flight
+  stepRails(dtMin);
   stepTorps(dtMin);
   stepRkts();
   stepOwaFlights();
@@ -14513,6 +14618,10 @@ function stepMissiles(dt){
           }
           else { t.mag = Math.max(0, Math.round(t.mag*0.6));
                  say(t.cs+' hit — radar degraded, rounds expended.','bad'); }
+        } else if(t.T.flycv && (t.hits = (t.hits || 0) + 1) < t.T.hp){
+          // a flying carrier takes many hits to bring down (the pack's hits): each one tells
+          S.booms.push({x:t.x, y:t.y, a:1, miss:0});
+          if(t.side === S.cfg.side) say(nameOf(t)+' is hit: she can take '+(t.T.hp - t.hits)+' more.', 'bad');
         } else { t.killW = m.w; t.killFrom = m.from; kill(t, 'missile'); }
       }
       else S.booms.push({x:t.x,y:t.y,a:1,miss:1});
@@ -15299,6 +15408,7 @@ function draw(){
   }
 
   drawGunFx();
+  drawBeams();                                                    // laser shots and railgun rounds
   // detonations
   for(const b of S.booms){
     const [x,y]=w2s(b.x,b.y);
