@@ -1,68 +1,22 @@
 /* Divide And Conquer — the WZ-7 Xianglong (wz7)
  *
- * Added 6 Dec 2026. Load after forces-alaska.js.
+ * Added 6 Dec 2026; drawing traced the same day. Load after forces-alaska.js.
  *
  * Red's high-altitude reconnaissance drone. The order of battle already listed it under the PLA Air
  * Force's drones with "no drawing yet"; this file gives it a unit record and a drawing, and fills in
  * that row.
  *
- * THE DRAWING IS CONSTRUCTED, NOT TRACED. Every other drawing in the pack is traced from a photo or
- * a plan. This one is built from the published dimensions (14.33 m long, 24.86 m span) and the shape
- * in CCTV's footage: the joined wing, the dorsal intake behind it and the twin canted fins. Replace
- * it with a traced outline when you have a plan to trace, and nothing else here needs to change.
- *
- * The planform is the point: the forward wing sweeps back from mid-fuselage, the rear wing sweeps
- * forward from the tail fins, and the two meet at the tip, leaving a diamond of open air between
- * them. The outline traces around that opening so it reads as a hole at any zoom.
+ * The drawing is traced from Ted's plan view. The forward wing sweeps back from the fuselage to the
+ * tip; the rear wing sweeps forward from the tail and meets the forward wing's trailing edge about
+ * two-thirds of the way out, where a small vertical fin stands. The outline runs round the opening
+ * between the two wings, along the forward wing's trailing edge, so it reads as open air at any zoom.
  */
 (function (root) {
   const F = root.FORCES;
   if (!F || !F.art) throw new Error('forces-wz7.js: load the pack in order; forces-balance.js first');
   if (F.art.wz7) return;                                            // already loaded
 
-  const TIP = 12.43;            // half span
-  F.art.wz7 = {
-    kind: 'air', L: 14.33, len: 14.33, span: 24.86,
-    half: [
-      [7.165, 0.0], [7.05, 0.30], [6.78, 0.52], [6.30, 0.66], [5.40, 0.74], [4.20, 0.78],
-      [2.30, 0.78],                                                 // forward wing root, leading edge
-      [-3.20, TIP], [-3.95, TIP],                                   // out to the tip, across the joint
-      [-1.55, 0.80],                                                // back along the forward wing's trailing edge
-      [-3.40, 0.80], [-4.60, 0.86],                                 // along the fuselage to the rear wing
-      [-4.35, TIP - 0.08], [-5.05, TIP - 0.08],                     // out along the rear wing, round its tip
-      [-6.25, 1.02],                                                // back along the rear wing's trailing edge
-      [-6.62, 0.98], [-6.95, 0.80], [-7.165, 0.46], [-7.165, 0.0]
-    ],
-    lines: [
-      [[6.30, 0.0], [6.30, 0.60]],                                  // the nose sensor bay
-      [[2.30, 0.62], [-1.55, 0.62]],                                // the forward wing's carry-through
-      [[-4.60, 0.70], [-6.25, 0.70]]                                // the rear wing's carry-through
-    ],
-    parts: [
-      // the dorsal intake and the engine behind the forward wing
-      {k: 'nac', p: [[-0.30, 0.95], [-0.90, 1.08], [-3.10, 1.08], [-3.70, 0.95],
-                     [-3.70, -0.95], [-3.10, -1.08], [-0.90, -1.08], [-0.30, -0.95]]},
-      {k: 'dark', p: [[-0.42, 0.72], [-0.80, 0.82], [-1.90, 0.82], [-2.20, 0.72],
-                      [-2.20, -0.72], [-1.90, -0.82], [-0.80, -0.82], [-0.42, -0.72]]},
-      // the exhaust
-      {k: 'dark', p: [[-6.62, 0.52], [-6.95, 0.42], [-7.10, 0.22], [-7.10, -0.22],
-                      [-6.95, -0.42], [-6.62, -0.52]]},
-      // the twin canted fins at the tail
-      {k: 'fin', p: [[-4.95, 1.05], [-6.60, 1.95], [-6.95, 1.95], [-5.35, 1.05]]},
-      {k: 'fin', p: [[-4.95, -1.05], [-6.60, -1.95], [-6.95, -1.95], [-5.35, -1.05]]},
-      // the endplates where the two wings meet
-      {k: 'fin', p: [[-3.20, TIP], [-5.05, TIP - 0.08], [-5.05, TIP + 0.22], [-3.20, TIP + 0.30]]},
-      {k: 'fin', p: [[-3.20, -TIP], [-5.05, -TIP + 0.08], [-5.05, -TIP - 0.22], [-3.20, -TIP - 0.30]]},
-      // the satellite link on the spine
-      {k: 'dome', p: (() => {
-        const p = [], cx = 4.60, r = 0.62;
-        for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; p.push([cx + r * Math.cos(a), r * Math.sin(a) * 0.95]); }
-        return p;
-      })()}
-    ],
-    traced: 'Constructed for the game from the published dimensions (14.33 m long, 24.86 m span) and ' +
-      'CCTV footage of the joined wing; not traced from a plan'
-  };
+  F.art.wz7 = {"kind":"air","L":14.33,"len":14.33,"span":24.86,"half":[[7.165,0.0],[6.821,0.364],[5.619,0.711],[2.388,0.78],[1.564,1.37],[-3.729,11.771],[-4.347,12.43],[-4.828,12.43],[-2.388,6.605],[-2.388,6.432],[-1.976,5.53],[-0.258,1.404],[-0.292,0.919],[-0.395,0.78],[-0.945,0.78],[-1.048,0.884],[-1.632,0.884],[-1.735,0.78],[-3.419,0.815],[-2.079,5.426],[-1.976,5.53],[-2.388,6.432],[-3.591,6.432],[-3.935,6.328],[-2.973,6.154],[-4.931,0.745],[-6.065,2.444],[-7.165,2.444],[-6.821,0.0]],"lines":[[[-3.144,0.763],[-4.897,0.763]],[[-4.897,0.364],[-6.615,0.364]],[[-0.395,0.763],[2.079,0.763]]],"parts":[{"k":"panel","p":[[5.103,0.537],[4.657,0.511],[4.255,0.435],[3.935,0.316],[3.73,0.166],[3.66,0.0],[3.73,-0.166],[3.935,-0.316],[4.255,-0.435],[4.657,-0.511],[5.103,-0.537],[5.549,-0.511],[5.951,-0.435],[6.271,-0.316],[6.476,-0.166],[6.546,0.0],[6.476,0.166],[6.271,0.316],[5.951,0.435],[5.549,0.511]]},{"k":"nac","p":[[-0.67,0.503],[-1.357,0.52],[-3.763,0.503],[-5.481,0.416],[-6.718,0.364],[-6.718,-0.364],[-5.481,-0.416],[-3.763,-0.503],[-1.357,-0.52],[-0.67,-0.503]]},{"k":"dark","p":[[-0.773,0.416],[-0.837,0.396],[-0.894,0.337],[-0.94,0.245],[-0.969,0.129],[-0.979,0.0],[-0.969,-0.129],[-0.94,-0.245],[-0.894,-0.337],[-0.837,-0.396],[-0.773,-0.416],[-0.709,-0.396],[-0.652,-0.337],[-0.606,-0.245],[-0.577,-0.129],[-0.567,0.0],[-0.577,0.129],[-0.606,0.245],[-0.652,0.337],[-0.709,0.396]]},{"k":"dark","p":[[-6.615,0.312],[-6.821,0.312],[-6.821,-0.312],[-6.615,-0.312]]},{"k":"pod","p":[[-1.529,6.345],[-2.045,6.418],[-3.351,6.418],[-3.9,6.345],[-3.351,6.272],[-2.045,6.272]]},{"k":"pod","p":[[-1.529,-6.345],[-2.045,-6.418],[-3.351,-6.418],[-3.9,-6.345],[-3.351,-6.272],[-2.045,-6.272]]}],"traced":"Ted's top-down plan view, scaled to its 14.33 m length and the published 24.86 m span (the plan clips the wingtips at its frame); the nose radome checked against CCTV footage"};
 
   // ---- the unit (byId closes over a map built when the pack loaded, so wrap it, as forces-grey-team.js does)
   const unit = {

@@ -88,9 +88,10 @@ Load order; each file layers onto the global `FORCES`:
 5. `forces-balance.js`: the balanced orders of battle (it rebuilds `FORCES.oob`) and the strength ratings
 6. `forces-railguns.js`: heavy railguns on Habakkuk (4) and the arsenal ships (2 each, in place of the 155 mm guns), and the railgun mount drawing
 7. `forces-alaska.js`: the `b-alaska` group (Elmendorf, Eielson, the 168th Wing). It is marked `offBudget`, and the file wraps `FORCES.oobStrength` so off-budget groups stay out of the budget and are reported separately as `.offBudget`
-8. `forces-wz7.js`: the WZ-7 Xianglong, Red's high-altitude reconnaissance drone, and the roster row it fills in. Its drawing is constructed from published dimensions, not traced; replace it when there is a plan to trace
+8. `forces-wz7.js`: the WZ-7 Xianglong, Red's high-altitude reconnaissance drone, its drawing and the roster row it fills in
+9. `forces-icebreaker.js`: the Arktika class (Project 22220), the two unarmed Russian icebreakers of the final battle, their drawing, and the off-budget `r-icebreakers` group (Arktika and Sibir). Its `game.iceSpd` is the speed while cutting a lane
 
-- **Inlining.** Put the eight files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the nine files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;

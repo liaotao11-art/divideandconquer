@@ -5,6 +5,8 @@
 - 6 Dec 2026, pack: `src/pack/forces-alaska.js` (the `b-alaska` group) and `src/pack/forces-wz7.js` (the WZ-7 and its
   drawing). Both are also in the claude.ai Project. Inline them with the other six, in that order, and the Alaska
   placeholder in the game file can come out.
+- 6 Dec 2026, pack: the WZ-7's drawing retraced from a plan view, and `src/pack/forces-icebreaker.js` (the Arktika class,
+  Red's two icebreakers for the final battle, off-budget). Nine pack files now; inline the new one last.
 
 ## Next
 - Phase 0, first session:
@@ -19,5 +21,6 @@
 - `forces-alaska.js` wraps `FORCES.oobStrength`. Groups marked `offBudget` stay out of fighters/support/ships/total and
   come back separately as `.offBudget`. The budgets are still Blue 1447, Red 1443, Grey 1447. `oobTotals` and
   `oobRoster` are rosters, not budgets, so they do count Alaska: ask them what a side owns, ask `oobStrength` what it spends.
-- The WZ-7's drawing is constructed from published dimensions, not traced like the rest of the pack. It is marked so in
-  its `traced` field. Swapping in a traced outline later changes nothing else.
+- The WZ-7's outline runs round the opening between its two wings along the forward wing's trailing edge (a keyhole),
+  so the opening stays unfilled. Don't "tidy" the repeated point at the wing joint out of `half`.
+- The icebreakers' group is off-budget like Alaska; its roster heading is a new `cats` entry, Icebreakers.
