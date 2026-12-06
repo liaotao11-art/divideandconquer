@@ -8,28 +8,37 @@ import { ROOT } from './lib.mjs';
 const T = suite('t15 level screens');
 const SHOTS = resolve(ROOT, 'tests/shots'); mkdirSync(SHOTS, { recursive: true });
 const browser = await launch();
+const LEVELS_BUILT = ['B1', 'B2', 'R1'];   // the levels built so far; grows as levels are added
 const visible = (page, sel) => page.locator(sel).isVisible();
 const fits = async (page, sel, vp) => { const b = await page.locator(sel).boundingBox(); return !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 1 && b.width > 100; };
 for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }]) {
   const tag = `${vp.width}x${vp.height}`;
   for (const [id, seed, name] of [['B1', 3, 'First Contact'], ['R1', 4, 'Southwest Corner']]) {
     const { page, errors } = await openGame(browser, { seed, viewport: vp });
-    // the start screen: the levels, and none of the old modes
-    T.ok(await visible(page, `#lvlist [data-lv="${id}"]`) && await fits(page, `#lvlist [data-lv="${id}"]`, vp), `${tag} ${id}: its button is on the first page and fits the screen`);
+    // the start screen: a card for each team's campaign; Grey is shut until both the others are won
+    const teams = await page.evaluate(() => [...document.querySelectorAll('#teampick .side')].map(b => ({ team: b.dataset.team, off: b.disabled, text: b.textContent })));
+    T.ok(teams.map(x => x.team).join() === 'blue,red,grey' && !teams[0].off && !teams[1].off && teams[2].off && /LOCKED/.test(teams[2].text),
+      `${tag} ${id}: the first page offers Blue, Red and Grey; Grey is locked`, teams.map(x => [x.team, x.off]));
+    for (const t of ['blue', 'red', 'grey']) T.ok(await fits(page, `#teampick [data-team="${t}"]`, vp), `${tag} ${id}: the ${t} card fits the screen`);
+    T.ok(!(await visible(page, '#lvlist')), `${tag} ${id}: no levels until a team is picked`);
     T.ok(!(await visible(page, '#resume')), `${tag} ${id}: no Resume the war on the first page`);
-    if (id === 'B1') {     // the Grey Team's first four levels: on the first page, locked, and a click does nothing
-      const g = await page.evaluate(() => [...document.querySelectorAll('#lvgrey .side')].map(b => ({ id: b.dataset.lv, off: b.disabled && b.classList.contains('locked'), text: b.textContent })));
-      T.ok(g.length === 4 && g.every(x => x.off && /LOCKED/.test(x.text)) && g.map(x => x.id).join() === 'G1,G2,G3,G4', `${tag}: Grey Team levels 1 to 4 are on the first page, locked`, g);
-      T.ok(/YELLOW SEA/.test(g[0].text) && /PHILIPPINE SEA AND GUAM/.test(g[3].text), `${tag}: Grey 1 is in the Yellow Sea and Grey 4 in the Philippine Sea`, g.map(x => x.text.slice(0, 50)));
-      T.ok(await fits(page, '#lvgrey [data-lv="G4"]', vp), `${tag}: the Grey cards fit the screen`);
-      await page.click('#lvgrey [data-lv="G1"]', { force: true });
-      T.ok(await page.evaluate(() => !S || !S.lv), `${tag}: clicking a locked Grey level starts nothing`);
-    }
+    await page.click('#teampick [data-team="grey"]', { force: true });
+    T.ok(!(await visible(page, '#lvlist')), `${tag} ${id}: clicking the locked Grey card opens nothing`);
+    // the team's page: its twelve levels, the built ones open
+    await page.click(`#teampick [data-team="${id[0] === 'B' ? 'blue' : 'red'}"]`);
+    const lv = await page.evaluate(() => [...document.querySelectorAll('#lvlist .side')].map(b => ({ id: b.dataset.lv, off: b.disabled })));
+    T.ok(lv.length === 12 && lv.every(x => x.id[0] === id[0]) && lv.filter(x => !x.off).every(x => LEVELS_BUILT.includes(x.id)) && !lv.find(x => x.id === id).off,
+      `${tag} ${id}: the team's page lists its 12 levels, only the built ones open`, lv);
+    T.ok(await visible(page, `#lvlist [data-lv="${id}"]`) && await fits(page, `#lvlist [data-lv="${id}"]`, vp), `${tag} ${id}: its button is on its team's page and fits the screen`);
+    if (vp.width === 1366 && id === 'B1') await page.screenshot({ path: resolve(SHOTS, 't15-blue-levels.png') });
+    await page.click('#lv-back');
+    T.ok(await visible(page, '#teampick') && !(await visible(page, '#lvlist')), `${tag} ${id}: All teams goes back to the team cards`);
     await page.click('#bp-side .side[data-side="blue"]');
     T.ok(await visible(page, '#guided') && await visible(page, '#tutorial'), `${tag} ${id}: the tutorial and the training range are still offered`);
     T.ok(!(await visible(page, '#start')) && !(await visible(page, '#startskip')) && !(await visible(page, '#opt-campaign')), `${tag} ${id}: One battle and the Five-day war are gone from the menu`);
     await page.click('#bp-back');
     // into the level: its card first, the clock held
+    await page.click(`#teampick [data-team="${id[0] === 'B' ? 'blue' : 'red'}"]`);
     await page.click(`#lvlist [data-lv="${id}"]`);
     T.ok(await visible(page, '#objstart') && (await page.textContent('#os-card')).includes(name), `${tag} ${id}: the level opens on its objectives card`);
     T.ok(await page.evaluate(id => S.lv && S.lv.id === id && S.gate && S.speed === 0, id), `${tag} ${id}: the level is built and held`);
@@ -54,7 +63,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     T.ok(await visible(page, '#objstart') && await page.evaluate(id => S.lv.id === id && S.t === 0, id), `${tag} ${id}: Play it again starts it over`);
     await page.click('#os-go'); await run(page, 200);
     await page.click('#lv-menu');
-    T.ok(await visible(page, '#lvlist'), `${tag} ${id}: Back to the levels shows the list`);
+    T.ok(await visible(page, `#lvlist [data-lv="${id}"]`), `${tag} ${id}: Back to the levels shows its team's list`);
     T.ok(!errors.length && !(await stepErrors(page)).length, `${tag} ${id}: no page or step errors`, errors.slice(0, 3));
     await page.context().close();
   }

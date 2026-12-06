@@ -305,6 +305,8 @@
   .opt button.closed b{text-decoration:line-through;}
   .lbl{font-size:11px;color:var(--ink-dim);margin-top:14px;}
   .sidepick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px;}
+  .sidepick.teams{grid-template-columns:1fr 1fr 1fr;}
+  .side .ready{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.12em;color:var(--steel);}
   @media (max-width:520px){ .sidepick{grid-template-columns:1fr;gap:8px;} .side{padding:11px 12px 12px;} .side b{font-size:15px;margin-bottom:4px;} }
   #brief p.lede{font-size:12.5px;color:var(--ink-dim);margin:4px 0 12px;}
   #bp-side > h2:first-of-type{margin-top:14px;}
@@ -320,7 +322,9 @@
   .side.grey em{color:#B79BEA;}
   .side.locked{opacity:.55;cursor:default;}
   .side.locked:hover{background:var(--panel);border-color:var(--rule);border-top-color:#B79BEA;}
-  .side .lock{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.12em;color:#B79BEA;}
+  .side .lock{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.12em;color:var(--steel);}
+  .side.red .lock{color:var(--alarm);}
+  .side.grey .lock{color:#B79BEA;}
   .back{background:transparent;border:0;color:var(--ink-dim);font-family:inherit;font-size:12.5px;padding:8px 0 0;cursor:pointer;}
   .back:hover{color:var(--ink);}
   #bp-main.red h1 em{color:var(--alarm);}
@@ -875,14 +879,19 @@
     <!-- page one: which side -->
     <div id="bp-side">
       <h1><em>THE INDO-PACIFIC, 2027</em>Divide &amp; Conquer: Indo-Pacific</h1>
-      <p class="lede">Pick a level to play it, or a side for its guided tutorial and training range.</p>
+      <p class="lede">Pick a team for its campaign, or a side for its guided tutorial and training range.</p>
       <button class="go hidden" id="contbtn"></button>
       <button class="go hidden freeplay" id="resume">Resume the war</button>
 
-      <h2>The levels</h2>
-      <div class="sidepick" id="lvlist"></div>
-      <h2>The Grey Team</h2>
-      <div class="sidepick" id="lvgrey"></div>
+      <!-- a team's campaign: its twelve levels -->
+      <div id="bp-levels" class="hidden">
+        <button class="back" id="lv-back">‹ All teams</button>
+        <h2 id="lv-h">The levels</h2>
+        <div class="sidepick" id="lvlist"></div>
+      </div>
+      <div id="bp-home">
+      <h2>The campaigns: which team?</h2>
+      <div class="sidepick teams" id="teampick"></div>
 
       <h2>The tutorial and the training range: which side?</h2>
       <div class="sidepick">
@@ -899,6 +908,7 @@
       <div class="npcnote"><b>Who you play.</b> In the war you command one side's own forces: Blue's American ones, or Red's. <b>The island's forces</b> (its F-16s, navy, batteries, radars and drone teams) <b>and Japan's</b> (its fighters and ships) <b>are NPCs</b>: the game plays them, each on its own authority, and you cannot take them over. You can play the island and Japan only in the <b>training range</b>, its <b>mini battles</b> and the <b>combined-arms games</b>, all under the training-range button you reach after picking a side.</div>
 
       </div>
+      </div><!-- bp-home -->
     </div>
 
     <!-- page two: the briefing for the side you chose -->
@@ -9839,34 +9849,67 @@ function objWords(o, lost){
 }
 
 /* ---------------- a level on the screen: its place in the menu, its objectives card, the status strip and its debrief ---------------- */
-function levelLabel(L){ return {blue:'BLUE', red:'RED', grey:'GREY TEAM'}[L.player]+' '+L.id.slice(1)+' · '+THEATRES[L.theatre].name.toUpperCase(); }
-// the list of levels on the first page of the briefing
+// The first page: a card for each team's campaign; a team's card opens its twelve levels. Levels not built yet are shown, shut.
+// Each campaign as the outline lays it out: id, name and where it is fought; a built level also has its LEVELS entry.
+const CAMPAIGN_MENU = {
+  blue:[['B1', 'First Contact', 'Luzon Strait'], ['B2', 'Eyes and Fuel', 'North Pacific'], ['B3', 'Island Shield', 'South China Sea'],
+        ['B4', 'Lights Out on the Coast', 'Yellow Sea'], ['B5', 'Long Reach', 'Australia and the Coral Sea'], ['B6', 'Northern Watch', 'Southern Japan'],
+        ['B7', 'Two Carriers, One Torpedo', 'Indian Ocean'], ['B8', 'Shield', 'Philippine Sea and Guam'], ['B9', 'Pacific Crossing', 'Eastern Pacific'],
+        ['B10', 'Hunt the Floating Island', 'Southern Ocean'], ['B11', 'Falcon Sweep', 'Taiwan Strait'], ['B12', 'Final Battle', 'Arctic and the Bering Strait']],
+  red:[['R1', 'Southwest Corner', 'South China Sea'], ['R2', 'Blind the Eagle', 'Luzon Strait'], ['R3', 'Coastal Shield', 'Yellow Sea'],
+       ['R4', 'Wolves in the Timor Sea', 'Australia and the Coral Sea'], ['R5', 'Carrier Killer', 'East China Sea and Okinawa'], ['R6', 'Ghost Carrier', 'Strait of Malacca'],
+       ['R7', 'Djibouti', 'Horn of Africa and the Red Sea'], ['R8', 'Diego Garcia', 'Indian Ocean'], ['R9', 'Second Island Chain', 'Philippine Sea and Guam'],
+       ['R10', 'Uneasy Alliance', 'South Pacific'], ['R11', 'Joint Island Landing', 'Taiwan Strait'], ['R12', 'Final Battle', 'Arctic and the Bering Strait']],
+  grey:[['G1', 'First Flight', 'Yellow Sea'], ['G2', 'Hit and Fade', 'South China Sea'], ['G3', 'Third Party', 'Luzon Strait'],
+        ['G4', 'Deep Water', 'Philippine Sea and Guam'], ['G5', 'Sea Trials', 'Strait of Malacca'], ['G6', 'Mriya Rising', 'Panama and the Caribbean'],
+        ['G7', 'The Floating Island', 'Southern Ocean'], ['G8', 'Lights Out', 'East China Sea and Okinawa'], ['G9', 'Three Fleets', 'Central Pacific'],
+        ['G10', 'Arsenal Night', 'Horn of Africa and the Red Sea'], ['G11', 'Take Penghu', 'Taiwan Strait'], ['G12', 'Final Battle', 'Arctic and the Bering Strait']],
+};
+const TEAM_MENU = {
+  blue:{name:'BLUE TEAM', line:'The United States, Taiwan and Japan.',
+        text:'From Alaska to Australia: carrier strike groups, F-22As and F-35As, Taiwan\'s F-16Vs and batteries, Japan\'s Izumo-class carriers. Hold the air, keep the fleets afloat and stop the landing on Taiwan.'},
+  red:{name:'RED TEAM', line:'The People\'s Liberation Army.',
+       text:'From the Yellow Sea to Diego Garcia: J-20s and J-16s, three carrier groups, the submarine force and the Rocket Force. Push the Americans back and put the landing ashore on Taiwan.'},
+  grey:{name:'GREY TEAM', line:'The designs that were never built.',
+        text:'Flying carriers, Habakkuk the ice ship, arsenal ships and the fighters that lost their contests, at war with both sides from the open ocean.'},
+};
+// a level's place on the menu, for a level from LEVELS or the menu's own list
+function levelLabel(L){ return {blue:'BLUE', red:'RED', grey:'GREY TEAM'}[L.player]+' '+L.id.slice(1)+' · '+(L.region || THEATRES[L.theatre].name).toUpperCase(); }
+// the first page: the three campaigns
 function levelMenu(){
-  const box = el('lvlist'); if(!box) return;
-  box.innerHTML = Object.values(LEVELS).map(L=>'<button class="side '+L.player+'" data-lv="'+L.id+'"><em>'+levelLabel(L)+'</em><b>'+L.name+'</b>'+L.brief+'</button>').join('');
-  box.querySelectorAll('button').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
-  const gb = el('lvgrey'); if(!gb) return;                        // the Grey Team's campaign: shown, but shut until another is won
-  const open = greyOpen();
-  gb.innerHTML = GREY_MENU.map(L=>{
-    const on = open && LEVELS[L.id];
-    return '<button class="side grey'+(on ? '' : ' locked')+'" data-lv="'+L.id+'"'+(on ? '' : ' disabled')+'><em>'+levelLabel(L)+'</em><b>'+L.name+'</b>'+L.brief
-      +(on ? '' : '<span class="lock">LOCKED · OPENS WHEN YOU WIN THE BLUE OR THE RED CAMPAIGN</span>')+'</button>';
+  const box = el('teampick'); if(!box) return;
+  box.innerHTML = ['blue', 'red', 'grey'].map(t=>{
+    const M = TEAM_MENU[t], open = t !== 'grey' || greyOpen(), n = CAMPAIGN_MENU[t].filter(r=>LEVELS[r[0]]).length;
+    return '<button class="side '+t+(open ? '' : ' locked')+'" data-team="'+t+'"'+(open ? '' : ' disabled')+'><em>'+M.name+'</em><b>'+M.line+'</b>'+M.text
+      +(open ? '<span class="ready">12 LEVELS · '+n+' READY</span>' : '<span class="lock">LOCKED · OPENS WHEN YOU HAVE WON BOTH THE BLUE AND THE RED CAMPAIGNS</span>')+'</button>';
   }).join('');
-  gb.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
+  box.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>menuTeam(b.dataset.team));
+  el('lv-back').onclick = menuHome;
 }
-// the Grey Team's first levels as the menu shows them before they are built (Phase 3 builds them into LEVELS)
-const GREY_MENU = [
-  {id:'G1', player:'grey', theatre:'yellow', name:'First Flight',
-   brief:'An A380 flying carrier with two F-20s and two X-47Bs aboard, and two YF-23s, out over the Yellow Sea. A Red drone patrol and two Blue P-8As are in the way, and both sides send fighters at 1:30. Shoot down eight aircraft by 2:30 and lose none of yours.'},
-  {id:'G2', player:'grey', theatre:'scs', name:'Hit and Fade',
-   brief:'F-16XLs, Mirage 4000s, Lavis and Novi Avions over the South China Sea. Blue\'s tankers fly out of the Philippines and Red\'s KJ-500 orbits over the Paracel Islands. Shoot down two tankers and the KJ-500, then get six jets off the edge of the map by 3:00.'},
-  {id:'G3', player:'grey', theatre:'luzon', name:'Third Party',
-   brief:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 arrives at 0:45 with eleven YF-23s and eleven Su-47s on its hooks. Let each side lose fifteen by 3:00, and keep the CL-1201 flying.'},
-  {id:'G4', player:'grey', theatre:'philsea', name:'Deep Water',
-   brief:'The K-278 Komsomolets and two Anchars, each with a Ka-29, over the Mariana Trench off Guam. A Virginia, a Burke and P-8As from Guam on one side; Type 039As, a Type 054A and a KQ-200 on the other. Sink four ships or submarines by 4:00.'},
-];
-// the Grey Team's campaign opens once the Blue or the Red campaign is won: the same test as free play until Phase 4
-function greyOpen(){ return freePlayOpen(); }
+// a team's campaign: its twelve levels, the built ones open
+function menuTeam(team){
+  const box = el('lvlist'); if(!box) return;
+  el('lv-h').textContent = {blue:'The Blue Team campaign', red:'The Red Team campaign', grey:'The Grey Team campaign'}[team];
+  box.innerHTML = CAMPAIGN_MENU[team].map(([id, name, region])=>{
+    const L = LEVELS[id], brief = L ? L.brief : (GREY_BRIEF[id] || '');
+    return '<button class="side '+team+(L ? '' : ' locked')+'" data-lv="'+id+'"'+(L ? '' : ' disabled')+'><em>'+levelLabel({id, player:team, region})+'</em><b>'+name+'</b>'+brief
+      +(L ? '' : '<span class="lock">NOT BUILT YET</span>')+'</button>';
+  }).join('');
+  box.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
+  el('bp-home').classList.add('hidden'); el('bp-levels').classList.remove('hidden'); el('brief').scrollTop = 0;
+}
+function menuHome(){ el('bp-levels').classList.add('hidden'); el('bp-home').classList.remove('hidden'); el('brief').scrollTop = 0; }
+// what the Grey Team's first levels say before they are built
+const GREY_BRIEF = {
+  G1:'An A380 flying carrier with two F-20s and two X-47Bs aboard, and two YF-23s, out over the Yellow Sea. A Red drone patrol and two Blue P-8As are in the way, and both sides send fighters at 1:30. Shoot down eight aircraft by 2:30 and lose none of yours.',
+  G2:'F-16XLs, Mirage 4000s, Lavis and Novi Avions over the South China Sea. Blue\'s tankers fly out of the Philippines and Red\'s KJ-500 orbits over the Paracel Islands. Shoot down two tankers and the KJ-500, then get six jets off the edge of the map by 3:00.',
+  G3:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 arrives at 0:45 with eleven YF-23s and eleven Su-47s on its hooks. Let each side lose fifteen by 3:00, and keep the CL-1201 flying.',
+  G4:'The K-278 Komsomolets and two Anchars, each with a Ka-29, over the Mariana Trench off Guam. A Virginia, a Burke and P-8As from Guam on one side; Type 039As, a Type 054A and a KQ-200 on the other. Sink four ships or submarines by 4:00.',
+};
+// the Grey Team's campaign opens once both the Blue and the Red campaigns are won (the designer's rule, 6 December).
+// PLACEHOLDER until Phase 4 keeps campaign progress on the device: no campaign can be won yet, so it stays shut
+function campaignWon(team){ return false; }
+function greyOpen(){ return campaignWon('blue') && campaignWon('red'); }
 // a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
 function levelGo(id){
   for(const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');
@@ -9960,7 +10003,7 @@ function levelDebrief(){
     + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button><button class="ghost" id="watch">Look at the final plot</button>';
   el('debrief').classList.remove('hidden'); el('debrief').scrollTop = 0;
   el('lv-again').onclick = ()=>levelGo(L.id);
-  el('lv-menu').onclick = ()=>{ el('debrief').classList.add('hidden'); el('brief').classList.remove('hidden'); el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); el('brief').scrollTop = 0; };
+  el('lv-menu').onclick = ()=>{ el('debrief').classList.add('hidden'); el('brief').classList.remove('hidden'); el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); menuTeam(S && S.lv ? LEVELS[S.lv.id].player : 'blue'); };
   el('watch').onclick = ()=>el('debrief').classList.add('hidden');
 }
 
@@ -23403,7 +23446,7 @@ function briefFor(side){
   el('bp-side').classList.add('hidden'); el('bp-main').classList.remove('hidden');
   el('brief').scrollTop = 0;
 }
-document.querySelectorAll('#bp-side .side').forEach(b=>b.addEventListener('click', ()=>briefFor(b.dataset.side)));
+document.querySelectorAll('#bp-side .side[data-side]').forEach(b=>b.addEventListener('click', ()=>briefFor(b.dataset.side)));
 el('bp-back').onclick = ()=>{ el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); el('brief').scrollTop = 0; };
 el('bpk').oninput = e=>{ cfg.bpk = +e.target.value/100; el('bpkv').textContent = cfg.bpk.toFixed(2); };
 el('rpk').oninput = e=>{ cfg.rpk = +e.target.value/100; el('rpkv').textContent = cfg.rpk.toFixed(2); };
@@ -24316,7 +24359,7 @@ function tut2Leave(){
   for(const p of POPS) el(p).classList.add('hidden');
   S.tut2 = null; S.tutHold = 0; S.gate = null; S.speed = 0;
   el('brief').classList.remove('hidden');
-  el('bp-side').classList.remove('hidden'); el('bp-main').classList.add('hidden');
+  el('bp-side').classList.remove('hidden'); el('bp-main').classList.add('hidden'); menuHome();
 }
 // ---- while the scene runs: what has been fired, and when a shot has come in
 function tut2Tick(){
@@ -25427,7 +25470,7 @@ function labLeave(){
   el('lab').classList.add('hidden'); el('labmenu').classList.add('hidden');
   if(S){ S.range = 0; S.lab = null; S.speed = 0; }
   LABT = null;
-  el('brief').classList.remove('hidden'); el('bp-side').classList.remove('hidden'); el('bp-main').classList.add('hidden');
+  el('brief').classList.remove('hidden'); el('bp-side').classList.remove('hidden'); el('bp-main').classList.add('hidden'); menuHome();
 }
 // ---- the picture
 function drawRange(){
