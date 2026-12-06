@@ -2990,7 +2990,7 @@ function stepBomber(u, dt){
   if(u.strike && !(tgt && tgt.alive)){
     const g = tgt ? (tgt.cvi||0) : -1;
     let best = null, bd = 1e9;
-    for(const z of S.units) if(z.alive && z.side==='red' && z.T.ship && (g < 0 || (z.cvi||0) === g)){ const d = dist(u,z); if(d < bd){ bd = d; best = z; } }
+    for(const z of S.units) if(z.alive && z.side==='red' && z.T.ship && blueSees(z) && (g < 0 || (z.cvi||0) === g)){ const d = dist(u,z); if(d < bd){ bd = d; best = z; } }
     tgt = best; u.strike = best ? best.id : 0;
   }
   if(tgt){
@@ -3809,7 +3809,7 @@ function stepCDB(u, dt){
   const R = WPN[u.sys].rng*0.95;
   let tgt = null, bk = -1;
   for(const z of S.units){
-    if(!z.alive || z.side!=='red' || !z.T.ship || z.lg == null || dist(u,z) > R || !inZone(z)) continue;
+    if(!z.alive || z.side!=='red' || !z.T.ship || z.lg == null || dist(u,z) > R || !inZone(z) || !blueSees(z)) continue;   // off Blue's own picture
     const g = landGroup(z); if(Math.hypot(g.beach[0]-u.x, g.beach[1]-u.y) > CDB.sector) continue;      // her own sector
     const k = z.T.amph ? (z.phase==='out' ? 1 : 50 + (z.troops||0)) : 0.5;   // the troops first
     if(k > bk){ bk = k; tgt = z; }
@@ -3834,7 +3834,7 @@ function stepCDB(u, dt){
 function islandShipTarget(u, R){
   let tgt = null, bk = -1e9;
   for(const z of S.units){
-    if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
+    if(!z.alive || !hostile(u, z) || !z.T.ship || !seenBy(u.side, z)) continue;
     const d = dist(u,z); if(d > R || (u.T.asmW && asmReach(u, z, u.T.asmW) > R)) continue;
     let k;
     if(z.lg != null){ if(!inZone(z)) continue; k = z.T.amph ? (z.phase==='out' ? 0 : 1000 + (z.troops||0)) : 10; }
@@ -3888,7 +3888,7 @@ function rocnTarget(u, R){
   let best = null, bk = -1e9;
   const small = !!ROCN.hold[u.type];               // the corvettes and boats: the landing force only
   for(const z of (S.shipsOf ? S.shipsOf.red : S.units)){
-    if(!z.alive || z.side!=='red' || !z.T.ship || (small && z.lg == null)) continue;
+    if(!z.alive || z.side!=='red' || !z.T.ship || (small && z.lg == null) || !blueSees(z)) continue;
     const d = dist(u,z); if(d > R || asmReach(u, z, u.T.asmW) > W_R(u)) continue;
     const k = z.T.amph ? (z.phase==='out' ? 50 : 1000 + (z.troops||0)) : z.lg != null ? 100 - d : -d;
     if(k > bk){ bk = k; best = z; }
@@ -3922,7 +3922,7 @@ function rocnPlan(u){
     // out to a firing point on the nearest of their ships within reach of a sortie
     let t = null, bd = 1e9;
     for(const z of (S.shipsOf ? S.shipsOf.red : S.units)){
-      if(!z.alive || z.side!=='red' || !z.T.ship || (z.T.amph && z.phase==='out')) continue;
+      if(!z.alive || z.side!=='red' || !z.T.ship || (z.T.amph && z.phase==='out') || !blueSees(z)) continue;
       if(ROCN.hold[u.type] && !(z.T.amph && z.lg != null)) continue;   // the small craft dash only at landing ships
       const d = asmReach(u, z, u.T.asmW); if(d < bd){ bd = d; t = z; }   // by the way her missiles must fly: round the island if they must
     }
@@ -4274,7 +4274,7 @@ function owaLaunch(u, F){
 // a drone whose ship is gone is given another off the island's picture: the nearest ship of theirs
 function owaRetask(p){
   let nb = null, bd = OWA.retask;
-  for(const z of S.units){ if(z.alive && z.T.ship && z.side==='red'){ const d = Math.hypot(z.x - p.x, z.y - p.y); if(d < bd){ bd = d; nb = z; } } }
+  for(const z of S.units){ if(z.alive && z.T.ship && z.side==='red' && blueSees(z)){ const d = Math.hypot(z.x - p.x, z.y - p.y); if(d < bd){ bd = d; nb = z; } } }
   return nb;
 }
 function owaFlight(id){ return (S.owaFl||[]).find(f=>f.id===id); }
@@ -4941,7 +4941,7 @@ function jpShipFire(u){
   const R = WPN.T17.rng*0.95;
   let tgt = null, bk = -1e9;
   for(const z of S.units){
-    if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
+    if(!z.alive || !hostile(u, z) || !z.T.ship || !seenBy(u.side, z)) continue;
     const d = dist(u,z); if(d > R) continue;
     const k = (z.T.carrier ? 500 : z.T.amph ? 300 + (z.troops||0)/10 : 100) - d;
     if(k > bk){ bk = k; tgt = z; }
@@ -7377,7 +7377,7 @@ function stepSurface(){
   for(const u of S.units){
     if(!u.alive || u.side!=='blue' || !u.T.ship || u.T.rocn || u.T.jp || !(u.asm > 0) || (u.ssmCool||0) > S.t) continue;   // the island's navy and Japan's make their own calls
     let t = null, bd = WPN[u.T.asmW].rng*0.95;
-    for(const z of S.units){ if(z.alive && z.side==='red' && z.T.ship){ const d = dist(u,z); if(d < bd && asmReach(u, z, u.T.asmW) <= WPN[u.T.asmW].rng*0.95){ bd = d; t = z; } } }
+    for(const z of S.units){ if(z.alive && z.side==='red' && z.T.ship && blueSees(z)){ const d = dist(u,z); if(d < bd && asmReach(u, z, u.T.asmW) <= WPN[u.T.asmW].rng*0.95){ bd = d; t = z; } } }
     if(!t) continue;
     const n = Math.min(SSM.hpn, u.asm);
     shipSalvo(u, t, u.T.asmW, n); u.ssmCool = S.t + SSM.hpnGap;
@@ -12151,7 +12151,7 @@ function blueCommit(u){
   u.bcT = best.id; u.dash = true; u.wp = {x:best.x, y:best.y};
 }
 function blueTarget(x, y, reach){
-  const inR = z=>z.alive && Math.hypot(z.x - x, z.y - y) <= reach;
+  const inR = z=>z.alive && Math.hypot(z.x - x, z.y - y) <= reach && blueSees(z);     // what Blue's own picture holds
   let best = null, bk = -1;
   const lift = bluePrioLift();
   if(S.land) for(const g of S.land.groups) for(const z of g.us){
