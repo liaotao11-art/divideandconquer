@@ -183,6 +183,8 @@
   .tool.w6{grid-column:span 6;}
   .tool.w2{grid-column:span 2;}
   .tool.fl{grid-column:span 1;font-size:12px;font-weight:600;}
+  .tool.lvo{display:none;}                      /* the level's orders and groups 4 to 9: only in a level */
+  body.inlv .tool.lvo{display:block;}
   .tool.on{background:#132430;color:var(--steel);}
   .tool.on small{color:var(--steel-dim);}
   .tool.arm{background:#231B0C;color:var(--sodium);}
@@ -826,6 +828,17 @@
       <button class="tool fl" id="t-f1">1<small>—</small></button>
       <button class="tool fl" id="t-f2">2<small>—</small></button>
       <button class="tool fl" id="t-f3">3<small>—</small></button>
+      <button class="tool fl lvo" id="t-f4">4<small>—</small></button>
+      <button class="tool fl lvo" id="t-f5">5<small>—</small></button>
+      <button class="tool fl lvo" id="t-f6">6<small>—</small></button>
+      <button class="tool fl lvo" id="t-f7">7<small>—</small></button>
+      <button class="tool fl lvo" id="t-f8">8<small>—</small></button>
+      <button class="tool fl lvo" id="t-f9">9<small>—</small></button>
+      <button class="tool w2 lvo" id="t-sweep">Sweep<small>W</small></button>
+      <button class="tool w2 lvo" id="t-escort">Escort<small>E</small></button>
+      <button class="tool w2 lvo" id="t-ret">Return<small>R</small></button>
+      <button class="tool w3 lvo" id="t-type">All of type<small>T</small></button>
+      <button class="tool w3 lvo" id="t-idle">Next idle<small>X</small></button>
     </div>
 
     <div id="actions">
@@ -8762,7 +8775,7 @@ function levelHome(u, dt){
   if(!H) return false;
   const d = Math.hypot(u.x - H.x, u.y - H.y);
   const dry = !(u.bvr > 0) && !(u.wvr > 0) && !(u.asm > 0) && !(u.agm > 0);
-  if(!(u.lvHome || u.rtb || u.rearming || dry || u.fuel < d/u.T.cruise*u.T.bc + u.T.fuel*0.12)) return false;
+  if(!(u.lvHome || u.lvBack || u.rtb || u.rearming || dry || u.fuel < d/u.T.cruise*u.T.bc + u.T.fuel*0.12)) return false;
   if(!u.lvHome){ u.lvHome = 1; u.dash = false; u.defend = false; u.pOrder = null; u.tanking = false; u.state = ''; }
   u.wp = {x:H.x, y:H.y};
   moveTo(u, dt, false);
@@ -8776,6 +8789,141 @@ function levelHome(u, dt){
                          eta:S.t + (H.kind === 'deck' ? 15 : 30)});    // turned round: 15 minutes on a deck, 30 at a field
   }
   return true;
+}
+/* The player's orders in a level besides Move. Sweep: to a point, turning on the way to fight any hostile aircraft seen
+   within 40 nm. Escort: station round one of yours, turning on any hostile aircraft seen within 30 nm of her. Return: home
+   to turn round, missiles and fuel or not. Any other order of the player's own ends a sweep or an escort. Also the control
+   groups 1 to 9, all of a type, and the next idle jet. */
+const LV_SWEEP_R = 40, LV_ESC_R = 30, LV_ESC_OFF = 6;
+// what can go in a control group: in a level anything of yours, in the war fighters
+function flightable(u){ return !!(u && u.alive && (S.lv ? u.side === S.cfg.side && !u.landed : u.T.fighter)); }
+function lvCmdable(u){ return !!(u && u.alive && u.side === S.cfg.side && u.T.fighter && !u.T.drone && u.type !== 'B1B'); }
+function lvWord(u){ return u.T.ship ? nameOf(u) : (u.cs || u.T.n); }
+// one of yours sent to a point (or after one of theirs), under whichever side's AI she flies; the order kept, to tell
+// when the player gives her another
+function lvGo(u, x, y, tgt){
+  if(doctrineOf(u) === 'red'){ u.pOrder = tgt ? {kind:'attack', tgt:tgt.id, lv:1} : {kind:'move', x, y, lv:1}; u.orbA = null; u.lvRef = u.pOrder; }
+  else { u.station = [x, y]; u.wp = {x, y}; u.state = ''; if(u.T.deck){ u.ownStation = 1; u.bOrdered = 1; } u.lvRef = u.station; }
+}
+function lvOwn(u){ return doctrineOf(u) === 'red' ? !!u.pOrder && (u.pOrder === u.lvRef || !!u.pOrder.lv) : u.station === u.lvRef; }
+// the nearest hostile aircraft her side can see within r nm of a point
+function lvThreat(u, x, y, r){
+  let best = null, bd = r;
+  for(const t of S.units){
+    if(!t.alive || t.T.ship || t.T.sub || groundUnit(t) || t.fake || !hostile(u, t) || !seenBy(u.side, t)) continue;
+    const d = Math.hypot(t.x - x, t.y - y); if(d < bd){ bd = d; best = t; }
+  }
+  return best;
+}
+function lvOrder(kind, sels, at){
+  const js = sels.filter(u=>lvCmdable(u) && u !== at);
+  if(!js.length){ say('Sweep, Escort and Return are orders for jets: select some of yours first.', ''); return 0; }
+  const who = js.length === 1 ? js[0].cs : js.length+' jets';
+  if(kind === 'return'){
+    let n = 0;
+    for(const u of js){ u.lvCmd = null; if(levelHomeOf(u)){ u.lvBack = 1; n++; } }
+    say(n ? upFirst(js.length === n ? who : n+' jets')+' going home to turn round.' : 'There is nowhere in this level for them to go home to.', n ? '' : 'bad');
+    return n;
+  }
+  (S.pings = S.pings || []).push({x:at.x, y:at.y, t0:performance.now()});
+  js.forEach((u, i)=>{
+    const a = Math.PI*0.75 + i*2*Math.PI/js.length;
+    u.lvCmd = kind === 'sweep' ? {kind, x:at.x, y:at.y, fight:0} : {kind, id:at.id, dx:Math.cos(a)*LV_ESC_OFF, dy:Math.sin(a)*LV_ESC_OFF, fight:0};
+    if(kind === 'sweep') lvGo(u, at.x, at.y); else lvGo(u, at.x + u.lvCmd.dx, at.y + u.lvCmd.dy);
+  });
+  if(kind === 'sweep') say(upFirst(who)+' sweeping to there, '+Math.round(Math.min(...js.map(u=>Math.hypot(u.x - at.x, u.y - at.y))))+' nm, taking on what they meet.', '');
+  else say(upFirst(who)+' escorting '+lvWord(at)+'.', '');
+  return js.length;
+}
+// every quarter of a minute: each sweeping or escorting jet turns on what it sees, or back to its point or its charge
+function stepLvCmds(){
+  for(const u of S.units){
+    const c = u.lvCmd; if(!c) continue;
+    if(!u.alive || u.lvHome || u.lvBack || u.rtb || u.rearming || !lvOwn(u)){ u.lvCmd = null; continue; }
+    const armed = u.bvr > 0 || u.wvr > 0;
+    let px = c.x, py = c.y, t = null;
+    if(c.kind === 'escort'){
+      const e = byId(c.id);
+      if(!e || !e.alive || e.landed){
+        u.lvCmd = null;
+        if(!S.lv.escLost || S.lv.escLost !== c.id){ S.lv.escLost = c.id; say('The escort has lost '+(e ? lvWord(e) : 'its charge')+': its jets hold where they are.', 'bad'); }
+        lvGo(u, u.x, u.y); continue;
+      }
+      px = e.x + c.dx; py = e.y + c.dy;
+      t = armed ? lvThreat(u, e.x, e.y, LV_ESC_R) : null;
+    } else t = armed ? lvThreat(u, u.x, u.y, LV_SWEEP_R) : null;
+    if(t){
+      if(doctrineOf(u) !== 'red' || c.fight !== t.id) lvGo(u, t.x, t.y, t);
+      c.fight = t.id;
+    } else if(c.kind === 'sweep' && !c.fight && Math.hypot(u.x - px, u.y - py) < 10){
+      u.lvCmd = null;                                              // there: she holds on station at the point
+    } else if(c.kind === 'escort' || c.fight){
+      lvGo(u, px, py); c.fight = 0;
+      if(c.kind === 'escort' && doctrineOf(u) !== 'red') u.dash = Math.hypot(u.x - px, u.y - py) > 20;   // well off her station: at speed to catch up
+    }
+  }
+}
+// all of yours of the types given
+function lvSelType(types){
+  const us = S.units.filter(u=>u.alive && !u.landed && u.side === S.cfg.side && types.has(u.type));
+  if(!us.length) return;
+  S.sel = us.map(u=>u.id); S.insp = null;
+  say('All your '+[...types].map(k=>TYPE[k] ? TYPE[k].n : k).join(' and ')+' selected: '+us.length+'.', '');
+  hud();
+}
+// a jet with nothing to do: on her station or her point, with no sweep, escort, strike or trip home
+function lvIdle(u){
+  if(!lvCmdable(u) || u.landed || u.lvHome || u.lvBack || u.rtb || u.rearming || u.tanking || u.state === 'tanker' || u.strike || u.lvCmd) return false;
+  const red = doctrineOf(u) === 'red';
+  if(red && u.pOrder && u.pOrder.kind !== 'move') return false;
+  const p = red ? (u.pOrder ? [u.pOrder.x, u.pOrder.y] : null) : u.station;
+  return !p || Math.hypot(u.x - p[0], u.y - p[1]) < 15;
+}
+function lvNextIdle(){
+  const idle = S.units.filter(lvIdle).sort((a, b)=>a.id - b.id);
+  if(!idle.length){ say('None of your jets is idle: every one has something to do.', ''); return; }
+  const u = idle.find(z=>z.id > (S.lv.idleId || 0)) || idle[0];
+  S.lv.idleId = u.id; S.sel = [u.id]; S.insp = null; inspCenter();
+  say(u.cs+' is idle'+(idle.length > 1 ? ' (one of '+idle.length+'): X again for the next.' : '.'), '');
+  hud();
+}
+// a group key pressed twice quickly: the camera to the group
+function lvKeyTwice(k){
+  const now = performance.now(), was = lvKeyTwice.last;
+  lvKeyTwice.last = {k, t:now};
+  if(was && was.k === k && now - was.t < 400 && S.sel.length){ inspCenter(); lvKeyTwice.last = null; }
+}
+// in a level, a tap that is a Sweep's point, an Escort's charge, or the second of a double tap on one of yours (all of
+// its type); true when the tap is used
+function lvTap(sx, sy){
+  const sels = S.sel.map(id=>byId(id)).filter(u=>u && u.alive);
+  if(S.lvArm){
+    const kind = S.lvArm, hit = pickAt(sx, sy, true);
+    if(kind === 'escort'){
+      if(!hit || hit.side !== S.cfg.side){ say('Escort: tap one of yours for them to keep station on, or Escape to call it off.', ''); return true; }
+      S.lvArm = null; lvOrder('escort', sels, hit); hud(); return true;
+    }
+    S.lvArm = null;
+    const [wx, wy] = s2w(sx, sy);
+    lvOrder('sweep', sels, {x:clamp(wx, BX0 + 6, BX1 - 6), y:clamp(wy, BY0 + 6, BY1 - 6)}); hud(); return true;
+  }
+  const hit = pickAt(sx, sy, sels.length > 0), now = performance.now(), was = S.lastTap;
+  S.lastTap = hit ? {id:hit.id, t:now} : null;
+  if(hit && hit.side === S.cfg.side && was && was.id === hit.id && now - was.t < 400){ S.lastTap = null; lvSelType(new Set([hit.type])); return true; }
+  return false;
+}
+// the level's buttons on the tools strip, kept up to date by the HUD
+function lvTools(sels){
+  document.body.classList.toggle('inlv', !!S.lv);
+  if(!S.lv) return;
+  const js = sels.filter(lvCmdable), set = (id, on, sub)=>{ const b = el(id); b.classList.toggle('arm', !!on); b.classList.toggle('empty', !on && !js.length); b.querySelector('small').textContent = sub; };
+  set('t-sweep', S.lvArm === 'sweep', S.lvArm === 'sweep' ? 'tap the sea' : 'W');
+  set('t-escort', S.lvArm === 'escort', S.lvArm === 'escort' ? 'tap one of yours' : 'E');
+  set('t-ret', false, 'R');
+  el('t-type').querySelector('small').textContent = sels.length ? 'T' : 'T · or double-tap';
+  const n = S.units.filter(lvIdle).length;
+  el('t-idle').classList.toggle('empty', !n);
+  el('t-idle').querySelector('small').textContent = n ? 'X · '+n+' idle' : 'X · none idle';
 }
 // every step of a level: the turnarounds, the waves, the computer's orders and the objectives
 function stepLevel(dtMin){
@@ -8794,6 +8942,7 @@ function stepLevel(dtMin){
     if(g.order) levelOrder(u, g.order, L);
   }
   stepWaves(L, V);                                               // the waves, each on its side's timetable
+  if(S.t >= (V.cmdNext || 0)){ V.cmdNext = S.t + 0.25; stepLvCmds(); }   // the player's sweeps and escorts
   // the computer's jets back to their orders when they have none
   if(S.t >= (V.aiNext || 0)){
     V.aiNext = S.t + 1;
@@ -11289,7 +11438,7 @@ function redOrderMove(u){
   if(o.kind === 'attack'){
     const t = byId(o.tgt);
     if(t && t.alive && seenBy(u.side, t)){ u.wp = {x:t.x, y:t.y}; u.loiter = false; u.commit = t.id; return true; }
-    u.pOrder = {kind:'move', x:u.x, y:u.y};                         // lost it: holds where it is
+    u.pOrder = {kind:'move', x:u.x, y:u.y, lv:o.lv};                // lost it: holds where it is (a level's sweep or escort picks up again)
   }
   if(o.kind === 'strike'){
     const t = byId(o.tgt);
@@ -11782,13 +11931,14 @@ function hudRed(){
   tc.classList.toggle('empty', sels.length===0);
   tc.querySelector('small').textContent = sels.length ? sels.length+' selected' : '—';
   ta.classList.toggle('arm', S.arm);
-  ta.querySelector('small').textContent = S.arm ? 'tap 1, 2 or 3' : (fs.length ? fs.length+' to a flight' : 'to a flight');
-  for(const n of [1,2,3]){
+  ta.querySelector('small').textContent = S.arm ? (S.lv ? 'tap 1 to 9' : 'tap 1, 2 or 3') : (fs.length ? fs.length+' to a flight' : 'to a flight');
+  for(const n of [1,2,3,4,5,6,7,8,9]){
     const b = el('t-f'+n), m = flightMembers(n);
     b.classList.toggle('empty', m.length===0);
     b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
     b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
   }
+  lvTools(sels);
 }
 // Commanding their side, the Americans fight under a commander of their own, who sends the strikes you
 // would when you command them: every couple of minutes, one carrier squadron at a time with what it has
@@ -18554,8 +18704,8 @@ document.addEventListener('keydown', e=>{
     const open = POPS.find(id=>!el(id).classList.contains('hidden'));
     if(open){ popToggle(open, false); e.preventDefault(); return; }
     if(screen || !S || S.over) return;
-    if(S.sel.length || S.insp != null || S.lasso || S.arm || S.rfSel || S.samPick){
-      S.sel = []; S.insp = null; S.lasso = false; S.arm = false; S.rfSel = false; S.samPick = null; S.deckFocus = null; S.rqFocus = null; S.rsFocus = null;
+    if(S.sel.length || S.insp != null || S.lasso || S.arm || S.rfSel || S.samPick || S.lvArm){
+      S.sel = []; S.insp = null; S.lasso = false; S.arm = false; S.lvArm = null; S.rfSel = false; S.samPick = null; S.deckFocus = null; S.rqFocus = null; S.rsFocus = null;
       hud(); e.preventDefault();
     }
     return;
@@ -18564,8 +18714,8 @@ document.addEventListener('keydown', e=>{
   const role = t && t.getAttribute && t.getAttribute('role');
   if((k === ' ' || k === 'Enter') && t && (tag === 'BUTTON' || role === 'button' || role === 'tab')) return;    // the focused control's own
   let did = true;
-  const dg = /^Digit([123])$/.exec(e.code || '');
-  if(dg && e.shiftKey){ if(!S.over){ S.arm = true; el('t-f'+dg[1]).click(); } }
+  const dg = /^Digit([1-9])$/.exec(e.code || '');
+  if(dg && e.shiftKey && (dg[1] <= '3' || S.lv)){ if(!S.over){ S.arm = true; el('t-f'+dg[1]).click(); } }
   else switch(k){
     case ' ': if(!S.over) speedSet(S.speed ? 0 : (speedSet.last || 1)); break;
     case ']': case '.': speedStep(1); break;
@@ -18583,7 +18733,14 @@ document.addEventListener('keydown', e=>{
     case 'c': case 'C': inspCenter(); break;
     case 'o': case 'O': popToggle.kb = 1; popToggle('objp'); break;
     case 'l': case 'L': el('t-lasso').click(); break;
-    case '1': case '2': case '3': el('t-f'+k).click(); break;
+    case '1': case '2': case '3': el('t-f'+k).click(); lvKeyTwice(k); break;
+    // in a level: groups 4 to 9, and the level's orders
+    case '4': case '5': case '6': case '7': case '8': case '9': if(S.lv){ el('t-f'+k).click(); lvKeyTwice(k); } else did = false; break;
+    case 'w': case 'W': if(S.lv) el('t-sweep').click(); else did = false; break;
+    case 'e': case 'E': if(S.lv) el('t-escort').click(); else did = false; break;
+    case 'r': case 'R': if(S.lv) el('t-ret').click(); else did = false; break;
+    case 't': case 'T': if(S.lv) el('t-type').click(); else did = false; break;
+    case 'x': case 'X': if(S.lv) el('t-idle').click(); else did = false; break;
     case 'a': case 'A': setRtab('air'); hud(); break;
     case 'n': case 'N': setRtab('navy'); hud(); break;
     case 's': case 'S': setRtab('sup'); hud(); break;
@@ -19439,14 +19596,15 @@ function hudCore(){
   tc.classList.toggle('empty', sels.length===0);
   tc.querySelector('small').textContent = sels.length ? sels.length+' selected' : '—';
   ta.classList.toggle('arm', S.arm);
-  ta.querySelector('small').textContent = S.arm ? 'tap 1, 2 or 3'
+  ta.querySelector('small').textContent = S.arm ? (S.lv ? 'tap 1 to 9' : 'tap 1, 2 or 3')
     : (fs.length ? fs.length+' to a flight' : 'to a flight');
-  for(const n of [1,2,3]){
+  for(const n of [1,2,3,4,5,6,7,8,9]){
     const b = el('t-f'+n), m = flightMembers(n);
     b.classList.toggle('empty', m.length===0);
     b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
     b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
   }
+  lvTools(sels);
 
   const db = deckButton();
   if(db){
@@ -19648,11 +19806,11 @@ function selectAfs(i){
   hud();
 }
 function assignFlight(n){
-  const fs = S.sel.map(i=>S.units.find(u=>u.id===i)).filter(u=>u&&u.alive&&u.T.fighter);
+  const fs = S.sel.map(i=>S.units.find(u=>u.id===i)).filter(flightable);
   if(!fs.length){ say('Pick some fighters first, then assign them.',''); return; }
   const ids = new Set(fs.map(u=>u.id));
   const prev = (S.flights[n]||[]).slice();
-  for(const k of [1,2,3]) S.flights[k] = (S.flights[k]||[]).filter(id=>!ids.has(id));
+  for(const k of [1,2,3,4,5,6,7,8,9]) S.flights[k] = (S.flights[k]||[]).filter(id=>!ids.has(id));
   for(const u of S.units) if(ids.has(u.id)) u.flight = n;
   for(const id of prev){ const u=S.units.find(z=>z.id===id); if(u && !ids.has(u.id)) u.flight = 0; }
   S.flights[n] = fs.map(u=>u.id);
@@ -19708,6 +19866,7 @@ function pickAt(sx, sy, tight){
 function tap(sx, sy){
   if(!S || S.over) return;
   if(S.range) return labTap(sx, sy);
+  if(S.lv && lvTap(sx, sy)) return;                 // a level's Sweep or Escort waiting for its tap, or a double tap
   // a mainland battery: its reach shown, and what it has left; with anything selected, only a tap
   // right on it, so a tap near one is still an order
   const ms = msamAt(sx, sy, S.sel.length ? 8 : 14);
@@ -20616,12 +20775,12 @@ el('t-clear').onclick = ()=>{
 };
 el('t-assign').onclick = ()=>{
   if(!S||S.over) return;
-  const fs = S.sel.map(i=>S.units.find(u=>u.id===i)).filter(u=>u&&u.alive&&u.T.fighter);
+  const fs = S.sel.map(i=>S.units.find(u=>u.id===i)).filter(flightable);
   if(!fs.length){ say('Pick some fighters first, then assign them.',''); return; }
   S.arm = !S.arm;
   hud();
 };
-[1,2,3].forEach(n=>{
+[1,2,3,4,5,6,7,8,9].forEach(n=>{
   el('t-f'+n).onclick = ()=>{
     if(!S||S.over) return;
     if(S.arm){ assignFlight(n); S.arm=false; }
@@ -20629,6 +20788,27 @@ el('t-assign').onclick = ()=>{
     hud();
   };
 });
+// the level's orders on the tools strip
+function lvSels(){ return S.sel.map(id=>byId(id)).filter(u=>u && u.alive); }
+function lvArmFor(kind){
+  if(!S || S.over || !S.lv) return;
+  if(S.lvArm === kind){ S.lvArm = null; hud(); return; }
+  if(!lvSels().some(lvCmdable)){ say('Select some of your jets first, then '+(kind === 'sweep' ? 'Sweep.' : 'Escort.'), ''); return; }
+  S.lvArm = kind;
+  say(kind === 'sweep' ? 'Sweep: tap where to sweep to.' : 'Escort: tap one of yours for them to keep station on.', '');
+  hud();
+}
+el('t-sweep').onclick = ()=>lvArmFor('sweep');
+el('t-escort').onclick = ()=>lvArmFor('escort');
+el('t-ret').onclick = ()=>{ if(!S || S.over || !S.lv) return; S.lvArm = null; lvOrder('return', lvSels()); hud(); };
+el('t-type').onclick = ()=>{
+  if(!S || S.over || !S.lv) return;
+  const us = lvSels().filter(u=>u.side === S.cfg.side), z = !us.length && S.insp != null ? byId(S.insp) : null;
+  const types = new Set((us.length ? us : z && z.side === S.cfg.side ? [z] : []).map(u=>u.type));
+  if(!types.size){ say('Select one of yours first: T picks up all of its type. Or double-tap one.', ''); return; }
+  lvSelType(types);
+};
+el('t-idle').onclick = ()=>{ if(!S || S.over || !S.lv) return; lvNextIdle(); };
 el('a-dash').onclick = ()=>{ if(!S||S.over) return;
   if(redPlay()){                                                 // a mainland battery picked: its radar, on, off or its own judgement
     const qm = msamOf(S.samPick);
