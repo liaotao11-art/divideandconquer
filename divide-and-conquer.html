@@ -366,7 +366,7 @@
   .tog.low:not(.on){border-color:var(--sodium-dim);color:var(--sodium);}
   .hidden{display:none !important;}
   #roster .lvwaves{cursor:default;}
-  #roster .lvwave{margin-top:4px;line-height:1.5;}
+  #roster .lvwave, #roster .chip .cmt.lvwave{margin-top:4px;line-height:1.5;white-space:normal;overflow:visible;}
   .lvpick{font:inherit;font-size:11px;padding:2px 7px;margin:2px 2px 0 0;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:2px;cursor:pointer;}
   .lvpick.on{border-color:var(--steel);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--steel);}
   .retired{display:none !important;}      /* the quick tour of the controls, retired from the menus */
@@ -2494,6 +2494,9 @@ const TYPE = {
   // about 230 nm for a 5 m² fighter, further or nearer for what each of yours shows it (see RCS). It runs for the coast
   // if anything of yours comes for it, and another takes its place 40 minutes after one is lost.
   KJ500:{n:'KJ-500', s:'red', aew:1, cruise:5.0, dash:5.6, fuel:999, bc:0, bd:0, bvr:0, wvr:0, aewR:230, wvrSkill:.02, ep:.3},
+  // the Fujian's radar plane, from the unit pack: its cruise (260 kt), dash (370 kt) and radar (200 nm) are the pack's
+  // starting estimates; drawn from the pack's own drawing (pack)
+  KJ600:{n:'KJ-600', s:'red', aew:1, cruise:4.33, dash:6.17, fuel:999, bc:0, bd:0, bvr:0, wvr:0, aewR:200, wvrSkill:.02, ep:.3, pack:'kj600'},
   // B-1B Lancer: two of them, on call east of the plot. Twelve weapons a load (half what she is
   // cleared for, the theatre's stocks being what they are), and a choice: LRASMs for their ships, or
   // JASSM-ERs for the mainland's air-defence batteries and Red's airfields. Not stealthy, but it fires
@@ -3122,7 +3125,7 @@ function stepAew(u, dt){
     // something of yours is coming for it: back over the coast, fast
     u.wp = {x:Math.max(-60, u.x - 40), y:u.y}; u.loiter = false;
     if(!u.fledSaid){ u.fledSaid = 1;
-      if(blueSees(u)) sayBlue('The KJ-500 is running for the coast with your fighters '+Math.round(near)+' nm from it.', 'good'); }
+      if(blueSees(u)) sayBlue('The '+u.T.n+' is running for the coast with your fighters '+Math.round(near)+' nm from it.', 'good'); }
   } else {
     // round and round its orbit
     u.orbA = (u.orbA || 0) + dt * u.T.cruise / Math.max(AEW.rx, AEW.ry);
@@ -8675,7 +8678,7 @@ const OOB_TYPE = {
   fs_j_35:'J35', fs_j_15t:'J15T', fs_j_20_mighty_dragon:'J20', fs_j_16:'FLK', fs_j_10c_vigorous_dragon:'J10', fs_j_16d:'J16D',
   fs_jh_7a_flying_leopard:'JH7', fs_h_6k_h_6j:'H6K', fs_kj_500:'KJ500', fs_kq_200_y_8q_gx_6:'KQ200', fs_gj_11_sharp_sword:'GJ11', 'WZ-7':'WZ7',
   fs_type_075_yushen_class:'LHD', fs_type_071_yuzhao_class:'LPD', fs_type_072a_yuting_class:'LST', fs_civilian_ro_ro_ferries:'RORO',
-  fs_type_901_fuyu_class:'T901',
+  fs_type_901_fuyu_class:'T901', fs_fujian_type_003:'CV', new_kj600:'KJ600',
 };
 // how many of each game type an order-of-battle group has: Infinity where the pack gives no number
 function oobCounts(gid){
@@ -8719,6 +8722,25 @@ const LEVELS = {
     win:[{type:'killCount', side:'red', n:10, cls:'fighter', by:180}],
     lose:[{type:'unitsLost', side:'red', cls:'fighter', n:8, what:'8 of your jets'}],
     unlocks:['J10', 'FLK', 'KJ500', 'PL15', 'PL10']},
+  B2:{id:'B2', name:'Eyes and Fuel', player:'blue', act:1, theatre:'northpac', sides:['blue', 'red'],
+    brief:'An E-3 and two KC-135s are flying the air bridge from Alaska across the western Aleutians, south of Attu and Shemya, with four F-22As to guard them. The Fujian is out in the North Pacific to the south-west, and its J-35s and J-15Ts are hunting them, with a KJ-600 to find them. Fresh fighters come from Alaska\'s bases every half hour: your pick of two F-22As or two F-35As. Keep the E-3 and both tankers in the air for three hours.',
+    points:{awacs:thPt('northpac', 175.0, 51.9), tank:thPt('northpac', 176.6, 51.6), cap:thPt('northpac', 174.2, 51.6),
+            fujian:thPt('northpac', 166.6, 48.8), kj:thPt('northpac', 169.0, 50.0)},
+    fields:{blue:[{name:'Eareckson, Shemya', x:thPt('northpac', 174.09, 52.72)[0], y:thPt('northpac', 174.09, 52.72)[1]}]},
+    zones:{bridge:{x0:thPt('northpac', 173.0, 0)[0], y0:thPt('northpac', 0, 52.4)[1], x1:thPt('northpac', 178.0, 0)[0], y1:thPt('northpac', 0, 51.0)[1], name:'the air bridge'}},
+    start:{blue:[{group:'b-kadena', take:{AWACS:1}, at:'awacs', tag:'e3', order:{kind:'orbit', at:'awacs'}},
+                 {group:'b-kadena', take:{TKR:2}, at:'tank', tag:'tk', order:{kind:'orbit', at:'tank'}},
+                 {group:'b-kadena', take:{F22:4}, at:'cap', order:{kind:'cap', zone:'bridge'}}],
+           // the hunters: 2 packages of 4 J-35 and 2 J-15T (placeholder numbers, Phase 7), all at once, off the Fujian's deck
+           red:[{group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'fujian', form:'csg', cs:'Fujian', nm:'the Fujian'},
+                {group:'r-fujian', take:{J35:8, J15T:4}, at:'fujian', deck:1, order:{kind:'sweep', zone:'bridge'}},
+                {group:'r-fujian', take:{KJ600:1}, at:'kj', tag:'kj600', order:{kind:'orbit', at:'kj'}}]},
+    waves:{blue:[{at:30, every:30, count:5, choose:[{F22:2}, {F35:2}], from:'east', order:{kind:'cap', zone:'bridge'}}]},
+    home:{blue:'field', red:'deck'},
+    win:[{type:'protectUntil', tags:['e3', 'tk'], until:180, what:'the E-3 and both tankers'}],
+    bonus:[{type:'shootDown', tag:'kj600', what:'the KJ-600'}],
+    lose:[{type:'protect', tag:'e3', what:'the E-3'}],
+    unlocks:['F22', 'F35', 'AWACS', 'TKR']},
 };
 function lvDef(){ return S && S.lv ? LEVELS[S.lv.id] : null; }
 // a unit into a level: as addUnit makes it, less what the war sets on some types (Taiwan's jets start out on their way to
@@ -8726,6 +8748,7 @@ function lvDef(){ return S && S.lv ? LEVELS[S.lv.id] : null; }
 function levelAdd(ty, x, y, o){
   const u = addUnit(ty, x, y, o);
   u.rearming = 0; u.rtb = false; u.lvHome = 0; u.state = ''; u.ashore = 0;
+  if(u.T.pool && u.pool == null) u.pool = u.T.pool;              // a tanker, full (the war fills its own as it sends them up)
   if(o && o.cs) u.cs = o.cs;
   if(o && o.grp) u.lvGrp = o.grp;
   return u;
@@ -8777,11 +8800,14 @@ function levelPlace(L, side, e){
   const [px, py] = lvPoint(L, e.at), out = [];
   const T0 = e.take, grp = levelGroup(side, e.form === 'csg' ? oobName(e.group) : Object.keys(T0).map(t=>TYPE[t].n).join(' and '), T0);
   if(e.form === 'csg'){
-    const cvn = addUnit('CVN', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:'CVN', nm:'the carrier', lvTag:'cv'}); cvn.lvGrp = grp;
-    S.cvns.push(cvn); S.cvn = cvn; out.push(cvn);
+    // the carrier (Blue's CVN or Red's CV), her escorts in a ring round her
+    const red = !T0.CVN, cvn = red ? addUnit('CV', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:e.cs || 'CV', nm:e.nm || 'the carrier', lvTag:e.tag || 'cv', hdg:0})
+                                   : addUnit('CVN', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:'CVN', nm:'the carrier', lvTag:'cv'}); cvn.lvGrp = grp;
+    if(red){ S.cvrs.push(cvn); S.cvr = cvn; } else { S.cvns.push(cvn); S.cvn = cvn; }
+    out.push(cvn);
     const ring = [[-24.4, 8.9], [-13, -22.5], [-13, 22.5], [6.7, -25.1], [6.7, 25.1], [22.5, -13], [-24.4, -8.9]];
     let k = 0;
-    for(const ty of ['CG', 'DDG']) for(let i=0;i<(T0[ty] || 0);i++){
+    for(const ty of Object.keys(T0).filter(t=>TYPE[t].ship && !TYPE[t].carrier)) for(let i=0;i<(T0[ty] || 0);i++){
       const o = ring[k++ % ring.length];
       const s = addUnit(ty, px + o[0], py + o[1], {side, screen:o.slice(), home:[px + o[0], py + o[1]], col:k, cvi:0, cs:ty+'-'+k}); s.lvGrp = grp;
       out.push(s);
@@ -8793,6 +8819,7 @@ function levelPlace(L, side, e){
     const a = n*2.4, r = 3 + n*1.5;
     const u = levelAdd(ty, px + Math.cos(a)*r, py + Math.sin(a)*r, {side, cs:TYPE[ty].n+' '+(i + 1), hdg:side === 'blue' ? Math.PI : 0, grp});
     if(e.deck) u.lvDeck = 1;
+    if(e.tag) u.lvTag = e.tag;                                   // named in the level's objectives
     if(e.order) levelOrder(u, e.order, L);
     out.push(u);
   }
@@ -9185,6 +9212,14 @@ function stepObjectives(dtMin){
     } else if(o.type === 'unitsLost'){
       o.got = V.lost[o.side] || 0;
       if(o.got >= o.n) o.state = 'met';
+    } else if(o.type === 'protectUntil'){
+      // every unit with one of the tags still up at the time (a win): one lost and it is out of reach
+      const us = S.units.filter(x=>o.tags.includes(x.lvTag));
+      o.left = us.filter(x=>x.alive || x.landed).length; o.of = us.length;
+      if(o.left < o.of) o.state = 'failed'; else if(S.t >= o.until) o.state = 'met';
+    } else if(o.type === 'shootDown'){
+      const u = S.units.find(x=>x.lvTag === o.tag);
+      if(u && !u.alive && !u.landed && !u.departed) o.state = 'met';
     }
   }
   const lose = V.obj.find(o=>o.role === 'lose' && o.state === 'met');
@@ -9200,13 +9235,17 @@ function levelEnd(won, why){
   S.over = true; S.speed = 0;
   levelDebrief();
 }
+// a ship is kept afloat, an aircraft in the air
+function lvUp(o){ const u = S.units.find(x=>x.lvTag === o.tag); return u && !u.T.ship ? 'in the air' : 'afloat'; }
 // an objective in words, as the player reads it; with lost, what it is that lost the level
 function objWords(o, lost){
   const L = lvDef(), z = o.zone ? L.zones[o.zone].name : '';
   if(o.type === 'holdAir') return lost ? 'The air over '+z+' can no longer be held '+Math.round(100*o.share)+'% of the time.' : 'Hold the air over '+z+' '+Math.round(100*o.share)+'% of the time for '+tClock(o.until).slice(2)+'.';
   if(o.type === 'killCount') return lost ? 'Fewer than '+o.n+' fighters shot down by '+tClock(o.by).slice(2)+'.' : 'Shoot down '+o.n+' fighters by '+tClock(o.by).slice(2)+'.';
-  if(o.type === 'protect') return lost ? upFirst(o.what || 'it')+' was lost.' : 'Keep '+(o.what || 'it')+' afloat.';
+  if(o.type === 'protect') return lost ? upFirst(o.what || 'it')+' was lost.' : 'Keep '+(o.what || 'it')+' '+lvUp(o)+'.';
   if(o.type === 'unitsLost') return lost ? upFirst(o.what || o.n+' of your units')+' lost.' : 'Do not lose '+(o.what || o.n+' of your units')+'.';
+  if(o.type === 'protectUntil') return lost ? upFirst(o.what)+': not all of them made it to '+tClock(o.until).slice(2)+'.' : 'Keep '+o.what+' in the air until '+tClock(o.until).slice(2)+'.';
+  if(o.type === 'shootDown') return 'Shoot down '+o.what+'.';
   return o.type;
 }
 
@@ -9232,8 +9271,10 @@ function objNow(o){
   if(o.type === 'holdAir'){ const a = o.now || {own:0, held:false};
     return 'Held <b>'+Math.round(o.held)+'</b> of the '+Math.round(o.share*o.until)+' minutes needed. Yours over it now: '+a.own+(a.held ? ' — <b>yours</b>.' : ' — not yours.'); }
   if(o.type === 'killCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
-  if(o.type === 'protect') return o.state === 'met' ? 'Lost.' : 'Still afloat.';
+  if(o.type === 'protect') return o.state === 'met' ? 'Lost.' : 'Still '+lvUp(o)+'.';
   if(o.type === 'unitsLost') return '<b>'+(o.got || 0)+'</b> lost so far; losing '+o.n+' loses the level.';
+  if(o.type === 'protectUntil') return '<b>'+(o.left == null ? '—' : o.left)+'</b> of '+(o.of || '—')+' still up. '+(S.t < o.until ? tClock(o.until - S.t).slice(2)+' to go.' : '');
+  if(o.type === 'shootDown') return o.state === 'met' ? 'Shot down.' : 'Still up.';
   return '';
 }
 // the objectives as cards: plain at the start; with how each stands once the level is under way
@@ -9267,6 +9308,7 @@ function levelStrip(){
   const bar = (id, k, f, tick)=>{ objBar(id, k, f, 0, tick); const b = el(id).querySelector('.ob'); if(b) b.style.display = ''; };
   if(win && win.type === 'holdAir'){ const need = win.share*win.until; setStat('st-tw', Math.round(win.held)+' / '+Math.round(need)+' min', 'air held · '+(win.now && win.now.held ? 'yours now' : 'not yours now'), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : win.now && win.now.held ? 'good' : 'warn'); bar('st-tw', 'air', win.held/win.until, win.share); }
   else if(win && win.type === 'killCount'){ setStat('st-tw', (win.got || 0)+' / '+win.n, 'shot down · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
+  else if(win && win.type === 'protectUntil'){ setStat('st-tw', (win.left == null ? win.of || 0 : win.left)+' / '+(win.of || 0), 'still up · until '+tClock(win.until).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'time', Math.min(1, S.t/win.until), 0); }
   const other = red ? 'st-fuel' : 'st-hva', ob = el(other).querySelector('.ob');
   // the wave clock: your next wave on it, or none
   const nx = waveNext(); objUnbar(other); if(ob) ob.style.display = 'none'; el(other)._wave = 1;
@@ -9275,7 +9317,7 @@ function levelStrip(){
     'next wave · '+(nx.state === 'queued' ? 'at the cap · ' : '')+(nx.choose ? nx.choose.map(pkgWords).join(' or ') : pkgWords(nx.units)), nx.state === 'queued' ? 'warn' : 'good');
   if(!red) for(const b of ['a-launch', 'a-withdraw', 'a-withdraw-sel']) el(b).style.display = 'none';   // the war's sorties and withdrawal
   const id = red ? 'st-hva' : 'st-fuel'; el(id)._wave = 0;
-  if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : 'Afloat', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
+  if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : lvUp(lose) === 'afloat' ? 'Afloat' : 'Flying', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
   else if(lose && lose.type === 'unitsLost'){ setStat(id, (lose.got || 0)+' / '+lose.n, 'lost · '+lose.n+' loses it', (lose.got || 0) >= lose.n*0.75 ? 'bad' : (lose.got || 0) >= lose.n/2 ? 'warn' : ''); bar(id, 'lost', (lose.got || 0)/lose.n, 1); }
 }
 // the theatre's place names on the map, as the training range draws its own
@@ -9286,6 +9328,13 @@ function drawLevelNames(){
   ctx.textAlign = 'left';
 }
 // the debrief at the end of a level: won or lost and why, the objectives, and what each side lost
+// the bonus, in the verdict of a won level
+function levelBonusWords(){
+  const b = S.lv.obj.filter(o=>o.role === 'bonus');
+  if(!b.length) return '';
+  const got = b.filter(o=>o.state === 'met');
+  return got.length === b.length ? ' And the bonus: '+b.map(o=>objWords(o).replace(/\.$/, '')).join('; ')+', done.' : ' The bonus was not scored.';
+}
 function levelDebrief(){
   const L = lvDef(), V = S.lv, R = V.result, me = L.player, them = S.sides.filter(s=>s !== me);
   const nm = s=>({blue:'Blue', red:'Red', grey:'the Grey Team'})[s];
@@ -9296,7 +9345,7 @@ function levelDebrief(){
                 ['Your aircraft in the air at the end', air(me, u=>u.alive)]];
   const tbl = '<table>'+rows.map(r=>'<tr><td class="k">'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
   el('debriefbody').innerHTML = '<h1><em>'+levelLabel(L)+' · DEBRIEF — '+tClock(S.t)+'</em>'+L.name+'</h1>'
-    + '<div class="verdict" style="border-left-color:'+(R.won ? '#6FB08A' : '#D8574B')+'"><b>'+(R.won ? 'Level won.' : 'Level lost.')+'</b> '+(R.won ? 'Every objective met.' : R.why)+'</div>'
+    + '<div class="verdict" style="border-left-color:'+(R.won ? '#6FB08A' : '#D8574B')+'"><b>'+(R.won ? 'Level won.' : 'Level lost.')+'</b> '+(R.won ? 'The objectives are met.'+levelBonusWords() : R.why)+'</div>'
     + '<h3>The objectives</h3>' + levelObjCards(true) + '<h3>The count</h3>' + tbl
     + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button><button class="ghost" id="watch">Look at the final plot</button>';
   el('debrief').classList.remove('hidden'); el('debrief').scrollTop = 0;
@@ -14672,7 +14721,7 @@ function drawAewLabels(){
     const [x,y] = w2s(u.x, u.y), dy = Math.max(14, 12*airSc()*2);
     ctx.font = mf(9);
     ctx.fillStyle = 'rgba(230,176,122,.9)';
-    placeLabel('KJ-500', x + 8, y - dy);
+    placeLabel(u.T.n, x + 8, y - dy);
   }
 }
 // Commanding their side, each of Blue's warships carries a tag for whether anything of yours holds her
@@ -15813,11 +15862,14 @@ function drawEA18G(c){
 // The big aircraft drawn at their true size against the fighters: how far each reaches from her
 // centre in planform units, so the rings and tags laid out round a fighter clear her too, and
 // the outline a tap on her is tested against
+// a big aircraft from the unit pack: its outline at the fighters' scale (1.178 planform units a metre), and how far it reaches
+function packBig(id){ const pts = FORCES.toGamePF(1.178)[id]; return {r:Math.round(Math.max(...pts.map(q=>Math.hypot(q[0], q[1])))*10)/10, pts}; }
 const BIG_AIR = {
   AWACS: {r:28.6, pts:PF.e3},
   TKR:   {r:25.5, pts:PF.kc135},
   E2D:   {r:14.6, pts:PF.e2d},
   KJ500: {r:23.0, pts:PF.kj500},
+  KJ600: packBig('kj600'),
   KQ200: {r:30.3, pts:PF.kj500},
   B1B:   {r:27.5, pts:PF.b1b},
 };
@@ -17734,6 +17786,7 @@ function drawUnit(u, dim){
   else if(u.type==='FCK1') drawFCK1(c, sc);
   else if(u.type==='F15EX' || u.type==='F15J') drawF15(c, sc);
   else if(u.type==='KJ500') drawKJ500(c, sc);
+  else if(u.T.pack && !u.T.ship) FORCES.drawGame(ctx, u.T.pack, c, sc, 1.178);        // a unit pack aircraft, in the pack's drawing
   else if(u.type==='KQ200') drawKQ200(c, sc);
   else if(u.type==='B1B') drawB1B(c, sc);
   // the island's launchers, drawn in profile, upright whatever their heading
@@ -18683,7 +18736,7 @@ const AIR_DRAW = {
   AWACS:(c, s)=>drawE3(c, s), TKR:c=>drawKC135(c), F22:c=>drawF22(c), F35:c=>drawF35(c), F35C:(c, s)=>drawF35C(c, s),
   J20:c=>drawJ20(c), J35:(c, s)=>drawJ35(c, s), J10:(c, s)=>drawJ10(c, s), F18:(c, s)=>drawF18(c, s), EA18G:c=>drawEA18G(c), GRWJ:c=>drawEA18G(c),
   E2D:(c, s)=>drawE2D(c, s), F16:(c, s)=>drawF16(c, s), FCK1:(c, s)=>drawFCK1(c, s), F15EX:(c, s)=>drawF15(c, s), F15J:(c, s)=>drawF15(c, s),
-  KJ500:(c, s)=>drawKJ500(c, s), KQ200:(c, s)=>drawKQ200(c, s), B1B:(c, s)=>drawB1B(c, s), J15:(c, s)=>drawJ15(c, s), J15T:(c, s)=>drawJ15(c, s),
+  KJ500:(c, s)=>drawKJ500(c, s), KJ600:(c, s)=>FORCES.drawGame(ctx, 'kj600', c, s, 1.178), KQ200:(c, s)=>drawKQ200(c, s), B1B:(c, s)=>drawB1B(c, s), J15:(c, s)=>drawJ15(c, s), J15T:(c, s)=>drawJ15(c, s),
   J16D:(c, s)=>drawJ16D(c, s), FLK:(c, s)=>drawJ16(c, s), F18T:(c, s)=>drawF18T(c, s),
   H6K:(c, s, u)=>{ airRim(PF.h6, s); drawH6K(c, u.asm, s); }, JH7:(c, s, u)=>drawJH7(c, s, u), F35B:(c, s, u)=>drawF35B(c, s, f35bStovl(u))};
 // what of an aircraft's own state shows in her drawing, so that each state has its own sprite: the H-6J's
@@ -22815,7 +22868,7 @@ el('resume').onclick = ()=>{ CAMP = campStored(); if(!CAMP) return campResumeBut
 // VFA-2's F/A-18Fs, the Growler, the J-16 and the J-16D, three in the H-6J and in the KC-135 (pilot,
 // co-pilot and boom operator), five in the E-2D, and in the E-3 four on the flight deck and a
 // mission crew of thirteen to nineteen, taken here as twenty in all.
-const CREW = {GJ11:0, FQ42:0, FQ44:0, WZ7:0, F22:1, F35:1, F35C:1, F35B:1, F18:1, EA18G:2, GRWJ:2, F16:1, FCK1:1, F15EX:1, F15J:1, E2D:5, TKR:3, AWACS:20, FLK:2, J20:1, J10:1, J16D:2, H6K:3, J15:1, JH7:2, KJ500:10, KQ200:10, B1B:4, J15T:1, J35:1};
+const CREW = {GJ11:0, FQ42:0, FQ44:0, WZ7:0, F22:1, F35:1, F35C:1, F35B:1, F18:1, EA18G:2, GRWJ:2, F16:1, FCK1:1, F15EX:1, F15J:1, E2D:5, TKR:3, AWACS:20, FLK:2, J20:1, J10:1, J16D:2, H6K:3, J15:1, JH7:2, KJ500:10, KJ600:5, KQ200:10, B1B:4, J15T:1, J35:1};
 const RED_ORDER = ['FLK','J20','J10','J16D','JH7','H6K','J15','J15T','J35','KJ500','KQ200'], HVA_ORDER = ['AWACS','TKR','E2D'];
 // a ship by name and hull: the George Washington (CVN-73), CG-1, the Liaoning (CV-16), Type 055-1
 function shipName(u){
@@ -22861,7 +22914,7 @@ function casualty(u, how, aboard){
 // Shandong or the Liaoning with her air group about 2,600, a Type 055 300, a 052D 280.
 const SHIP_CREW = {CVN:6000, CG:330, DDG:320, DDGJ:300, SSN:135, CV:2600, T55:300, T52:280, T54A:165, T901:150, LHD:1000, LPD:300, LST:120, RORO:60, KDD:360, FFGR:230, TCC:41, KH6:19};
 const TOLL = {down:0.5, dry:0.25, big:0.9, escort:0.08, carrier:0.04, battery:4, missile:0.5, amph:0.12, most:0.6, sunk:0.15};
-const NO_SEATS = {AWACS:1, TKR:1, E2D:1, H6K:1, KJ500:1, KQ200:1, B1B:0};
+const NO_SEATS = {AWACS:1, TKR:1, E2D:1, H6K:1, KJ500:1, KJ600:1, KQ200:1, B1B:0};
 function airLives(c){
   if(c.aboard) return 0;                                       // counted with her ship
   return c.crew * (NO_SEATS[c.type] ? TOLL.big : (c.how==='fuel' || c.how==='flameout') ? TOLL.dry : TOLL.down);

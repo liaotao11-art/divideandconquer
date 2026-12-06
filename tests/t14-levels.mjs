@@ -76,6 +76,33 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
+// Blue 2: its start, its waves with their choice, and each of its objectives scripted
+{
+  const { page, errors } = await openGame(browser, { seed: 13 });
+  const b2 = await page.evaluate(count => { levelStart('B2'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, box: S.box, home: levelHomeOf(S.units.find(u => u.type === 'F22')), cv: S.cvrs.length, obj: S.lv.obj.map(o => o.role + ':' + o.type), waves: S.lv.waves.map(w => w.due + ':' + w.choose.map(c => Object.keys(c)[0] + Object.values(c)[0]).join('/')) }; }, count.toString());
+  T.ok(JSON.stringify(b2.by) === JSON.stringify({ 'blue:AWACS': 1, 'blue:TKR': 2, 'blue:F22': 4, 'red:CV': 1, 'red:T55': 1, 'red:T52': 2, 'red:T54A': 1, 'red:J35': 8, 'red:J15T': 4, 'red:KJ600': 1 }),
+    'B2 starts with the E-3, 2 KC-135s and 4 F-22As; the Fujian group, 8 J-35s, 4 J-15Ts and a KJ-600', b2.by);
+  T.ok(b2.th === 'northpac' && b2.cv === 1 && b2.home && /Eareckson/.test(b2.home.f.name), 'B2: in the North Pacific, the Fujian on the map, Blue\'s jets home to Eareckson', b2);
+  T.ok(JSON.stringify(b2.obj) === JSON.stringify(['win:protectUntil', 'bonus:shootDown', 'lose:protect']), 'B2: keep the E-3 and both tankers up to 3:00; the bonus, the KJ-600; lose the E-3 and it is lost', b2.obj);
+  T.ok(b2.waves.join() === '30:F222/F352,60:F222/F352,90:F222/F352,120:F222/F352,150:F222/F352', 'B2: a wave every 30 minutes, each a choice of 2 F-22As or 2 F-35As', b2.waves);
+  const words = await page.evaluate(() => S.lv.obj.map(o => objWords(o)));
+  T.ok(words[0] === 'Keep the E-3 and both tankers in the air until 3:00.' && words[2] === 'Keep the E-3 in the air.', 'B2: the objectives read right for aircraft', words);
+  // the bonus: the KJ-600 shot down
+  const bonus = await page.evaluate(() => { const k = S.units.find(u => u.lvTag === 'kj600'); kill(k, 'shot'); step(0.02); return S.lv.obj[1].state; });
+  T.ok(bonus === 'met', 'B2: shooting down the KJ-600 scores the bonus');
+  // the win at 3:00, with the bonus in the verdict
+  const win = await page.evaluate(() => { for (const u of S.units) if (u.side === 'red' && !u.T.ship) u.alive = false; S.lv.waves.forEach(w => w.state = 'arrived'); let n = 0; while (!S.lv.result && n++ < 200 * 50) step(0.02); return { r: S.lv.result, v: el('debriefbody').textContent }; });
+  T.ok(win.r && win.r.won && Math.abs(win.r.t - 180) < 0.1 && /And the bonus: Shoot down the KJ-600, done/.test(win.v), 'B2: won at 3:00 with the E-3 and tankers up, the bonus in the verdict', win.r);
+  // a tanker lost: the win is out of reach
+  const tk = await page.evaluate(() => { levelStart('B2'); kill(S.units.find(u => u.lvTag === 'tk'), 'shot'); step(0.02); return S.lv.result; });
+  T.ok(tk && !tk.won && /not all of them made it/.test(tk.why), 'B2: a tanker lost loses the level', tk);
+  // the E-3 lost
+  const e3 = await page.evaluate(() => { levelStart('B2'); kill(S.units.find(u => u.lvTag === 'e3'), 'shot'); step(0.02); return S.lv.result; });
+  T.ok(e3 && !e3.won && /E-3 was lost/.test(e3.why), 'B2: losing the E-3 loses it', e3);
+  T.ok(!errors.length && !(await stepErrors(page)).length, 'B2 scripted: no page or step errors', errors.slice(0, 3));
+  await page.context().close();
+}
+
 // the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
 // player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
 const PLAYER = () => {
@@ -89,13 +116,18 @@ const PLAYER = () => {
   }
 };
 const clock = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
-for (const id of ['B1', 'R1']) for (const mode of ['hands-off', 'scripted']) {
-  const res = [], bad = [], errs = []; let maxTurn = 0, mineShot = true; const tally = [];
+const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1', 'scripted'],
+              ['B2', 'hands-off'], ['B2', 'pick F-22A'], ['B2', 'pick F-35A'], ['B2', 'default']];
+for (const [id, mode] of RUNS) {
+  const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
     const { page, errors } = await openGame(browser, { seed });
     await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
     for (let m = 0; m < 200; m += 5) {
-      if (mode === 'scripted') await page.evaluate(`(${PLAYER})()`);
+      if (mode !== 'hands-off') await page.evaluate(`(${PLAYER})()`);
+      // Blue 2's package choice: the scripted player picks one; 'default' leaves it to the first
+      if (/^pick/.test(mode)) await page.evaluate(i => { for (const w of S.lv.waves) if (w.choose && w.state === 'warned' && w.pick == null) wavePick(w.k, i); }, mode === 'pick F-35A' ? 1 : 0);
+      if (id === 'B2') clocks.push(await page.evaluate(() => { hud(); return S.over || /\d+:\d\d|—|Held/.test(el(S.cfg.side === 'blue' ? 'st-hva' : 'st-fuel').textContent); }));
       await run(page, 5);
       const s = await page.evaluate(() => {
         hud(); draw();
@@ -106,6 +138,7 @@ for (const id of ['B1', 'R1']) for (const mode of ['hands-off', 'scripted']) {
       if (s.over) break;
     }
     const r = await page.evaluate(() => ({ r: S.lv.result, kills: S.lv.kills, me: lvDef().player }));
+    if (id === 'B2') for (const t of await page.evaluate(() => S.lv.waves.filter(w => w.state === 'arrived').flatMap(w => Object.keys(wavePkg(w))))) types.add(t);
     res.push(r.r ? `seed ${seed} ${r.r.won ? 'won' : 'lost'} at ${clock(r.r.t)}` : `seed ${seed}: no end`);
     if (!r.kills[r.me]) mineShot = false;
     tally.push(Object.entries(r.kills).map(([k, n]) => k + ' ' + n).join(' v '));
@@ -113,8 +146,13 @@ for (const id of ['B1', 'R1']) for (const mode of ['hands-off', 'scripted']) {
     await page.context().close();
   }
   T.ok(res.every(x => / (won|lost) at /.test(x)), `${id} ${mode}: plays to an end under every seed: ${res.join(', ')}`, res);
-  if (mode === 'scripted') T.ok(res.every(x => / won at /.test(x)), `${id} ${mode}: the scripted player wins`, res);
-  T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance
+  if (mode !== 'hands-off' && id !== 'B2') T.ok(res.every(x => / won at /.test(x)), `${id} ${mode}: the scripted player wins`, res);
+  if (id === 'B2') {
+    T.ok(clocks.every(Boolean), `B2 ${mode}: the wave clock is on the HUD throughout`);
+    const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
+    if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
+  }
+  if (id !== 'B2') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
