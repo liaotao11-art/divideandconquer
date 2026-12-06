@@ -95,3 +95,4 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   await page.close();
 }
 await browser.close();
+T.done();

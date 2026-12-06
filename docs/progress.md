@@ -137,6 +137,25 @@
   - **Fixed:** the objectives card no longer shows "undefined" for a level with no brief.
   - Test `t25-grey-player` (11 checks at each of 1366×1024 and 1920×1080).
   - **Not done:** message colours (good/bad) are still worded from Blue's side for a Grey viewer where the old war code says them; levels mostly use `sayMine` and objectives, which are right.
+- **The Grey Team's strike groups** (the designer, 6 December): Habakkuk's group is **Strike group 1**, the Ulyanovsks' **Sea groups 1–3**, the CL-1201s' **Air groups 1–3** (`GREY_GROUP_NM`; the game renames the pack's groups as it loads, the pack files are unchanged). A level entry `{group, form:'group', at}` places a whole group as its order of battle prescribes (`levelPlaceGroup`, `groupTake`):
+  - a sea group: the carrier in the middle (a Grey deck), her arsenal ships and Anchars in a screen of an inner and an outer ring keeping station on her, a Ka-29 on each Anchar, the Komsomolets 30 nm ahead;
+  - an air group: the CL-1201 in the middle, her 4 An-225s and 8 A380s in rings round her, each loaded, each keeping her place round the group's station, and the formation kept when the group is sent somewhere (`greyFlySend`). The fighters they launch fly under the group's card.
+  - One card per group, under its name; aircraft taken from a group's wing by another entry are carded "Sea group 1 · Yak-44E". Air groups are on the Air Force tab.
+  - Sending a whole sea group moves the carrier and her screen follows; Hold here and Own judgement keep escorts with their carrier.
+  - Test `t26-strike-groups` (12).
+- **Names:** the arsenal ships lose the "USS" prefix ("New York (AS-01)"); the top banner reads "Divide & Conquer: Indo-Pacific".
+- **Step 7, Grey levels 1–4** (`LEVELS.G1`–`G4`), from the outline's table, all forces from the order of battle:
+  - G1 First Flight (Yellow Sea), G2 Hit and Fade (South China Sea), G3 Third Party (Luzon Strait), G4 Deep Water (Philippine Sea and Guam).
+  - New objective types: `downCount` (aircraft of any kind shot down by a side), `loseNone`, `escape` (jets off the edge of the map; the Grey Team's Home button becomes Escape where `home.grey` is `'edge'`), `attrition` (each named side has lost n), `undamaged` (bonus, scored at the end), `sinkCount`, `sinkEach` (a submarine from each named side). `shootDown` takes an optional deadline; `protect` takes `late` for a unit that arrives in a wave. A level is lost when nothing of the player's is left and nothing more is coming.
+  - Who downed or sank what is now counted by side (`S.lv.downBy`, `sunkBy`, `subBy`); a sinking remembers the shot that did it, and a level credits the nearest hunter with a submarine killed by the hunt after it fires.
+  - Level options added: a wave can bring a loaded flying carrier and name it (`tag`); a start entry's jets can belong to a flying carrier placed before them (`mother`); a level's ships can be sent for a point (`sail`).
+  - Placeholders, marked in `LEVELS`: the enemy fighters' arrival in G1 (4 J-16s, 4 F-35As at 1:30), the F-22 and J-16 escorts in G2, the MiG 1.44 waves' start and count in G3, the distances in G4. In G3, Red's and Blue's jets turn round and come back (Blue at Pingtung, Red at the western edge, standing in for its mainland bases) rather than leaving the fight.
+  - **Fixes found while building them** (all only in levels, or only for sides other than Red, so the war's traces hold):
+    - Grey jets, flying Red's doctrine, never fired at anything but fighters: they now shoot at support aircraft and drones too, fire their own missile (AIM-120D, not a PL-12) and two at a time, not four.
+    - They turned home at a fixed 44 units of fuel (half the tanks of most Grey jets) or Red's war bases' distance: in a level they now turn home with the gas to reach their own level home plus 15%.
+    - Red's unarmed GJ-11s went home the moment a level started; in a level a drone that never carried missiles stays out.
+    - A submarine slipping away after it fires was sent to a point clamped to the war's map; in a level, to the level's.
+  - Test `t20-grey-levels`: each level builds from the order of battle and, left alone, ends with a result. **With a simple scripted player, only G3 is won so far** (G1, G2, G4 are lost): see the open question below.
 - **The three flying carriers are the game's largest aircraft, biggest first: CL-1201, An-225, A380** (the designer's rule). The CL-1201 keeps her own shape (171 m long, 341 m across) and is drawn 20% longer than the An-225: 101 m long and 201 m across, against 84 by 88 m and the A380's 73 by 80 m Then, so they leave the map room, all three are drawn at 80% of that (designer, 6 December): the CL-1201 81 by 161 m, the An-225 67 by 71 m, the A380 58 by 64 m (`drawK` 0.472, 0.8, 0.8). `docs/flying-carriers-on-map.png` shows them at the default zoom.
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
@@ -153,7 +172,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3 step 7 (`LEVELS.G1`–`G4`, `t20`), then gate 3.
+- The designer's call on the Grey levels' difficulty (open question below), then gate 3: the full suite, screenshots of each Grey level at both viewports, tag `gate-3`.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
@@ -164,8 +183,12 @@
 - (answered, done in Phase 3 step 6) A Grey viewer: supported, with its own picture, buttons and orders.
 - (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.
 - (answered: Phase 7) **Balance:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
-- **The top banner** still reads "Unclassified — playable model of Stillion & Perdue…", the old game's tagline. Replace it with the game's name?
-- **Grey ships' names:** the pack names the arsenal ships "USS New York (AS-01)" and the like, so a Grey ship carries a US prefix. Keep the pack's names, or drop the prefix for the Grey Team?
+- (answered, done) The banner carries the game's name; the arsenal ships drop "USS".
+- **Grey levels 1, 2 and 4 are not yet won by the scripted player** (G3 is, at about 1:10). What stops each:
+  - G1: Grey shoots down 3–5 of the 8 before the enemy fighters arrive at 1:30, then loses a jet to them, and "lose none" fails.
+  - G2: Grey downs both tankers (or one) but loses jets to the F-22 and J-16 escorts and runs dry before the KJ-500; too few are left to get 6 off the map.
+  - G4: the Komsomolets sinks a ship or a submarine, then is caught by the hunt in the 4 minutes she is shallow after firing (`SUB_UP`, my placeholder from step 4).
+  - Proposed: soften the placeholders, not the outline's numbers — in G1, enemy fighters at 2:00 instead of 1:30, or 2 a side instead of 4; in G2, one F-22 and two J-16s as escorts; in G4, the Komsomolets shallow for 2 minutes after firing instead of 4. Or leave them hard and tune in Phase 7.
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 

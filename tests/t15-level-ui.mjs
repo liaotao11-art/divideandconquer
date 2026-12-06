@@ -8,7 +8,7 @@ import { ROOT } from './lib.mjs';
 const T = suite('t15 level screens');
 const SHOTS = resolve(ROOT, 'tests/shots'); mkdirSync(SHOTS, { recursive: true });
 const browser = await launch();
-const LEVELS_BUILT = ['B1', 'B2', 'R1'];   // the levels built so far; grows as levels are added
+const LEVELS_BUILT = ['B1', 'B2', 'R1', 'G1', 'G2', 'G3', 'G4'];   // the levels built so far; grows as levels are added
 const visible = (page, sel) => page.locator(sel).isVisible();
 const fits = async (page, sel, vp) => { const b = await page.locator(sel).boundingBox(); return !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 1 && b.width > 100; };
 for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }]) {

@@ -721,7 +721,7 @@
 </head>
 <body>
 
-<div id="banner">Unclassified — playable model of Stillion &amp; Perdue, “Air Combat Past, Present and Future,” RAND, 2008</div>
+<div id="banner">Divide &amp; Conquer: Indo-Pacific</div>
 
 <div id="status">
   <div class="stat" id="st-clock"><b class="mono">T+00:00</b><span>clock</span></div>
@@ -2490,6 +2490,17 @@
 <!-- PACK forces-icebreaker.js END -->
 <script>
 "use strict";
+
+// The Grey Team's groups by the designer's names (6 December): Habakkuk's group is Strike group 1, the three Ulyanovsk
+// groups Sea groups 1 to 3, the three CL-1201 groups Air groups 1 to 3. The arsenal ships carry no US prefix: the Grey
+// Team is no country's. (The pack's own names stay as they are in its files; the game shows these.)
+const GREY_GROUP_NM = {'g-habakkuk':'Strike group 1', 'g-uly1':'Sea group 1', 'g-uly2':'Sea group 2', 'g-uly3':'Sea group 3',
+                       'g-cl1201-1':'Air group 1', 'g-cl1201-2':'Air group 2', 'g-cl1201-3':'Air group 3'};
+(function greyNames(){
+  const g = FORCES.oob.teams.find(t=>t.side === 'grey');
+  for(const x of g.groups) if(GREY_GROUP_NM[x.id]){ x.packName = x.name; x.name = GREY_GROUP_NM[x.id]; }
+  const as = FORCES.byId('as01'); if(as) as.name = as.name.replace(/^USS /, '');
+})();
 
 /* ============================================================
    PACIFIC VIEW 2027 — touch RTS
@@ -5772,7 +5783,9 @@ function subFired(u, z){
   const a = Math.atan2(z.y - u.y, z.x - u.x);
   let best = null;
   for(const sd of [1, -1]){
-    let x = clamp(u.x + Math.cos(a + sd*Math.PI/2)*SUB.clear, 6, W-6), y = clamp(u.y + Math.sin(a + sd*Math.PI/2)*SUB.clear, 6, H-6);
+    // (in a level, inside that level's map)
+    let x = S.lv ? clamp(u.x + Math.cos(a + sd*Math.PI/2)*SUB.clear, BX0+6, BX1-6) : clamp(u.x + Math.cos(a + sd*Math.PI/2)*SUB.clear, 6, W-6),
+        y = S.lv ? clamp(u.y + Math.sin(a + sd*Math.PI/2)*SUB.clear, BY0+6, BY1-6) : clamp(u.y + Math.sin(a + sd*Math.PI/2)*SUB.clear, 6, H-6);
     if(onLand(x, y)) continue;
     let near = 1e9;
     for(const r of S.units) if(r.alive && r.side==='red' && r.T.ship && !r.T.amph) near = Math.min(near, Math.hypot(r.x - x, r.y - y));
@@ -5795,7 +5808,10 @@ function subHunted(u){
   S.booms.push({x:h.x, y:h.y, a:1, miss:1});
   const pk = off < SUB.near[0] ? SUB.kill[0] : off < SUB.near[1] ? SUB.kill[1] : SUB.kill[2];
   if(subDeep(u)){ S.stat.deepSafe = (S.stat.deepSafe || 0) + 1; return; }   // gone deep, below where their torpedoes can reach
-  if(rnd() < pk){ u.lives = SHIP_CREW.SSN; kill(u, 'asw'); }
+  if(rnd() < pk){
+    if(S.lv){ let b = null, bd = 1e9; for(const r of S.units) if(r.alive && hostile(u, r) && (r.T.ship || r.T.asw || r.T.helo)){ const d = dist(r, h); if(d < bd){ bd = d; b = r; } } if(b) u.killFrom = b.id; }   // (a level credits the nearest hunter)
+    u.lives = SHIP_CREW.SSN; kill(u, 'asw');
+  }
   else say(redPlay() ? 'The submarine got clear: your torpedoes went in '+off.toFixed(1)+' nm astern of it.'
                      : u.cs+' got clear: their torpedoes went in '+off.toFixed(1)+' nm astern of her.', 'good');
 }
@@ -9463,6 +9479,68 @@ const LEVELS = {
     bonus:[{type:'shootDown', tag:'kj600', what:'the KJ-600'}],
     lose:[{type:'protect', tag:'e3', what:'the E-3'}],
     unlocks:['F22', 'F35', 'AWACS', 'TKR']},
+  // ---- the Grey Team's first four (Phase 3). Fighters' arrival times, wave sizes and where the enemy patrols sit are PLACEHOLDERS
+  G1:{id:'G1', name:'First Flight', player:'grey', act:1, theatre:'yellow', sides:['grey', 'red', 'blue'],
+    brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and two YF-23s flying with her, between China and Korea. A Red drone patrol of two WZ-7s and four GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides are on their way and arrive at 1:30. Shoot down eight aircraft by 2:30, and lose nothing of yours.',
+    points:{a380:[3270, -2700], yf:[3262, -2706], drones:[3150, -2720], p8:[3370, -2640]},
+    zones:{},
+    start:{grey:[{group:'g-cl1201-1', take:{A380:1}, at:'a380', tag:'a380', order:{kind:'orbit', at:'a380'}},
+                 {group:'g-cl1201-1', take:{YF23:2}, at:'yf', mother:'a380', order:{kind:'cap', at:'a380'}}],
+           red:[{group:'r-plaaf', take:{WZ7:2, GJ11:4}, at:'drones', order:{kind:'cap', at:'drones'}}],
+           blue:[{group:'b-kadena', take:{P8A:2}, at:'p8', order:{kind:'orbit', at:'p8'}}]},
+    waves:{red:[{at:90, units:{FLK:4}, to:'west', order:{at:'a380'}}],                  // 4 J-16s (placeholder)
+           blue:[{at:90, units:{F35:4}, to:'east', order:{at:'a380'}}]},               // 4 F-35As from Korea's side (placeholder)
+    home:{red:'west', blue:'east'}, ai:{red:'raider', blue:'raider'},
+    win:[{type:'downCount', side:'grey', n:8, by:150}, {type:'loseNone', side:'grey'}],
+    lose:[{type:'protect', tag:'a380', what:'the A380'}],
+    unlocks:['YF23', 'F20', 'X47B', 'A380', 'AMRAAM', 'AIM9']},
+  G2:{id:'G2', name:'Hit and Fade', player:'grey', act:1, theatre:'scs', sides:['grey', 'blue', 'red'],
+    brief:'Ten jets of yours in the middle of the South China Sea: four F-16XLs, two Mirage 4000s, two Lavis and two Novi Avions. Two Blue KC-135s are on station to the south-east, out of the Philippines, with F-22As guarding them; a Red KJ-500 is up towards the Paracel Islands with J-16s round it. Shoot down both tankers and the KJ-500, then get six of your jets off the edge of the map by 3:00. There is nowhere of yours to land: Escape sends a jet off the nearest edge.',
+    points:{grey:[-170, 450], tk:[-20, 560], kj:[-300, 560], f22:[-30, 550], j16:[-290, 545]},
+    zones:{},
+    start:{grey:[{group:'g-uly1', take:{F16XL:4}, at:'grey', order:{kind:'cap', at:'grey'}},
+                 {group:'g-habakkuk', take:{M4000:2, LAVI:2, NOVI:2}, at:'grey', order:{kind:'cap', at:'grey'}}],
+           blue:[{group:'b-kadena', take:{TKR:1}, at:'tk', tag:'tk1', order:{kind:'orbit', at:'tk'}},
+                 {group:'b-kadena', take:{TKR:1}, at:[-10, 548], tag:'tk2', order:{kind:'orbit', at:[-10, 548]}},
+                 {group:'b-kadena', take:{F22:2}, at:'f22', order:{kind:'cap', at:'tk'}}],             // 2 F-22As (placeholder)
+           red:[{group:'r-plaaf', take:{KJ500:1}, at:'kj', tag:'kj', order:{kind:'orbit', at:'kj'}},
+                {group:'r-plaaf', take:{FLK:4}, at:'j16', order:{kind:'cap', at:'kj'}}]},             // 4 J-16s (placeholder)
+    home:{grey:'edge', blue:'east', red:'west'},
+    win:[{type:'shootDown', tag:'tk1', what:'the first KC-135', by:180}, {type:'shootDown', tag:'tk2', what:'the second KC-135', by:180}, {type:'shootDown', tag:'kj', what:'the KJ-500', by:180},
+         {type:'escape', side:'grey', n:6, by:180}],
+    lose:[],
+    unlocks:['F16XL', 'M4000', 'LAVI', 'NOVI']},
+  G3:{id:'G3', name:'Third Party', player:'grey', act:1, theatre:'luzon', sides:['grey', 'red', 'blue'],
+    brief:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 comes in from the Philippine Sea at 0:45 with eleven YF-23s and eleven Su-47s aboard; two MiG 1.44s join every half hour. Make both pay: by 3:00 each side has to have lost fifteen. Keep the CL-1201 flying; bring her through without a mark for the bonus.',
+    points:{red:[195, 335], blue:[245, 355], cl:[400, 360]},
+    zones:{bashi:{x0:180, y0:310, x1:290, y1:380, name:'the Bashi Channel'}},
+    // their jets turn round and come back into the fight: Blue's at Pingtung, Red's at the western edge of the map, standing in for its mainland bases
+    fields:{blue:[{name:'Pingtung, Taiwan', x:192, y:258}], red:[{name:'its bases to the west', x:114, y:300}]},
+    start:{red:[{group:'r-plaaf', take:{J10:10, FLK:10}, at:'red', order:{kind:'sweep', zone:'bashi'}}],
+           blue:[{group:'b-kadena', take:{F15EX:12, F35:8}, at:'blue', order:{kind:'sweep', zone:'bashi'}}]},
+    waves:{grey:[{at:45, units:{CL1201:1}, to:'east', tag:'cl', order:{kind:'orbit', at:'cl'}},
+                 {at:30, every:30, count:5, units:{MIG144:2}, to:'east', order:{at:'cl'}}]},   // the MiGs' first at 0:30 and five waves (placeholders)
+    home:{red:'field', blue:'field', grey:'east'}, ai:{red:'raider', blue:'raider'},
+    win:[{type:'attrition', sides:['red', 'blue'], n:15, by:180}],
+    bonus:[{type:'undamaged', tag:'cl', what:'the CL-1201'}],
+    lose:[{type:'protect', tag:'cl', late:1, what:'the CL-1201'}],
+    unlocks:['CL1201', 'SU47', 'MIG144', 'PL15', 'PL10']},
+  G4:{id:'G4', name:'Deep Water', player:'grey', act:1, theatre:'philsea', sides:['grey', 'blue', 'red'],
+    brief:'The Komsomolets is over the Mariana Trench, deeper than any torpedo can reach, with two Anchars on the surface, a Ka-29 on each. Guam is to the north-west: Blue has a Virginia-class submarine and a Burke out, and two P-8As up from Guam. Red has two Type 039As, a Type 054A and a KQ-200 working in from the west. Sink four ships or submarines by 4:00; sink a submarine from each side for the bonus. Lose the Komsomolets and the level is lost.',
+    // Blue's and Red's ships come hunting over the trench: they sail for it from 35 to 45 nm off (placeholder distances)
+    points:{k278:[5478, 1950], anchar:[5465, 1935], ddg:[5450, 1915], ssn:[5455, 1925], p8:[5400, 1880], red:[5438, 1975], kq:[5370, 1985]},
+    zones:{},
+    start:{grey:[{group:'g-habakkuk', take:{K278:1}, at:'k278', tag:'k278'},
+                 {group:'g-habakkuk', take:{ANCHAR:2, KA29:2}, at:'anchar'}],
+           blue:[{group:'b-csg5', take:{DDG:1}, at:'ddg', sail:'k278'}, {group:'b-csg5', take:{SSN:1}, at:'ssn', sail:'k278'},
+                 {group:'b-kadena', take:{P8A:2}, at:'p8', order:{kind:'orbit', at:'k278'}}],
+           red:[{group:'r-subs', take:{T039A:2}, at:'red', sail:'k278'}, {group:'r-sag1', take:{T54A:1}, at:'red', sail:'k278'},
+                {group:'r-plaaf', take:{KQ200:1}, at:'kq', order:{kind:'orbit', at:'anchar'}}]},
+    home:{blue:'east', red:'west'},
+    win:[{type:'sinkCount', side:'grey', n:4, by:240}],
+    bonus:[{type:'sinkEach', side:'grey', sides:['blue', 'red'], what:'a submarine from each side'}],
+    lose:[{type:'protect', tag:'k278', what:'the Komsomolets'}],
+    unlocks:['K278', 'ANCHAR', 'KA29', 'YJ18', 'HHQ16', 'HHQ10']},
 };
 function lvDef(){ return S && S.lv ? LEVELS[S.lv.id] : null; }
 // a unit into a level: as addUnit makes it, less what the war sets on some types (Taiwan's jets start out on their way to
@@ -9485,9 +9563,10 @@ function levelCheck(L){
   for(const side in L.start) for(const e of L.start[side]){
     const have = oobCounts(e.group);
     if(!have){ bad.push(L.id+': no group '+e.group); continue; }
-    for(const ty in e.take){
+    const take = e.take || groupTake(e.group);
+    for(const ty in take){
       if(!TYPE[ty]){ bad.push(L.id+': no type '+ty); continue; }
-      const k = e.group+':'+ty; used[k] = (used[k] || 0) + e.take[ty];
+      const k = e.group+':'+ty; used[k] = (used[k] || 0) + take[ty];
       if(used[k] > (have[ty] || 0)) bad.push(L.id+': '+used[k]+' '+ty+' from '+e.group+', which has '+(have[ty] || 0));
     }
   }
@@ -9508,7 +9587,7 @@ function levelStart(id){
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
-  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}};
+  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}};
   S.lv.waves = wavePlan(L);
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
@@ -9520,8 +9599,10 @@ function levelStart(id){
 }
 // one start entry onto the map: a carrier group in formation, or aircraft round a point, each on its order
 function levelPlace(L, side, e){
+  if(e.form === 'group') return levelPlaceGroup(L, side, e);   // a whole strike group, as its order of battle prescribes
   const [px, py] = lvPoint(L, e.at), out = [];
-  const T0 = e.take, grp = levelGroup(side, e.form === 'csg' ? oobName(e.group) : Object.keys(T0).map(t=>TYPE[t].n).join(' and '), T0);
+  const types = T=>Object.keys(T).map(t=>TYPE[t].n).join(' and ');
+  const T0 = e.take, grp = levelGroup(side, e.form === 'csg' ? oobName(e.group) : GREY_GROUP_NM[e.group] ? oobName(e.group)+' · '+types(T0) : types(T0), T0);
   if(e.form === 'csg'){
     // the carrier (Blue's CVN or Red's CV), her escorts in a ring round her
     const red = !T0.CVN, cvn = red ? addUnit('CV', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:e.cs || 'CV', nm:e.nm || 'the carrier', lvTag:e.tag || 'cv', hdg:0})
@@ -9546,6 +9627,8 @@ function levelPlace(L, side, e){
     if(e.order) levelOrder(u, e.order, L);
     if(u.T.flycv) flyCvLoad(u, e);                               // a flying carrier: her fighters and drones aboard
     if(u.T.carrier && side === 'grey'){ u.nm = e.nm || u.T.n; S.cvgs.push(u); }   // Habakkuk or an Ulyanovsk: a Grey deck
+    if(e.mother){ const m = S.units.find(z=>z.lvTag === e.mother); if(m) u.mother = m.id; }
+    if(e.sail && (u.T.ship || u.T.sub)){ const q = lvPoint(L, e.sail); u.pHold = 1; sendShip(u, q[0] + (n%3 - 1)*3, q[1] + (n%2)*3); }   // a ship sent on her way to a point   // jets that land on a flying carrier's trapeze
     out.push(u);
   }
   // a Ka-29 flies from an Anchar: each one paired with one of this entry's Anchars, or any of the side's without one
@@ -9553,6 +9636,54 @@ function levelPlace(L, side, e){
     const own = S.units.filter(z=>z.alive && z.type === 'ANCHAR' && z.side === side && !S.units.some(q=>q.alive && q.ship === z.id));
     const a = own.find(z=>out.includes(z)) || own[0];
     if(a){ h.ship = a.id; h.x = a.x + 2; h.y = a.y; }
+  }
+  return out;
+}
+/* A whole strike group, placed as its order of battle prescribes (an entry with form:'group' and no take):
+   - a sea group (an Ulyanovsk's, or Habakkuk's strike group): the carrier in the middle, a Grey deck, and her arsenal ships
+     and Anchars in a screen round her, an inner ring and then an outer one, keeping station on her as she moves; a Ka-29 on
+     each Anchar; a submarine (the Komsomolets) scouting 30 nm ahead;
+   - an air group (a CL-1201's): the CL-1201 in the middle, her four An-225s round her and her eight A380s round them, each
+     with the fighters and drones the order of battle puts aboard. The aircraft they launch fly in the same group.
+   One card in the sidebar for the whole group, under its name (Sea group 1, Strike group 1, Air group 1). */
+function groupTake(gid){
+  const g = oobGroup(gid), n = {};
+  if(g) for(const r of g.rows){ const ty = OOB_TYPE[r.book] || OOB_TYPE[r.id]; for(const t of [].concat(ty || [])) if(r.n) n[t] = (n[t] || 0) + r.n; }
+  return n;
+}
+function levelPlaceGroup(L, side, e){
+  const [px, py] = lvPoint(L, e.at), out = [], T0 = e.take || groupTake(e.group);
+  const all = Object.assign({}, T0);                                      // what the card counts: the aircraft aboard too
+  for(const t in T0) if(TYPE[t].flycv) for(const k in (FLYCV_LOAD[t] || {})) all[k] = (all[k] || 0) + FLYCV_LOAD[t][k]*T0[t];
+  const grp = levelGroup(side, oobName(e.group), all), hdg = side === 'blue' ? Math.PI : 0;
+  const add = (ty, x, y, o)=>{ const u = levelAdd(ty, x, y, Object.assign({side, grp, hdg, cs:TYPE[ty].n}, o || {})); out.push(u); return u; };
+  const cvT = Object.keys(T0).find(t=>TYPE[t].carrier), flyT = Object.keys(T0).filter(t=>TYPE[t].flycv);
+  if(cvT){
+    const cv = add(cvT, px, py, {cs:e.cs || TYPE[cvT].n});
+    cv.nm = e.nm || TYPE[cvT].n; cv.orbit = [px, py]; cv.home = [px, py]; cv.cvi = carriersOf(side).length;
+    if(side === 'grey') S.cvgs.push(cv);
+    const esc = []; for(const t in T0) if(TYPE[t].ship && !TYPE[t].carrier) for(let i=0;i<T0[t];i++) esc.push(t);
+    const r1 = shipLen(cv)/2 + 12, r2 = r1 + 16, in1 = Math.min(esc.length, 8);
+    esc.forEach((t, k)=>{
+      const inner = k < in1, m = inner ? in1 : esc.length - in1, j = inner ? k : k - in1, r = inner ? r1 : r2;
+      const a = (j + (inner ? 0.5 : 0))/m*Math.PI*2, o = [Math.cos(a)*r, Math.sin(a)*r];
+      const s = add(t, px + o[0], py + o[1], {cs:TYPE[t].n+' '+(esc.slice(0, k + 1).filter(q=>q === t).length)});
+      s.screen = o; s.home = [px + o[0], py + o[1]]; s.cvi = cv.cvi; s.col = k + 1;
+    });
+    for(const t in T0) if(TYPE[t].sub) for(let i=0;i<T0[t];i++){ const u = add(t, px + 30, py + i*6); u.orbit = [u.x, u.y]; }
+    for(const t in T0) if(TYPE[t].helo) for(let i=0;i<T0[t];i++) add(t, px, py);
+    for(const h of out.filter(z=>z.T.helo)){                           // each helicopter on an Anchar of the group without one
+      const a = out.find(z=>z.type === 'ANCHAR' && !out.some(q=>q.ship === z.id));
+      if(a){ h.ship = a.id; h.x = a.x + 2; h.y = a.y; }
+    }
+  }
+  if(flyT.length){
+    const ring = (t, r)=>{ const n = T0[t] || 0; for(let i=0;i<n;i++){ const a = (i + 0.5)/n*Math.PI*2; place(t, px + Math.cos(a)*r, py + Math.sin(a)*r); } };
+    // each keeps her place in the formation round the group's station
+    const place = (t, x, y)=>{ const u = add(t, x, y); if(e.order) levelOrder(u, e.order, L); flyCvLoad(u, e); u.flyGrp = grp;
+      if(u.station) for(const k of ['station', 'orbit', 'home']) if(u[k]) u[k] = [u[k][0] + x - px, u[k][1] + y - py]; };
+    const big = flyT.slice().sort((a, b)=>TYPE[b].hp - TYPE[a].hp);       // biggest in the middle: CL-1201, then An-225s, then A380s
+    big.forEach((t, i)=>{ if(i === 0 && T0[t] === 1) place(t, px, py); else ring(t, 10 + (i - 1)*14); });
   }
   return out;
 }
@@ -9573,9 +9704,19 @@ function levelHomeOf(u){
   if(how === 'deck' || u.lvDeck || (!how && u.side === 'grey')){ const cv = carriersOf(u.side).find(c=>c.alive); if(cv) return {x:cv.x, y:cv.y, kind:'deck', cv}; }
   const F = (L.fields || {})[u.side];
   if(how === 'field' && F && F.length){ let b = F[0], bd = 1e9; for(const f of F){ const d = Math.hypot(u.x - f.x, u.y - f.y); if(d < bd){ bd = d; b = f; } } return {x:b.x, y:b.y, kind:'field', f:b}; }
+  if(how === 'edge'){                                          // off whichever edge of the map is nearest
+    const d = [[u.x - BX0, BX0 - 30, u.y], [BX1 - u.x, BX1 + 30, u.y], [u.y - BY0, u.x, BY0 - 30], [BY1 - u.y, u.x, BY1 + 30]].sort((a, b)=>a[0] - b[0])[0];
+    return {x:d[1], y:d[2], kind:'edge', any:1};
+  }
   if(how === 'east') return {x:BX1 + 30, y:u.y, kind:'edge'};
   if(how === 'west') return {x:BX0 - 30, y:u.y, kind:'edge'};
   return null;
+}
+// In a level, a jet flying Red's doctrine for another side (the Grey Team's) turns for home with the gas to reach the level's
+// home for her at cruise and 15% of her tanks over; with no home, at a quarter of her tanks
+function lvHomeFuel(u){
+  const H = levelHomeOf(u);
+  return H ? Math.hypot(u.x - H.x, u.y - H.y)/u.T.cruise*u.T.bc + u.T.fuel*0.15 : u.T.fuel*0.25;
 }
 // A jet going home in a level: out of missiles, short of the fuel to get there, or sent by its own AI. Her side's AI in the
 // war would take her to the war's own bases; here she goes to the level's. True while she is on her way.
@@ -9592,10 +9733,12 @@ function levelHome(u, dt){
   moveTo(u, dt, false);
   u.fuel -= u.T.bc*dt;
   if(u.fuel <= 0){ kill(u, 'flameout'); return true; }
-  const there = H.kind === 'edge' ? (u.x < BX0 - 20 || u.x > BX1 + 20) : Math.hypot(u.x - H.x, u.y - H.y) < (H.kind === 'flycv' ? 6 : 8);
+  // (off the map: past the east or west edge; or, escaping by the nearest edge, at any edge, where the plot stops her)
+  const there = H.any ? (u.x < BX0 + 6 || u.x > BX1 - 6 || u.y < BY0 + 6 || u.y > BY1 - 6)
+              : H.kind === 'edge' ? (u.x < BX0 - 20 || u.x > BX1 + 20) : Math.hypot(u.x - H.x, u.y - H.y) < (H.kind === 'flycv' ? 6 : 8);
   if(there){
     u.alive = false; u.landed = 1; S.sel = S.sel.filter(i=>i !== u.id);
-    if(H.kind === 'edge') u.departed = 1;
+    if(H.kind === 'edge'){ u.departed = 1; if(u.T.fighter) S.lv.escaped[u.side] = (S.lv.escaped[u.side] || 0) + 1; }
     else if(H.kind === 'flycv') flyDock(u, H.cv);
     else S.lv.turn.push({type:u.type, side:u.side, cs:u.cs, grp:u.lvGrp, order:u.lvOrder || null, deck:H.kind === 'deck' ? 1 : 0, field:H.f || null,
                          eta:S.t + (H.kind === 'deck' ? 15 : 30)});    // turned round: 15 minutes on a deck, 30 at a field
@@ -9839,7 +9982,7 @@ function stepRails(dt){
     if(rnd() >= pk){ S.booms.push({x:r.tx, y:r.ty, a:1, miss:1}); continue; }
     S.stat.railHit = (S.stat.railHit || 0) + 1;
     if(t.T.ship) damageShip(t, RAIL.dmg, {from:r.from, rail:1, w:r.w});
-    else { S.booms.push({x:t.x, y:t.y, a:1, miss:0}); kill(t, 'railgun'); }
+    else { S.booms.push({x:t.x, y:t.y, a:1, miss:0}); t.killFrom = r.from; kill(t, 'railgun'); }
   }
   // the turrets
   for(const u of S.units){
@@ -10063,7 +10206,7 @@ function wavePlan(L){
     const every = (w.every || 0)/fq, count = w.every ? Math.max(1, Math.round((w.count || 1)*fq)) : (w.count || 1);
     for(let n=0;n<count;n++) out.push({k:side+i+'-'+n, side, n:n + 1, due:Math.round((w.at + n*every)*100)/100,
       units:w.units ? waveScale(w.units, f) : null, choose:w.choose ? w.choose.map(c=>waveScale(c, f)) : null, pick:null,
-      to:w.to || w.from, order:w.order || null, state:'due'});
+      to:w.to || w.from, order:w.order || null, tag:w.tag || null, state:'due'});
   });
   return out.sort((a, b)=>a.due - b.due);
 }
@@ -10114,24 +10257,26 @@ function stepWaves(L, V){
     const at = waveWhere(L, wv);
     if(!at){ wv.state = 'lost'; if(mine) say('A wave of '+pkgWords(pkg)+' was lost: it had nowhere left to land.', 'bad'); continue; }
     wv.state = 'arrived'; wv.at = S.t; wv.got = pkg; wv.where = at.words;
-    levelWave(L, wv.side, pkg, at, wv.order, levelGroup(wv.side, Object.keys(pkg).map(t=>TYPE[t].n).join(' and ')+', wave '+wv.n, pkg));
+    levelWave(L, wv.side, pkg, at, wv.order, levelGroup(wv.side, Object.keys(pkg).map(t=>TYPE[t].n).join(' and ')+', wave '+wv.n, pkg), wv.tag);
     if(mine) say((at.diverted ? 'Diverted, ' : '')+'Reinforcements have arrived: '+pkgWords(pkg)+(at.words ? ' '+at.words : '')+'.', 'good');
   }
 }
 // a wave onto the map at its arrival point, each unit sent on the wave's order
-function levelWave(L, side, units, at, order, grp){
+function levelWave(L, side, units, at, order, grp, tag){
   let n = 0;
   for(const ty in units) for(let i=0;i<units[ty];i++, n++){
     const u = levelAdd(ty, at.x, clamp(at.y + (n - 1.5)*5, BY0 + 6, BY1 - 6), {side, cs:TYPE[ty].n+' '+(++V_SEQ), hdg:at.x < (BX0 + BX1)/2 ? 0 : Math.PI, grp});
     if(at.base && at.base.kind === 'deck') u.lvDeck = 1;
     if(order) levelOrder(u, order, L);
+    if(u.T.flycv){ flyCvLoad(u); u.flyGrp = grp; }                // a flying carrier comes in with her load aboard
+    if(tag) u.lvTag = tag;
   }
 }
 let V_SEQ = 0;
 // a group of a level's units, for its card in the sidebar: a start entry or a wave, with what it began with
 function levelGroup(side, label, units){
   const V = S.lv, k = side+':g'+Object.keys(V.grp).length;
-  let n = 0, tab = 'air'; for(const t in units){ n += units[t]; const T = TYPE[t]; tab = T.ship || T.sub ? 'navy' : T.hva || T.aew || T.asw || T.tanker ? 'sup' : tab === 'air' ? 'air' : tab; }
+  let n = 0, tab = 'air'; for(const t in units){ n += units[t]; const T = TYPE[t]; tab = T.ship || T.sub ? 'navy' : (T.hva && !T.flycv) || T.aew || T.asw || T.tanker ? 'sup' : tab === 'air' ? 'air' : tab; }   // (an air group's card is on the Air Force tab)
   V.grp[k] = {side, label, n, tab};
   return k;
 }
@@ -10189,8 +10334,15 @@ function waveNext(){ const me = S.cfg.side; return S.lv.waves.find(w=>w.side ===
 // a unit lost in a level, for the objectives: who lost it, and whether the other side shot it down
 function levelLoss(u, how){
   const V = S.lv; if(!V) return;
-  if(u.T.ship || u.T.sub) V.sunk[u.side] = (V.sunk[u.side] || 0) + 1;
-  else if(!groundUnit(u) && how !== 'landed') V.down[u.side] = (V.down[u.side] || 0) + 1;
+  // whose it was, by the shot that did it: the count of aircraft each side has shot down and ships it has sunk
+  const by0 = u.killFrom != null ? S.byId.get(u.killFrom) : null, bs0 = by0 && by0.side !== u.side ? by0.side : null;
+  if(u.T.ship || u.T.sub){
+    V.sunk[u.side] = (V.sunk[u.side] || 0) + 1;
+    if(bs0){ V.sunkBy[bs0] = (V.sunkBy[bs0] || 0) + 1; if(u.T.sub) (V.subBy[bs0] || (V.subBy[bs0] = {}))[u.side] = 1; }
+  } else if(!groundUnit(u) && how !== 'landed'){
+    V.down[u.side] = (V.down[u.side] || 0) + 1;
+    if(bs0 && how !== 'flameout') V.downBy[bs0] = (V.downBy[bs0] || 0) + 1;
+  }
   const fighter = !!(u.T.fighter && !u.T.bomber);
   if(!fighter) return;
   V.lost[u.side] = (V.lost[u.side] || 0) + 1;
@@ -10222,7 +10374,7 @@ function stepObjectives(dtMin){
       if(o.got >= o.n) o.state = 'met'; else if(S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'protect'){
       const u = S.units.find(x=>x.lvTag === o.tag);
-      if(!u || !u.alive) o.state = 'met';                          // for a lose condition, met means it has happened
+      if(u ? !u.alive : !o.late) o.state = 'met';                  // for a lose condition, met means it has happened (late: not until she has arrived)
     } else if(o.type === 'unitsLost'){
       o.got = V.lost[o.side] || 0;
       if(o.got >= o.n) o.state = 'met';
@@ -10234,17 +10386,50 @@ function stepObjectives(dtMin){
     } else if(o.type === 'shootDown'){
       const u = S.units.find(x=>x.lvTag === o.tag);
       if(u && !u.alive && !u.landed && !u.departed) o.state = 'met';
+      else if(o.by != null && S.t >= o.by) o.state = 'failed';        // (with a deadline, out of reach after it)
+    } else if(o.type === 'downCount' || o.type === 'sinkCount'){
+      // aircraft of any kind shot down, or ships and submarines sunk, by this side
+      o.got = (o.type === 'downCount' ? V.downBy : V.sunkBy)[o.side] || 0;
+      if(o.got >= o.n) o.state = 'met'; else if(S.t >= o.by) o.state = 'failed';
+    } else if(o.type === 'loseNone'){
+      // nothing of this side's lost, aircraft or ship: open, and good, until the first loss
+      o.got = (V.down[o.side] || 0) + (V.sunk[o.side] || 0);
+      if(o.got > 0) o.state = 'failed';
+    } else if(o.type === 'escape'){
+      // jets of this side flown off the edge of the map; out of reach once too few are left to make it
+      o.got = V.escaped[o.side] || 0;
+      const left = S.units.filter(x=>x.alive && x.side === o.side && x.T.fighter && !x.T.flycv).length + V.turn.filter(g=>g.side === o.side).length;
+      if(o.got >= o.n) o.state = 'met'; else if(S.t >= o.by || o.got + left < o.n) o.state = 'failed';
+    } else if(o.type === 'attrition'){
+      // each of the named sides has lost n, aircraft and ships together
+      o.got = o.sides.map(sd=>(V.down[sd] || 0) + (V.sunk[sd] || 0));
+      if(o.got.every(k=>k >= o.n)) o.state = 'met'; else if(S.t >= o.by) o.state = 'failed';
+    } else if(o.type === 'undamaged'){
+      // not a hit on her (scored at the end, if she is there and still unmarked)
+      const u = S.units.find(x=>x.lvTag === o.tag);
+      if(u && (!u.alive || u.hits || u.dmg)) o.state = 'failed';
+    } else if(o.type === 'sinkEach'){
+      // a submarine (or ship) sunk from each of the named sides
+      const got = V.subBy[o.side] || {};
+      o.got = o.sides.filter(sd=>got[sd]).length;
+      if(o.got >= o.sides.length) o.state = 'met';
     }
   }
+  // nothing of yours left on the map, and nothing more coming: the level is lost
+  const me = L.player;
+  if(!S.units.some(u=>u.alive && u.side === me) && !V.turn.some(g=>g.side === me) && !V.waves.some(w=>w.side === me && w.state !== 'arrived' && w.state !== 'lost'))
+    return levelEnd(false, {type:'gone'});
   const lose = V.obj.find(o=>o.role === 'lose' && o.state === 'met');
   const fail = V.obj.find(o=>o.role === 'win' && o.state === 'failed');
   if(lose) return levelEnd(false, lose);
   if(fail) return levelEnd(false, fail);
-  if(V.obj.filter(o=>o.role === 'win').every(o=>o.state === 'met')) levelEnd(true, null);
+  // (lose none holds while it is still open: it is met by getting through the rest with nothing lost)
+  if(V.obj.filter(o=>o.role === 'win').every(o=>o.state === 'met' || (o.type === 'loseNone' && o.state === 'open'))) levelEnd(true, null);
 }
 // the level is over: won or lost, and why
 function levelEnd(won, why){
   const V = S.lv;
+  for(const o of V.obj) if(o.state === 'open' && (o.type === 'loseNone' || (o.type === 'undamaged' && won && S.units.some(x=>x.lvTag === o.tag)))) o.state = won ? 'met' : o.state;
   V.result = {won, t:S.t, why:why ? objWords(why, true) : ''};
   S.over = true; S.speed = 0;
   levelDebrief();
@@ -10259,7 +10444,15 @@ function objWords(o, lost){
   if(o.type === 'protect') return lost ? upFirst(o.what || 'it')+' was lost.' : 'Keep '+(o.what || 'it')+' '+lvUp(o)+'.';
   if(o.type === 'unitsLost') return lost ? upFirst(o.what || o.n+' of your units')+' lost.' : 'Do not lose '+(o.what || o.n+' of your units')+'.';
   if(o.type === 'protectUntil') return lost ? upFirst(o.what)+': not all of them made it to '+tClock(o.until).slice(2)+'.' : 'Keep '+o.what+' in the air until '+tClock(o.until).slice(2)+'.';
-  if(o.type === 'shootDown') return 'Shoot down '+o.what+'.';
+  if(o.type === 'shootDown') return lost ? upFirst(o.what)+' was not shot down'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Shoot down '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
+  if(o.type === 'gone') return 'Nothing of yours is left on the map.';
+  if(o.type === 'downCount') return lost ? 'Fewer than '+o.n+' aircraft shot down by '+tClock(o.by).slice(2)+'.' : 'Shoot down '+o.n+' aircraft by '+tClock(o.by).slice(2)+'.';
+  if(o.type === 'sinkCount') return lost ? 'Fewer than '+o.n+' ships or submarines sunk by '+tClock(o.by).slice(2)+'.' : 'Sink '+o.n+' ships or submarines by '+tClock(o.by).slice(2)+'.';
+  if(o.type === 'loseNone') return lost ? 'One of yours was lost.' : 'Lose none of yours.';
+  if(o.type === 'escape') return lost ? 'Fewer than '+o.n+' jets got off the map by '+tClock(o.by).slice(2)+'.' : 'Then get '+o.n+' jets off the edge of the map by '+tClock(o.by).slice(2)+' (Escape sends them).';
+  if(o.type === 'attrition') return lost ? 'Not each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' had lost '+o.n+' by '+tClock(o.by).slice(2)+'.' : 'Make both pay: each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' loses '+o.n+' units by '+tClock(o.by).slice(2)+'.';
+  if(o.type === 'undamaged') return 'Keep '+o.what+' undamaged.';
+  if(o.type === 'sinkEach') return 'Sink a submarine from each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+'.';
   return o.type;
 }
 
@@ -10343,6 +10536,12 @@ function objNow(o){
   if(o.type === 'unitsLost') return '<b>'+(o.got || 0)+'</b> lost so far; losing '+o.n+' loses the level.';
   if(o.type === 'protectUntil') return '<b>'+(o.left == null ? '—' : o.left)+'</b> of '+(o.of || '—')+' still up. '+(S.t < o.until ? tClock(o.until - S.t).slice(2)+' to go.' : '');
   if(o.type === 'shootDown') return o.state === 'met' ? 'Shot down.' : 'Still up.';
+  if(o.type === 'downCount' || o.type === 'sinkCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+(o.type === 'downCount' ? ' shot down. ' : ' sunk. ')+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'loseNone') return o.state === 'failed' ? 'One lost.' : 'None lost so far.';
+  if(o.type === 'escape') return '<b>'+(o.got || 0)+'</b> of '+o.n+' off the map. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'attrition') return o.sides.map((sd, i)=>SIDE_NM[sd]+' <b>'+((o.got || [])[i] || 0)+'</b>').join(', ')+' of '+o.n+' each. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'undamaged') return o.state === 'failed' ? 'Hit.' : S.units.some(x=>x.lvTag === o.tag) ? 'Not a mark on her.' : 'Not here yet.';
+  if(o.type === 'sinkEach') return '<b>'+(o.got || 0)+'</b> of '+o.sides.length+'.';
   return '';
 }
 // the objectives as cards: plain at the start; with how each stands once the level is under way
@@ -10350,7 +10549,8 @@ function levelObjCards(live){
   const red = lvDef().player === 'red';
   return S.lv.obj.map((o, i)=>{
     const tag = o.role === 'lose' ? (o.state === 'met' ? ['b', 'LOST'] : ['g', 'SO FAR, SO GOOD'])
-              : o.state === 'met' ? ['g', 'DONE'] : o.state === 'failed' ? ['b', 'OUT OF REACH'] : ['n', o.role === 'bonus' ? 'BONUS' : 'NOT YET'];
+              : o.state === 'met' ? ['g', 'DONE'] : o.state === 'failed' ? ['b', 'OUT OF REACH']
+              : o.type === 'loseNone' || o.type === 'undamaged' ? ['g', 'SO FAR, SO GOOD'] : ['n', o.role === 'bonus' ? 'BONUS' : 'NOT YET'];
     return '<div class="oc'+(red ? ' red' : '')+'"><div class="oh"><b>'+(o.role === 'lose' ? 'And: ' : (i + 1)+' · ')+objWords(o)+'</b>'
       +(live ? '<span class="'+tag[0]+'">'+tag[1]+'</span>' : '')+'</div>'+(live ? '<p>'+objNow(o)+'</p>' : '')+'</div>';
   }).join('');
@@ -10377,6 +10577,11 @@ function levelStrip(){
   const bar = (id, k, f, tick)=>{ objBar(id, k, f, 0, tick); const b = el(id).querySelector('.ob'); if(b) b.style.display = ''; };
   if(win && win.type === 'holdAir'){ const need = win.share*win.until; setStat('st-tw', Math.round(win.held)+' / '+Math.round(need)+' min', 'air held · '+(win.now && win.now.held ? 'yours now' : 'not yours now'), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : win.now && win.now.held ? 'good' : 'warn'); bar('st-tw', 'air', win.held/win.until, win.share); }
   else if(win && win.type === 'killCount'){ setStat('st-tw', (win.got || 0)+' / '+win.n, 'shot down · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
+  else if(win && (win.type === 'downCount' || win.type === 'sinkCount')){ setStat('st-tw', (win.got || 0)+' / '+win.n, (win.type === 'downCount' ? 'shot down' : 'sunk')+' · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
+  else if(win && win.type === 'attrition'){ const g = win.got || win.sides.map(()=>0); setStat('st-tw', g.join(' · ')+' / '+win.n, win.sides.map(sd=>SIDE_NM[sd]).join(' · ')+' lost · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', Math.min(...g)/win.n, 1); }
+  else if(win && win.type === 'shootDown'){ const sd = V.obj.filter(o=>o.role === 'win' && o.type === 'shootDown'), es = V.obj.find(o=>o.type === 'escape'), k = sd.filter(o=>o.state === 'met').length;
+    if(k < sd.length || !es) setStat('st-tw', k+' / '+sd.length, 'shot down', k === sd.length ? 'good' : '');
+    else setStat('st-tw', (es.got || 0)+' / '+es.n, 'off the map · by '+tClock(es.by).slice(2), es.state === 'met' ? 'good' : es.state === 'failed' ? 'bad' : 'warn'); }
   else if(win && win.type === 'protectUntil'){ setStat('st-tw', (win.left == null ? win.of || 0 : win.left)+' / '+(win.of || 0), 'still up · until '+tClock(win.until).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'time', Math.min(1, S.t/win.until), 0); }
   const other = red ? 'st-fuel' : 'st-hva', ob = el(other).querySelector('.ob');
   // the wave clock: your next wave on it, or none
@@ -11183,8 +11388,8 @@ function stepFighter(u, dt){
       // a fighter out over your carrier group, or hunting your support aircraft, is a long way from
       // home: it turns back with the gas to get there at an economical cruise
       const sweep = u.objective==='carrier' || u.objective==='hunt' || u.objective==='oca' || u.objective==='shipstrike' || u.objective==='pkgEsc' || !!(u.pOrder && !u.pOrder.ai);
-      let why = u.fuel <= (u.T.naval ? Math.max(38, navalHomeFuel(u)) : sweep ? Math.max(44, redHomeFuel(u)) : 44) ? 'fuel' : '';
-      if(!why && u.bvr <= 0 && !(u.r172 > 0) && !(u.objective==='sead' && u.agm > 0) && !(u.pOrder && pOrderArmed(u)) && !(u.T.striker && (u.asm > 0 || u.agm > 0))
+      let why = u.fuel <= (S.lv && u.side !== 'red' ? lvHomeFuel(u) : u.T.naval ? Math.max(38, navalHomeFuel(u)) : sweep ? Math.max(44, redHomeFuel(u)) : 44) ? 'fuel' : '';
+      if(!why && u.bvr <= 0 && !(u.r172 > 0) && !(S.lv && u.T.drone && !u.T.bvr)   // (in a level, a drone that never carried missiles stays out) && !(u.objective==='sead' && u.agm > 0) && !(u.pOrder && pOrderArmed(u)) && !(u.T.striker && (u.asm > 0 || u.agm > 0))
               && !(u.T.naval && u.role==='strike' && u.asm > 0) && !(u.T.bomber && u.asm > 0) && !u.T.jammer
               && !(u.objective==='shipstrike' && u.asm > 0)
               && !(sweep && u.asm > 0 && !WPN[u.T.asmW].gps)){
@@ -11275,7 +11480,9 @@ function stepFighter(u, dt){
         // a fighter on a sweep at your carrier group shoots at her Hawkeye too: a big, slow radar
         // target it holds on its own radar
         const hawk = b.type==='E2D' && u.objective==='carrier';
-        if(!b.alive || !hostile(u, b) || !(b.T.fighter || hawk)) continue;
+        // (in a level, a jet of another side flying this doctrine, the Grey Team's, shoots at any aircraft: support aircraft and drones too)
+        const anyAir = S.lv && u.side !== 'red' && !b.T.ship && !b.T.sub && (b.T.hva || b.T.aew || b.T.asw || b.T.wz || b.T.drone || b.T.tanker);
+        if(!b.alive || !hostile(u, b) || !(b.T.fighter || hawk || anyAir)) continue;
         const bdx = b.x - u.x, bdy = b.y - u.y;
         if(bdx > Rq || bdx < -Rq || bdy > Rq || bdy < -Rq) continue;     // out of reach whatever the track
         if(u.firedAt.has(b.id)) continue;
@@ -11299,8 +11506,8 @@ function stepFighter(u, dt){
       if(pick){
         const b = pick, q = pq;
         const pl15 = u.T.bvrW === 'PL15';
-        const salvo = Math.min(pl15?2:4, u.bvr);
-        const wpn = pl15 ? 'PL15' : 'PL12';
+        const salvo = Math.min(pl15 || u.side !== 'red' ? 2 : 4, u.bvr);           // (another side's jet fires two, as with the PL-15)
+        const wpn = u.side !== 'red' && u.T.bvrW ? u.T.bvrW : pl15 ? 'PL15' : 'PL12';   // (another side's jet fires its own missile)
         for(let i=0;i<salvo;i++){ fire(u,b,wpn,q); }
         u.bvr -= salvo; S.stat.redFired += salvo; u.lastFire = S.t;
         u.firedAt.add(b.id);
@@ -12148,6 +12355,7 @@ function damageShip(t, dmg, m){
   if(t.dmg >= t.T.hp){
     // out of the fight: whether she goes down
     if((m && m.torp) || t.dmg >= t.T.hp + 1 || rnd() < SHIP_DMG.sink) t.sunk = 1; else t.afloat = 1;
+    if(m && m.from != null && t.killFrom == null) t.killFrom = m.from;       // (whose shot it was, for a level's count)
     kill(t, m && m.torp ? 'torpedo' : m && m.mine ? 'mine' : 'missile'); return;
   }
   const fx = hitEffect(dmg);
@@ -12810,8 +13018,9 @@ function orderDrones(air, dr){
 function supStation(u, x, y){
   if(!u.st0){ u.st0 = (u.station || [u.x, u.y]).slice(); u.alg0 = u.alg; }
   u.station = [x, y]; u.alg = null; u.pSt = 1;
+  if(u.T.flycv) u.orbit = [x, y];                    // a flying carrier steers by her orbit
 }
-function supPlan(u){ if(u.st0){ u.station = u.st0; u.alg = u.alg0; u.st0 = null; } u.pSt = 0; }
+function supPlan(u){ if(u.st0){ u.station = u.st0; u.alg = u.alg0; u.st0 = null; if(u.T.flycv) u.orbit = u.station.slice(); } u.pSt = 0; }
 function supSend(sup, x, y){
   for(const u of sup) supStation(u, x, y);
   sayMine(upFirst(redWhat(sup))+(sup.length > 1 ? ' move their orbits, ' : ' moves its orbit, ')+Math.round(Math.min(...sup.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
@@ -12823,6 +13032,8 @@ function redGroupName(u){ const cv = carriersOf('red')[u.cvi||0]; return cv ? na
    no carrier group to move with: tapped together they go together, and a hostile ship tapped is the one their missiles fire
    at as soon as she is in reach and on the picture. Everything is seen from the Grey picture alone. */
 const SIDE_NM = {blue:'Blue', red:'Red', grey:'Grey'};
+// a ship's group, by its card's name, for what is said about her
+function oobLabelOf(u){ const G = S.lv && u.lvGrp ? S.lv.grp[u.lvGrp] : null; return G ? G.label : nameOf(u); }
 function foeInfo(u){ return blueInfo(u).replace(/^Blue/, SIDE_NM[u.side] || 'Theirs'); }
 // a Grey ship's anti-ship missile, by name, and how many she has left
 function greyAsm(ships){ const w = ships.map(u=>u.T.asmW).find(Boolean); return w && WPN[w] ? WPN[w].name : 'anti-ship missiles'; }
@@ -12840,6 +13051,16 @@ function orderGreySalvo(ships, tgt){
   if(!any) sayMine('Nothing selected has anti-ship missiles left.', 'bad');
   else if(!n) sayMine('Set on '+nameOf(tgt)+': '+(far > Math.max(...ships.filter(u=>u.T.asmW).map(u=>WPN[u.T.asmW].rng*0.9)) ? 'out of reach at '+Math.round(far)+' nm, ' : 'no track on her yet, ')+'they fire as soon as they can.', 'mine');
 }
+// flying carriers sent together keep their places round the middle of them, so a formation stays a formation
+function greyFlySend(sup, x, y){
+  const fc = sup.filter(u=>u.T.flycv), rest = sup.filter(u=>!u.T.flycv);
+  if(fc.length){
+    const cx = fc.reduce((a,u)=>a + u.x, 0)/fc.length, cy = fc.reduce((a,u)=>a + u.y, 0)/fc.length;
+    for(const u of fc) supStation(u, x + u.x - cx, y + u.y - cy);
+    sayMine(upFirst(redWhat(fc))+' on the way, '+Math.round(Math.hypot(cx - x, cy - y))+' nm.', 'mine');
+  }
+  if(rest.length) supSend(rest, x, y);
+}
 function tapGrey(sx, sy){
   if(!S || S.over) return;
   const me = 'grey', sels = S.sel.map(id=>byId(id)).filter(u=>u && u.alive && u.side === me);
@@ -12848,7 +13069,7 @@ function tapGrey(sx, sy){
     if(tg.length >= 3){ S.sel = tg.map(u=>u.id); S.insp = null; sayMine(tg.length+' of yours there: all selected. Pick one out in the panel, or send them together.', ''); hud(); return; }
   }
   const hit = pickAt(sx, sy, sels.length > 0);
-  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw);
+  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw || u.T.flycv);
   if(hit && hit.side !== me && hostile(me, hit.side)){
     if(!sels.length){ S.insp = hit.id; sayMine(foeInfo(hit), ''); hud(); return; }
     if(air.length){
@@ -12868,7 +13089,7 @@ function tapGrey(sx, sy){
       }
       (S.pings = S.pings || []).push({x:hit.x, y:hit.y, t0:performance.now()});
     }
-    if(sup.length) supSend(sup, hit.x, hit.y);
+    if(sup.length) greyFlySend(sup, hit.x, hit.y);
     if(ships.length && hit.T.ship) orderGreySalvo(ships, hit);
     else if(ships.length && !air.length && !sup.length) sayMine('Ships fire only at ships: tap a hostile ship.', '');
     hud(); return;
@@ -12892,12 +13113,14 @@ function tapGrey(sx, sy){
     const [wx, wy] = s2w(sx, sy), x = clamp(wx, BX0+6, BX1-6), y = clamp(wy, BY0+6, BY1-6);
     (S.pings = S.pings || []).push({x, y, t0:performance.now()});
     if(air.length){ air.forEach(u=>{ u.pOrder = {kind:'move', x, y}; u.orbA = null; }); sayMine(upFirst(redWhat(air))+' on the way, '+Math.round(Math.min(...air.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine'); }
-    if(sup.length) supSend(sup, x, y);
+    if(sup.length) greyFlySend(sup, x, y);
     if(ships.length){
       if(onLand(x, y)) sayMine('That is ashore: a ship goes where there is sea.', 'bad');
       else {
-        ships.forEach((u, i)=>{ const a = i*2.4, r = i ? 4 + i : 0, [gx, gy] = seaRoom(x + Math.cos(a)*r, y + Math.sin(a)*r, shipLen(u)/2 + 2); u.pHold = 1; u.ordered = 1; sendShip(u, gx, gy); });
-        sayMine((ships.length > 1 ? ships.length+' ships' : nameOf(ships[0]))+' under way, '+Math.round(Math.min(...ships.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
+        // an escort whose carrier is sent with her keeps her place in the screen: the group moves as one
+        const go = ships.filter(u=>!(u.screen && groupCv(u) && ships.includes(groupCv(u))));
+        go.forEach((u, i)=>{ const a = i*2.4, r = i ? 4 + i : 0, [gx, gy] = seaRoom(x + Math.cos(a)*r, y + Math.sin(a)*r, shipLen(u)/2 + 2); u.pHold = 1; u.ordered = 1; sendShip(u, gx, gy); });
+        sayMine((go.length < ships.length ? oobLabelOf(go[0]) : ships.length > 1 ? ships.length+' ships' : nameOf(ships[0]))+' under way, '+Math.round(Math.min(...ships.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
       }
     }
   }
@@ -12906,7 +13129,7 @@ function tapGrey(sx, sy){
 // a loop drawn round some of yours: the aircraft in it, else the ships
 function lassoGrey(poly){
   const inL = u=>u.alive && u.side === 'grey' && inPoly(u.x, u.y, poly);
-  let picked = S.units.filter(u=>inL(u) && isAirR(u));
+  let picked = S.units.filter(u=>inL(u) && (isAirR(u) || u.T.flycv));
   if(!picked.length) picked = S.units.filter(u=>inL(u) && u.T.ship);
   S.lasso = false; S.rsFocus = null;
   if(!picked.length){ sayMine('Nothing of yours inside that loop.', ''); hud(); return; }
@@ -12918,17 +13141,18 @@ function lassoGrey(poly){
 function greyAction(id){
   if(!S || S.over) return;
   const sels = S.sel.map(i=>byId(i)).filter(u=>u && u.alive && u.side === 'grey');
-  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw);
+  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw || u.T.flycv);
   if(!sels.length){ sayMine('Select some of yours first.', ''); return; }
   if(id === 'a-dash'){                 // your orders lifted: the Grey Team's own choice of targets again
     air.forEach(u=>{ u.pOrder = null; u.vultOn = null; });
     sup.forEach(supPlan);
-    ships.forEach(u=>{ u.pHold = 0; u.ssmTgt = null; });
+    ships.forEach(u=>{ u.pHold = 0; u.ssmTgt = null; if(u.screen) u.ordered = 0; });   // an escort back to her place in the screen
     sayMine(upFirst(redWhat(sels))+' back to '+(sels.length > 1 ? 'their' : 'its')+' own judgement.', '');
   } else if(id === 'a-def'){           // hold here
     air.forEach(u=>{ u.pOrder = {kind:'move', x:u.x, y:u.y}; u.orbA = null; });
     sup.forEach(u=>supStation(u, u.x, u.y));
-    ships.forEach(u=>{ u.pHold = 1; u.ordered = 1; u.orbit = [u.x, u.y]; u.via = null; u.wp = null; });
+    ships.filter(u=>!(u.screen && groupCv(u) && ships.includes(groupCv(u))))      // (an escort holds with her carrier)
+      .forEach(u=>{ u.pHold = 1; u.ordered = 1; u.orbit = [u.x, u.y]; u.via = null; u.wp = null; });
     sayMine(upFirst(redWhat(sels))+' holding where '+(sels.length > 1 ? 'they are' : 'it is')+'.', '');
   } else if(id === 'a-tank'){          // home to refuel and rearm: a field, a deck, or a flying carrier's trapeze
     if(!air.length){ sayMine('Home is for aircraft: select some first.', ''); return; }
@@ -12958,7 +13182,8 @@ function hudGrey(){
   const set = (id, t, sm, dis)=>{ const b = el(id); b.style.display = ''; b.disabled = !!dis; b.classList.remove('on'); b.firstChild.textContent = t; b.querySelector('small').textContent = sm; };
   set('a-dash', 'Own judgement', sels.some(u=>(u.pOrder && !u.pOrder.ai) || u.pHold || u.pSt || u.ssmTgt != null) ? 'lift your orders' : 'their own targets', !sels.length);
   set('a-def', 'Hold here', 'stop where they are', !sels.length);
-  set('a-tank', 'Home', fs.length ? fs.length+' to refuel & rearm' : 'refuel & rearm', !fs.length);
+  if(S.lv && (lvDef().home || {}).grey === 'edge') set('a-tank', 'Escape', fs.length ? fs.length+' off the nearest edge' : 'off the nearest edge', !fs.length);
+  else set('a-tank', 'Home', fs.length ? fs.length+' to refuel & rearm' : 'refuel & rearm', !fs.length);
   const arm = ss.filter(u=>u.T.asmW), left = arm.reduce((a,u)=>a + (u.asm||0), 0);
   set('a-launch', arm.length ? greyAsm(arm)+'s' : 'Anti-ship', arm.length ? left+' left · fire' : 'select ships', !arm.length || !left);
   el('a-withdraw').style.display = 'none'; el('a-withdraw-sel').style.display = 'none';
