@@ -78,6 +78,7 @@
   - A level's box now fits the screen whole (the war's plot may still run a little past top and bottom, as before).
   - The KJ-500's map label and its "running for the coast" message named the KJ-500 whatever the radar plane was.
 - **Tests:** `t16-waves` (17), `t18-sidebar` (41, both viewports), `t13` extended with the North Pacific (32), `t14` extended with Blue 2 and its gate runs (66).
+- **Gate 2 passed:** full `run-all` (150-minute soaks), all 17 test files pass; tagged `gate-2` (locally; the remote has refused tag pushes before).
 - **Gate runs** (`t14`, seeds 1–3): Blue 2 won at 3:00 in every run, hands-off and with each package choice (pick F-22A, pick F-35A, default), the wave clock on the HUD throughout; the waves bring what was picked. Blue 2 is easy hands-off (balance is Phase 7).
 
 ## Gate 0 results
