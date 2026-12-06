@@ -94,6 +94,20 @@
   - **Grey levels 1 to 4 on the first page, locked** (`GREY_MENU`, `greyOpen`, which is `freePlayOpen` until Phase 4).
   - Tests: `t13` 52 (both theatres: land and sea, a mile a mile, the camera fit, a destroyer round Shandong's tip and round Guam), `t14` 70, `t15` 68 (the locked Grey cards), `t01` 54.
 
+## Phase 3: Grey Team units and AI (plan: `docs/plans/phase-3.md`, approved)
+- **The level menu by team** (the designer's request): the first page now asks for a team (Blue, Red or the Grey Team, `#teampick`), then lists that team's 12 levels (`menuTeam`, `CAMPAIGN_MENU`). **The Grey Team opens only once both the Blue and the Red campaigns are won** (`greyOpen`: `campaignWon('blue') && campaignWon('red')`; `campaignWon` is a PLACEHOLDER returning false until Phase 4 saves progress). CLAUDE.md and the outline still say "Blue or Red"; the designer's latest word wins, and should be copied into both.
+- **Step 1, the pack's units into `TYPE` and `WPN`**: `packTypes()` makes 30 types from the pack (`PACK_TID`), with loads through `PACK_WPN` (Falcon Sweep's own AMRAAM, AIM-9, PL-15, JSM, YJ-18 and others; new missiles as `PK_*` entries). Every made-up number is marked `placeholder:1`. Drawn in the side's colour; ships through `FORCES.drawGame`, Habakkuk through its plan, flying carriers through `FORCES.drawCarrier`. Test `t19` (10).
+- **Step 2, flying carriers and the trapeze** (`stepFlyCvs`, `flyCvLoad`, `flyLaunchOne`, `flyDock`, `flyStranded`):
+  - Each carries the pack's per-carrier load as a count (`u.aboard`; CL-1201 11 YF-23 + 11 Su-47; An-225 2 F-20 + 6 X-47B; A380 2 F-20 + 2 X-47B); a level entry's `aboard` overrides it.
+  - She launches once a hostile is within 150 nm on her side's picture, or at once with `launch:'start'`: a fighter every half minute off the trapeze, X-47Bs two at a time off the rack.
+  - A parasite goes home to her own carrier (`levelHomeOf` → kind `flycv`), docks within 6 nm, and is back aboard after 15 minutes (PLACEHOLDER: a deck's turnaround).
+  - With her carrier lost she is stranded: she fights on, then circles until her fuel runs out.
+  - The X-47B is now a striker (`T.striker`, `T.uav`, `T.rack`), not a war wingman drone.
+  - A Grey jet flying Red's AI that turns for home in a level now goes to `levelHome` instead of leaving the battle (the Phase 0 placeholder).
+  - **Fix:** `oobCounts` now multiplies a wing by its `per` (a wing on each of several carriers). A CL-1201 group holds 24 F-20s and 40 X-47Bs, not 4 and 8.
+  - Test `t21-flycv` (10).
+- **For the designer:** the CL-1201 (341 m span) is drawn at the An-225's span (`drawK`) so it does not swamp the map at icon scale. Is that right, or should it draw at true size?
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
@@ -106,7 +120,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3: questions answered and their groundwork done; building starts with step 1 (the pack's units into `TYPE` and `WPN`) on the designer's go-ahead.
+- Phase 3 step 3: lasers and railguns; then step 4 (arsenal ships, Habakkuk, the Ulyanovsks, K-278, Anchar and Ka-29), step 5 (the Grey AI), step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
