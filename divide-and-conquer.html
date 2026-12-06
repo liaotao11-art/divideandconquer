@@ -11389,7 +11389,7 @@ function stepFighter(u, dt){
       // home: it turns back with the gas to get there at an economical cruise
       const sweep = u.objective==='carrier' || u.objective==='hunt' || u.objective==='oca' || u.objective==='shipstrike' || u.objective==='pkgEsc' || !!(u.pOrder && !u.pOrder.ai);
       let why = u.fuel <= (S.lv && u.side !== 'red' ? lvHomeFuel(u) : u.T.naval ? Math.max(38, navalHomeFuel(u)) : sweep ? Math.max(44, redHomeFuel(u)) : 44) ? 'fuel' : '';
-      if(!why && u.bvr <= 0 && !(u.r172 > 0) && !(S.lv && u.T.drone && !u.T.bvr)   // (in a level, a drone that never carried missiles stays out) && !(u.objective==='sead' && u.agm > 0) && !(u.pOrder && pOrderArmed(u)) && !(u.T.striker && (u.asm > 0 || u.agm > 0))
+      if(!why && u.bvr <= 0 && !(u.r172 > 0) && !(S.lv && u.T.drone && !u.T.bvr) && !(u.objective==='sead' && u.agm > 0) && !(u.pOrder && pOrderArmed(u)) && !(u.T.striker && (u.asm > 0 || u.agm > 0))   // (in a level, a drone that never carried missiles stays out)
               && !(u.T.naval && u.role==='strike' && u.asm > 0) && !(u.T.bomber && u.asm > 0) && !u.T.jammer
               && !(u.objective==='shipstrike' && u.asm > 0)
               && !(sweep && u.asm > 0 && !WPN[u.T.asmW].gps)){
