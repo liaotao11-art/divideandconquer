@@ -31,6 +31,29 @@ for (const id of ['luzon', 'scs']) {
   T.ok(r.fit.ok, `${id}: the camera fits the box on the screen`, r.fit);
 }
 
+// the North Pacific, in its own projection: the Near Islands are land and the sea between them is not; a mile is a mile (a
+// great-circle distance comes out the same on the map, to 2%); and a ship sent past Attu and Shemya keeps off them
+const np = await page.evaluate(() => {
+  CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'blue', box: THEATRES.northpac.box })); resize && resize();
+  const P = (lon, lat) => thPt('northpac', lon, lat);
+  const places = [[173.15, 52.85, true, 'Attu'], [174.09, 52.72, true, 'Shemya, Eareckson Air Station'], [173.6, 52.4, true, 'Agattu'], [166.2, 55.0, true, 'Bering Island, in the Commander Islands'],
+    [173.8, 52.85, false, 'the sea between Attu and Shemya'], [170, 50, false, 'the North Pacific'], [172, 55, false, 'the Bering Sea']]
+    .map(([lon, lat, land, what]) => ({ what, want: land, got: !!onLand(...P(lon, lat)) }));
+  const hav = (a, b) => { const r = Math.PI / 180, dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2; return 2 * 3440.065 * Math.asin(Math.sqrt(h)); };
+  const miles = [[[172.5, 52.9], [177.5, 52.0]], [[166, 55], [179, 49]], [[170, 48.5], [170, 55.5]]].map(([a, b]) => { const g = hav(a, b), m = Math.hypot(P(...a)[0] - P(...b)[0], P(...a)[1] - P(...b)[1]); return { g: Math.round(g), m: Math.round(m), ok: Math.abs(m / g - 1) < 0.02 }; });
+  const [a, b] = [cam.x + BX0 * cam.k, cam.y + BY0 * cam.k], [c, d] = [cam.x + BX1 * cam.k, cam.y + BY1 * cam.k];
+  S.tutHold = 1; S.units = []; S.missiles = []; S.cmd = null; S.rsq = []; S.raidPlan = []; S.inbound = []; S.waves = [];
+  const from = P(172.4, 52.75), to = P(174.7, 52.7), sh = addUnit('DDG', from[0], from[1], { cs: 'DDG test', hdg: 0 }); sendShip(sh, to[0], to[1]);
+  let wet = true, n = 0; for (; n < 50 * 300 && Math.hypot(sh.x - to[0], sh.y - to[1]) > 3; n++) { step(0.02); if (onLand(sh.x, sh.y)) wet = false; }
+  return { box: [BX0, BY0, BX1, BY1], polys: LAND().length, places, miles, fit: a >= -2 && b >= -2 && c <= innerWidth + 2 && d <= innerHeight + 2,
+    ship: { wet, there: Math.round(Math.hypot(sh.x - to[0], sh.y - to[1])), min: Math.round(n / 50) } };
+});
+T.ok(np.box[2] - np.box[0] > 540 && np.box[2] - np.box[0] < 570 && np.box[3] - np.box[1] === 480 && np.polys > 5, `northpac: a box of 165°E to 180° and 48°N to 56°N is ${np.box[2] - np.box[0]} by ${np.box[3] - np.box[1]} nm, with ${np.polys} shapes of land`, np.box);
+for (const p of np.places) T.ok(p.got === p.want, `northpac: ${p.what} is ${p.want ? 'land' : 'sea'}`, p);
+T.ok(np.miles.every(m => m.ok), `northpac: a mile is a mile (great circle against map, nm: ${np.miles.map(m => m.g + '/' + m.m).join(', ')})`, np.miles);
+T.ok(np.fit, 'northpac: the camera fits the box on the screen');
+T.ok(np.ship.wet && np.ship.there <= 3, `northpac: a destroyer sent past Attu and Shemya gets there in ${np.ship.min} minutes without touching land`, np.ship);
+
 // a unit sent past the edge of a theatre's box stops at it; ships steer round its land
 const edge = await page.evaluate(() => {
   CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'red', box: THEATRES.scs.box }));
