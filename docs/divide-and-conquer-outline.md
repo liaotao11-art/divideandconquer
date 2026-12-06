@@ -1,10 +1,10 @@
-# Divide And Conquer — Proposed Game Outline
+# Divide & Conquer: Indo-Pacific — Proposed Game Outline
 
 Dec 3, 2026 · @Tao Liao
 
 ## At a glance
 
-Divide And Conquer is a campaign RTS for three sides: Blue, Red and the Grey Team. Each side has a 12-level campaign, and all three end in the same all-out final battle, where one side must destroy the other two.
+Divide & Conquer: Indo-Pacific is a campaign RTS for three sides: Blue, Red and the Grey Team. Each side has a 12-level campaign, and all three end in the same all-out final battle, where one side must destroy the other two.
 
 There is no base building and no harvesting. Each level gives you a set force, either all on the map at the start or arriving in timed waves, and a different job to do.
 
@@ -19,7 +19,7 @@ There is no base building and no harvesting. Each level gives you a set force, e
 
 **What changes from Operation Falcon Sweep**
 
-| Falcon Sweep | Divide And Conquer |
+| Falcon Sweep | Divide & Conquer: Indo-Pacific |
 | --- | --- |
 | One battle, or the five-day war, with the full order of battle | 3 campaigns of 12 levels, each with its own forces, theatre and objectives; the old modes leave the menus and return as free play once a campaign is won |
 | Two sides; Taiwan and Japan fight as AI allies | Three sides, each hostile to the other two; the Blue player commands Taiwan and Japan |
@@ -542,7 +542,7 @@ Your answers of 2 and 3 December 2026, all now worked into this outline.
 | Decision | Your answer |
 | --- | --- |
 | Game file | A new file that starts as a copy, so Falcon Sweep stays playable |
-| Title | Divide And Conquer |
+| Title | Divide & Conquer: Indo-Pacific |
 | Name of the third side | Grey Team, drawn in violet |
 | Unit colours | One colour a side, from `FORCES.TEAMS`: Blue `#8FB9CE`, Red `#E8825C`, Grey `#B79BEA`. Every unit, ship, battery and weapon is drawn in its team's colour, whatever palette its own drawing was made in |
 | Place names | Real names everywhere, story text included |

@@ -1,6 +1,6 @@
-# Divide And Conquer: Unit Reference
+# Divide & Conquer: Indo-Pacific: Unit Reference
 
-Updated Dec 5, 2026. Every unit in the "Forces That Never Were" pack, who flies it in Divide And Conquer, what it was in real life, and what it carries in the game. The data lives in the six pack files, loaded in this order: `forces-units.js`, `forces-flying-carriers.js`, `forces-new-units.js`, `forces-grey-team.js`, `forces-balance.js`, `forces-railguns.js`.
+Updated Dec 6, 2026. Every unit in the "Forces That Never Were" pack, who flies it in Divide & Conquer: Indo-Pacific, what it was in real life, and what it carries in the game. The data lives in the nine pack files, loaded in this order: `forces-units.js`, `forces-flying-carriers.js`, `forces-new-units.js`, `forces-grey-team.js`, `forces-balance.js`, `forces-railguns.js`, `forces-alaska.js`, `forces-wz7.js`, `forces-icebreaker.js`.
 
 ## The three sides
 
@@ -54,8 +54,12 @@ Updated Dec 5, 2026. Every unit in the "Forces That Never Were" pack, who flies 
 | MH-60R | Blue | Naval helicopter | 2 Mk 54, 4 Hellfire |
 | E-767 | Blue (Japan) | AWACS | none |
 | E-2D | Blue (Japan) | Radar plane | none |
+| WZ-7 Xianglong | Red | High-altitude reconnaissance drone: finds ships for the Rocket Force and the bombers | none |
+| Arktika class (Project 22220) | Red (lent by Russia) | Nuclear icebreaker: cuts lanes through the Bering Strait's pack ice in the final battle | none; unarmed |
 
 The Ka-27PL is drawn but belongs to no side.
+
+Two groups sit outside the strength budgets. **Alaska** (Blue): about 40 F-22A and 2 E-3 at Elmendorf, 54 F-35A at Eielson and about 8 KC-135 with the 168th Wing; Blue's North Pacific and Arctic waves fly from here. **Russian icebreakers** (Red): Arktika and Sibir, unarmed, arrive at 3:00 in the final battle; the lanes they cut refreeze an hour later, and Blue and the Grey Team may strike them.
 
 ## Special weapons
 
@@ -96,5 +100,7 @@ In all: Habakkuk, 3 Ulyanovsks, 12 arsenal ships, 24 Anchars, the K-278, 3 CL-12
 | IMG_3790 | Ulyanovsk (drawing shows a what-if 2016 fit) | Certain (named) |
 
 Later drawings: MiG-29K, Yak-44E, Ka-27 and Ka-29 three-views (Nov 1); An-225, A380 and X-47B three-views (Nov 2); the CL-1201 from NASA's Figure 4; Habakkuk drawn as a Ford-class carrier stretched to 2,000 by 300 ft.
+
+Dec 6: the WZ-7 from a top-down plan view (scaled to 14.33 m by 24.86 m); the Arktika-class icebreaker from a Project 22220 blueprint's plan view (173.3 m by 34 m).
 
 Still unidentified: a Royal Navy-marked stealth-style aircraft from the Oct 26 batch.

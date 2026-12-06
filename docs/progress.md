@@ -92,6 +92,11 @@
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
 - Step time in the three-way skirmish is 14.6–16.2 ms late in the battle, against 11.9–14.2 ms two-sided.
+- 6 Dec 2026, pack: `src/pack/forces-alaska.js` (the `b-alaska` group) and `src/pack/forces-wz7.js` (the WZ-7 and its
+  drawing). Both are also in the claude.ai Project. Inline them with the other six, in that order, and the Alaska
+  placeholder in the game file can come out.
+- 6 Dec 2026, pack: the WZ-7's drawing retraced from a plan view, and `src/pack/forces-icebreaker.js` (the Arktika class,
+  Red's two icebreakers for the final battle, off-budget). Nine pack files now; inline the new one last.
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
@@ -129,3 +134,9 @@
 - Saves keep a theatre's box, but `THEATRE_LAND` is in the file, not the save: rebuilding a theatre with `tools/theatre.mjs` changes its land for old saves too.
 - `levelStart` alone leaves the briefing up and the keyboard off; tests that press keys start a level with `levelGo(id)` and close its card with `objGateClose()`.
 - `foeList` returns the old single array when a side has only one foe, which is what keeps two-sided play bit-for-bit.
+- `forces-alaska.js` wraps `FORCES.oobStrength`. Groups marked `offBudget` stay out of fighters/support/ships/total and
+  come back separately as `.offBudget`. The budgets are still Blue 1447, Red 1443, Grey 1447. `oobTotals` and
+  `oobRoster` are rosters, not budgets, so they do count Alaska: ask them what a side owns, ask `oobStrength` what it spends.
+- The WZ-7's outline runs round the opening between its two wings along the forward wing's trailing edge (a keyhole),
+  so the opening stays unfilled. Don't "tidy" the repeated point at the wing joint out of `half`.
+- The icebreakers' group is off-budget like Alaska; its roster heading is a new `cats` entry, Icebreakers.
