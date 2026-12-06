@@ -54,6 +54,42 @@ T.ok(np.miles.every(m => m.ok), `northpac: a mile is a mile (great circle agains
 T.ok(np.fit, 'northpac: the camera fits the box on the screen');
 T.ok(np.ship.wet && np.ship.there <= 3, `northpac: a destroyer sent past Attu and Shemya gets there in ${np.ship.min} minutes without touching land`, np.ship);
 
+// the Yellow Sea and the Philippine Sea, built by the same tool: land and sea where they should be, a mile a mile, the box on
+// the screen, and a destroyer that steers round Shandong's eastern tip and round Guam
+const more = [
+  { id: 'yellow', lon: [118, 127], lat: [32.5, 40.5],
+    places: [[120.4, 36.2, true, 'Qingdao'], [122.0, 37.3, true, 'Weihai, on the Shandong peninsula'], [127.0, 37.5, true, 'Seoul'], [126.55, 33.38, true, 'Jeju'],
+             [121.6, 39.0, true, 'Dalian'], [123.5, 35.5, false, 'the Yellow Sea'], [124.5, 37.0, false, 'the sea off Korea']],
+    miles: [[[119, 33], [126, 40]], [[118.5, 36.5], [126.5, 36.5]], [[123, 32.8], [123, 40.2]]],
+    ship: [[121.0, 36.2], [121.9, 37.9]] },
+  { id: 'philsea', lon: [139, 150], lat: [9, 19],
+    places: [[144.78, 13.45, true, 'Guam'], [145.75, 15.2, true, 'Saipan'], [145.63, 14.99, true, 'Tinian'], [146.5, 12.0, false, 'the sea over the Mariana Trench'],
+             [141.0, 15.0, false, 'the Philippine Sea']],
+    miles: [[[139.5, 9.5], [149.5, 18.5]], [[140, 13.5], [149, 13.5]], [[144.8, 9.3], [144.8, 18.7]]],
+    ship: [[144.3, 13.45], [145.25, 13.45]] },
+];
+for (const th of more) {
+  const r = await page.evaluate(th => {
+    CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'blue', box: THEATRES[th.id].box })); resize && resize();
+    const P = (lon, lat) => thPt(th.id, lon, lat);
+    const places = th.places.map(([lon, lat, land, what]) => ({ what, want: land, got: !!onLand(...P(lon, lat)) }));
+    const hav = (a, b) => { const r = Math.PI / 180, dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2; return 2 * 3440.065 * Math.asin(Math.sqrt(h)); };
+    const miles = th.miles.map(([a, b]) => { const g = hav(a, b), m = Math.hypot(P(...a)[0] - P(...b)[0], P(...a)[1] - P(...b)[1]); return { g: Math.round(g), m: Math.round(m), ok: Math.abs(m / g - 1) < 0.02 }; });
+    const [a, b] = [cam.x + BX0 * cam.k, cam.y + BY0 * cam.k], [c, d] = [cam.x + BX1 * cam.k, cam.y + BY1 * cam.k];
+    S.tutHold = 1; S.units = []; S.missiles = []; S.cmd = null; S.rsq = []; S.raidPlan = []; S.inbound = []; S.waves = [];
+    const from = P(...th.ship[0]), to = P(...th.ship[1]), sh = addUnit('DDG', from[0], from[1], { cs: 'DDG test', hdg: 0 }); sendShip(sh, to[0], to[1]);
+    let wet = !onLand(...from) && !onLand(...to), n = 0; for (; n < 50 * 600 && Math.hypot(sh.x - to[0], sh.y - to[1]) > 3; n++) { step(0.02); if (onLand(sh.x, sh.y)) wet = false; }
+    return { box: [BX0, BY0, BX1, BY1], polys: LAND().length, places, miles, fit: a >= -2 && b >= -2 && c <= innerWidth + 2 && d <= innerHeight + 2,
+      ship: { wet, there: Math.round(Math.hypot(sh.x - to[0], sh.y - to[1])), min: Math.round(n / 50) } };
+  }, th);
+  const h = (th.lat[1] - th.lat[0]) * 60;
+  T.ok(r.box[3] - r.box[1] === h && r.polys > 5, `${th.id}: a box of ${th.lon[0]}°E to ${th.lon[1]}°E and ${th.lat[0]}°N to ${th.lat[1]}°N is ${r.box[2] - r.box[0]} by ${r.box[3] - r.box[1]} nm, with ${r.polys} shapes of land`, r.box);
+  for (const p of r.places) T.ok(p.got === p.want, `${th.id}: ${p.what} is ${p.want ? 'land' : 'sea'}`, p);
+  T.ok(r.miles.every(m => m.ok), `${th.id}: a mile is a mile (great circle against map, nm: ${r.miles.map(m => m.g + '/' + m.m).join(', ')})`, r.miles);
+  T.ok(r.fit, `${th.id}: the camera fits the box on the screen`);
+  T.ok(r.ship.wet && r.ship.there <= 3, `${th.id}: a destroyer sent round the land gets there in ${r.ship.min} minutes without touching it`, r.ship);
+}
+
 // a unit sent past the edge of a theatre's box stops at it; ships steer round its land
 const edge = await page.evaluate(() => {
   CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'red', box: THEATRES.scs.box }));

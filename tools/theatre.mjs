@@ -22,6 +22,12 @@ const FILES = ['ne_10m_land.geojson', 'ne_10m_minor_islands.geojson'];
 export const THEATRES = {
   northpac: { name: 'North Pacific', lon: [165, 180], lat: [48, 56], x0: 3000, y0: -1500, margin: [6, 3],
               tag: lon => lon < 170 ? 'ru' : 'us' },        // the Commander Islands and Kamchatka are Russia's; the Aleutians America's
+  // the Yellow Sea: the Shandong and Liaodong peninsulas, Bohai Bay's mouth and Korea's west coast
+  yellow:   { name: 'Yellow Sea', lon: [118, 127], lat: [32.5, 40.5], x0: 3000, y0: -3000, margin: [4, 2],
+              tag: (lon, lat) => lon < 124 || (lat > 39.9 && lon < 124.4) ? 'cn' : 'kr' },   // China west of about 124°E; Korea east
+  // the Philippine Sea and the Mariana Islands: Guam, Rota, Tinian and Saipan, with the Mariana Trench to their east
+  philsea:  { name: 'Philippine Sea and Guam', lon: [139, 150], lat: [9, 19], x0: 5000, y0: 1500, margin: [4, 2],
+              tag: (lon, lat) => lon > 143 ? 'us' : 'fm' },  // Guam and the Northern Marianas are American; Yap and Ulithi, Micronesia's
 };
 const TOL = 0.4;           // nm: the simplified coast stays within this of the real one
 const MIN_AREA = 0.15;     // square nm: smaller rocks are left out
@@ -97,11 +103,11 @@ export function build(id, fcs) {
       for (const [x, y] of ring) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
       if (bx1 < L0 || bx0 > L1 || by1 < A0 || by0 > A1) continue;
       const c = clip(ring, L0, A0, L1, A1); if (c.length < 3) continue;
-      const midLon = c.reduce((s, p) => s + p[0], 0) / c.length;
+      const midLon = c.reduce((s, p) => s + p[0], 0) / c.length, midLat = c.reduce((s, p) => s + p[1], 0) / c.length;
       const q = simplify(c.map(P), TOL).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
       if (q.length < 3 || area(q) < MIN_AREA) continue;
       const key = q.map(p => p.join(',')).join(';'); if (seen.has(key)) continue; seen.add(key);   // the two files share some islands
-      land.push({ tag: T.tag(midLon), p: q.flat() });
+      land.push({ tag: T.tag(midLon, midLat), p: q.flat() });
     }
   }
   const box = [T.x0, T.y0, Math.round(T.x0 + (T.lon[1] - T.lon[0]) * kx), T.y0 + (T.lat[1] - T.lat[0]) * 60];
