@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = resolve(root, process.argv[2] || 'divide-and-conquer.html');
-const ORDER = ['forces-units', 'forces-flying-carriers', 'forces-new-units', 'forces-grey-team', 'forces-balance'];
+const ORDER = ['forces-units', 'forces-flying-carriers', 'forces-new-units', 'forces-grey-team', 'forces-balance', 'forces-railguns'];
 let html = readFileSync(file, 'utf8');
 const begin = n => `<!-- PACK ${n}.js BEGIN: written by tools/inline-pack.mjs from src/pack/${n}.js; do not edit by hand -->`;
 const end = n => `<!-- PACK ${n}.js END -->`;
