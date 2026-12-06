@@ -28,7 +28,7 @@ const out = await page.evaluate(PX => {
     const w = x1 - x0 + 1, h = y1 - y0 + 1, cut = document.createElement('canvas'); cut.width = w; cut.height = h;
     cut.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
     const A = art(t);
-    shots.push({ t, n: TYPE[t].n, side: side(t), w, h, url: cut.toDataURL(), span: A && A.span, k: TYPE[t].drawK || 1, err });
+    shots.push({ t, n: TYPE[t].n, side: side(t), w, h, url: cut.toDataURL(), span: A && A.span, len: A && A.L, k: TYPE[t].drawK || 1, err });
   }
   ctx = keepCtx; airSc = keepSc; UI.spr = keepSpr;
   return shots;
@@ -44,7 +44,7 @@ const html = await page.evaluate(({ out, PX }) => {
     rows.push({ head: name, side, y }); y += 44;
     let x = pad, rowH = 0, line = [];
     const flush = () => { for (const s of line) rows.push({ s, x: s.x, y: y + (rowH - s.h)/2 }); y += rowH + 58; x = pad; rowH = 0; line = []; };
-    for (const s of list) { const cw = Math.max(s.w, 120); if (x + cw > W - pad) flush(); line.push(Object.assign({}, s, { x: x + (cw - s.w)/2, cw })); x += cw + gap; rowH = Math.max(rowH, s.h); }
+    for (const s of list) { const cw = Math.max(s.w, 150); if (x + cw > W - pad) flush(); line.push(Object.assign({}, s, { x: x + (cw - s.w)/2, cw })); x += cw + gap; rowH = Math.max(rowH, s.h); }
     flush(); y += 20;
   }
   return { rows, H: y + 20, W };
@@ -54,7 +54,7 @@ const shot = await page.evaluate(async ({ L, out, PX }) => {
   g.fillStyle = '#0B1117'; g.fillRect(0, 0, L.W, L.H);
   g.fillStyle = '#E6EDF2'; g.font = '600 38px system-ui, sans-serif'; g.fillText('Divide & Conquer: Indo-Pacific: every aircraft, to one scale', 26, 56);
   g.font = '20px system-ui, sans-serif'; g.fillStyle = '#9FB0BC';
-  g.fillText(`Each drawn by the game itself, nose up, ${PX} pixels a metre (the scale bar is 20 m). The CL-1201 (true span 341 m) is drawn 20% wider than the An-225, as it is on the map.`, 26, 90);
+  g.fillText(`Each drawn by the game itself, nose up, ${PX} pixels a metre (the scale bar is 20 m). The CL-1201 (171 m long, 341 m across) keeps its shape but is drawn 20% longer than the An-225, as it is on the map.`, 26, 90);
   g.fillStyle = '#9FB0BC'; g.fillRect(L.W - 26 - 20*PX, 70, 20*PX, 4);
   const col = { blue: FORCES.TEAMS.blue.color, red: FORCES.TEAMS.red.color, grey: FORCES.TEAMS.grey.color };
   for (const r of L.rows) {
@@ -62,7 +62,7 @@ const shot = await page.evaluate(async ({ L, out, PX }) => {
     const s = r.s, im = new Image(); im.src = s.url; await im.decode(); g.drawImage(im, Math.round(r.x), Math.round(r.y));
     g.fillStyle = '#E6EDF2'; g.font = '17px system-ui, sans-serif'; g.textAlign = 'center';
     const cx = s.x + s.w/2, by = r.y + s.h + 22; g.fillText(s.n, cx, by);
-    if (s.span) { g.fillStyle = '#8A9AA6'; g.font = '14px system-ui, sans-serif'; g.fillText(s.span.toFixed(1) + ' m span' + (s.k !== 1 ? ' (drawn ' + (s.span*s.k).toFixed(0) + ' m)' : ''), cx, by + 18); }
+    if (s.span) { g.fillStyle = '#8A9AA6'; g.font = '14px system-ui, sans-serif'; g.fillText(s.span.toFixed(1) + ' m span' + (s.k !== 1 ? ' (drawn ' + (s.span*s.k).toFixed(0) + ' m)' : '') + (s.len ? ', ' + (s.len*s.k).toFixed(0) + ' m long' : ''), cx, by + 18); }
     g.textAlign = 'left';
   }
   return c.toDataURL('image/png');

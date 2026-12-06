@@ -3383,10 +3383,11 @@ function packType(u){
   const cruise = +(g.cruise/60).toFixed(2), lo = g.rcs === 'VLO' || g.rcs === 'LO';
   Object.assign(T, {cruise, dash:+(g.spd*0.72/60).toFixed(1), det:g.radar || 0, lo:lo ? 1 : 0});
   if(g.radius) T.fuel = Math.min(400, Math.round(1.6*g.radius/cruise));
-  // a flying carrier. The CL-1201 (341 m) is drawn 20% wider than the An-225 (the designer's rule), or at the game's aircraft scale it
-  // would cover the theatre (drawK)
+  // a flying carrier. The three are the game's largest aircraft, biggest first: the CL-1201, the An-225, the A380. The CL-1201
+  // (171 m long, 341 m across) keeps her own shape but is drawn 20% longer than the An-225, about 201 m across, or at the game's
+  // aircraft scale she would cover the theatre (drawK; the designer's rule)
   const span = (FORCES.art[id] || {}).span || 0;
-  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:id === 'cl1201' ? +(1.2*FORCES.art.an225.span/span).toFixed(3) : 1}); return T; }
+  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:id === 'cl1201' ? +(1.2*FORCES.art.an225.L/FORCES.art.cl1201.L).toFixed(3) : 1}); return T; }
   if(g.cruise < 200){ T.helo = 1; return T; }                       // the helicopters: their rules come with the ships (step 4)
   const bvr = pick('bvr'), wvr = pick('wvr'), ag = g.agility || 1;
   if(!bvr.length && !wvr.length && !T.asm){                          // radar planes, the jammer and the sub-hunters
