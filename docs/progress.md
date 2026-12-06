@@ -128,6 +128,15 @@
   - **Red and Blue choose between their two enemies the same way** in a level that gives them a style (`ai:{red:'raider'}`); without one they keep to their level orders, so the built levels play as before. (Their fighters already engaged any hostile track they met, from Phase 0.)
   - Choices are counted by side in `S.stat.vult`. All weights are PLACEHOLDERS for Phase 7 (`VULT`).
   - Test `t24-vulture` (9): Grey goes for the weaker of two sides and for the more damaged at equal strength; a hunter holds back where a raider attacks; Red chooses between Blue and Grey. Three-way levels with waves then run 120 minutes as Blue, as Red and as the Grey Team without errors, each side losing 18–35 units.
+- **Step 6, playing as the Grey Team** (`greyPlay()`; `tapGrey`, `lassoGrey`, `greyAction`, `hudGrey`, `orderGreySalvo`):
+  - **Grey's own picture, and only that:** `plotted()` shows a Grey viewer its own units and what `seenBy('grey', …)` holds. Before, a Grey viewer saw Blue's picture. The inspector (`mineSide`) and `sayBlue` now know the Grey viewer too: Blue's own business is not announced to it.
+  - **Commanded the way Red is** (Grey's jets fly Red's doctrine): tap one of yours to pick it up (a tangle of three or more picks them all), then the sea to send it, a Blue or Red aircraft to go after it, a ship to strike her, a ground unit to strike it. Circle select works.
+  - **Ships answer for themselves:** Grey has no carrier groups to move with, so ships tapped together go together, spread round the spot. A hostile ship tapped with ships selected gets their anti-ship missiles at once, if she is in reach and on the picture; otherwise they are set on her and fire as soon as they can (`u.ssmTgt`, which `greyShipStrike` now prefers).
+  - **The Grey Team's own buttons:** Own judgement (lifts your orders), Hold here, Home (for aircraft), and a fire button named after the selected ships' missile. Blue's Supercruise, Tanker and withdrawal buttons and Red's YJ-18 button are gone.
+  - **The status strip:** Grey's fighters up and lost; flying carriers up (or ships afloat); the objectives and wave clock laid out as for Red.
+  - **Fixed:** the objectives card no longer shows "undefined" for a level with no brief.
+  - Test `t25-grey-player` (11 checks at each of 1366×1024 and 1920×1080).
+  - **Not done:** message colours (good/bad) are still worded from Blue's side for a Grey viewer where the old war code says them; levels mostly use `sayMine` and objectives, which are right.
 - **The three flying carriers are the game's largest aircraft, biggest first: CL-1201, An-225, A380** (the designer's rule). The CL-1201 keeps her own shape (171 m long, 341 m across) and is drawn 20% longer than the An-225: 101 m long and 201 m across, against 84 by 88 m and the A380's 73 by 80 m Then, so they leave the map room, all three are drawn at 80% of that (designer, 6 December): the CL-1201 81 by 161 m, the An-225 67 by 71 m, the A380 58 by 64 m (`drawK` 0.472, 0.8, 0.8). `docs/flying-carriers-on-map.png` shows them at the default zoom.
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
@@ -144,7 +153,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3 step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
+- Phase 3 step 7 (`LEVELS.G1`–`G4`, `t20`), then gate 3.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
@@ -152,9 +161,11 @@
 - (answered, done in Phase 2) Blue's AI picks Red ships from Blue's picture; rebalance in Phase 7.
 - (answered) Alaska: the pack's `b-alaska` is used; the placeholder is gone.
 - (answered) The air-share display is removed from Blue's view: done, above.
-- (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
+- (answered, done in Phase 3 step 6) A Grey viewer: supported, with its own picture, buttons and orders.
 - (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.
 - (answered: Phase 7) **Balance:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
+- **The top banner** still reads "Unclassified — playable model of Stillion & Perdue…", the old game's tagline. Replace it with the game's name?
+- **Grey ships' names:** the pack names the arsenal ships "USS New York (AS-01)" and the like, so a Grey ship carries a US prefix. Keep the pack's names, or drop the prefix for the Grey Team?
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
@@ -171,7 +182,7 @@
 - Keep three ideas apart:
   - `u.side`: whose unit it is.
   - `doctrineOf(u)`: whose AI flies it; Grey borrows Red's for now.
-  - The viewer: `S.cfg.side`, `redPlay()`.
+  - The viewer: `S.cfg.side`, `redPlay()`, `greyPlay()`.
 - Red jets' radar range is `T.rdrX || 65` (most Red types have no `rdrX`); use `radarOf(u)`, not raw fields.
 - A Grey unit can reach code that read "not blue" as "red". Two of these are already fixed: landing at Red's bases (which would relaunch the jet as Red) and the `damageShip` tallies. Watch for more.
 - A sweep or escort in progress is not kept in a save: after a load the jets keep their last point but the order is gone.

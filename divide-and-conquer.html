@@ -9751,7 +9751,11 @@ const GREY_SSM = {salvo:4, gap:3};
 function greyShipStrike(u){
   if(S.t < (u.ssmNext || 0)) return;
   const R = WPN[u.T.asmW].rng*0.9; let best = null, bk = -1e9;
-  for(const z of S.units){
+  // the ship you set her on, while she is in reach and on the picture; then her own choice again
+  const o = u.ssmTgt != null ? byId(u.ssmTgt) : null;
+  if(o && (!o.alive || dist(u, o) > R || !seenBy(u.side, o))) u.ssmTgt = null;
+  else if(o) best = o;
+  if(!best) for(const z of S.units){
     if(!z.alive || !z.T.ship || !hostile(u, z)) continue;
     const dx = z.x - u.x, dy = z.y - u.y; if(dx > R || dx < -R || dy > R || dy < -R) continue;
     const d = Math.hypot(dx, dy); if(d > R || !seenBy(u.side, z)) continue;
@@ -10356,7 +10360,7 @@ function levelIntroHtml(){
   const L = lvDef();
   return '<div class="os-body"><button class="pop-x os-x" id="os-x" aria-label="Close the objectives and start">✕</button>'
     + '<h1 id="os-h"><em>'+levelLabel(L)+' · THE OBJECTIVES</em>'+L.name+'</h1>'
-    + '<p class="os-lead">'+L.brief+'</p>' + levelObjCards(false)
+    + (L.brief ? '<p class="os-lead">'+L.brief+'</p>' : '') + levelObjCards(false)
     + '<p class="small">The boxes at the top of the screen keep the count as you play; tap one to see this again.</p>'
     + '</div><div class="os-foot"><button class="go" id="os-go">Start the level</button></div>';
 }
@@ -10367,8 +10371,9 @@ function levelObjHtml(){
     + (S.lv.result ? '<div class="overall"><b>'+(S.lv.result.won ? 'Won' : 'Lost')+'</b> at '+tClock(S.lv.result.t)+'.</div>' : '');
 }
 // the status strip: the first objective in the middle box, and what would lose the level in the box beside it
+// (commanding the Grey Team, the strip is laid out as it is for Red)
 function levelStrip(){
-  const red = lvDef().player === 'red', V = S.lv, win = V.obj.find(o=>o.role === 'win'), lose = V.obj.find(o=>o.role === 'lose');
+  const red = lvDef().player !== 'blue', V = S.lv, win = V.obj.find(o=>o.role === 'win'), lose = V.obj.find(o=>o.role === 'lose');
   const bar = (id, k, f, tick)=>{ objBar(id, k, f, 0, tick); const b = el(id).querySelector('.ob'); if(b) b.style.display = ''; };
   if(win && win.type === 'holdAir'){ const need = win.share*win.until; setStat('st-tw', Math.round(win.held)+' / '+Math.round(need)+' min', 'air held · '+(win.now && win.now.held ? 'yours now' : 'not yours now'), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : win.now && win.now.held ? 'good' : 'warn'); bar('st-tw', 'air', win.held/win.until, win.share); }
   else if(win && win.type === 'killCount'){ setStat('st-tw', (win.got || 0)+' / '+win.n, 'shot down · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
@@ -12343,10 +12348,12 @@ function intruderFor(u){
 // With the People's Liberation Army chosen in the briefing you command their forces, and the Americans
 // fight on their own under a commander of their own (stepBlueCmd), making the calls you would.
 function redPlay(){ return !!(S && S.cfg && S.cfg.side === 'red'); }
+// commanding the Grey Team: its jets fly Red's doctrine, so it is commanded the way Red is, from its own picture
+function greyPlay(){ return !!(S && S.cfg && S.cfg.side === 'grey'); }
 function sayMine(text, kind, lvl){ say.mine = 1; try { say(text, kind || 'mine', lvl); } finally { say.mine = 0; } }
 // Blue Team's own business: its decks, tankers, fuel, relief flights, orders and squadron names. Commanding Red
 // Team you hear of Blue only what your radars and sensors show, so these lines are not said at all.
-function sayBlue(text, kind, lvl){ if(!redPlay()) say(text, kind, lvl); }
+function sayBlue(text, kind, lvl){ if(!redPlay() && !greyPlay()) say(text, kind, lvl); }
 // Strict fog of war (the setting fog:'strict', on for every new game): every side sees only what its own sensors see.
 // Blue no longer has Red's ships on its picture for nothing, nor hears what Red's command decides and launches.
 function strictFog(){ return !!(S && S.cfg && S.cfg.fog === 'strict'); }
@@ -12810,6 +12817,167 @@ function supSend(sup, x, y){
   sayMine(upFirst(redWhat(sup))+(sup.length > 1 ? ' move their orbits, ' : ' moves its orbit, ')+Math.round(Math.min(...sup.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
 }
 function redGroupName(u){ const cv = carriersOf('red')[u.cvi||0]; return cv ? nameOf(cv)+'\'s group' : 'the group'; }
+/* ---------------- commanding the Grey Team ----------------
+   The Grey Team's jets fly Red's doctrine, so they take Red's orders: tap one of yours to pick it up, then the sea to send it,
+   an aircraft to go after it, a ship to strike her, a ground unit to strike it. Its ships each answer for themselves, with
+   no carrier group to move with: tapped together they go together, and a hostile ship tapped is the one their missiles fire
+   at as soon as she is in reach and on the picture. Everything is seen from the Grey picture alone. */
+const SIDE_NM = {blue:'Blue', red:'Red', grey:'Grey'};
+function foeInfo(u){ return blueInfo(u).replace(/^Blue/, SIDE_NM[u.side] || 'Theirs'); }
+// a Grey ship's anti-ship missile, by name, and how many she has left
+function greyAsm(ships){ const w = ships.map(u=>u.T.asmW).find(Boolean); return w && WPN[w] ? WPN[w].name : 'anti-ship missiles'; }
+// a salvo you order from Grey ships at one hostile ship: each that has missiles for her, in reach and with her on the picture
+function orderGreySalvo(ships, tgt){
+  let n = 0, any = false, far = 1e9;
+  for(const u of ships){
+    if(!(u.asm > 0) || !u.T.asmW) continue;
+    any = true; far = Math.min(far, dist(u, tgt));
+    u.ssmTgt = tgt.id;
+    if(dist(u, tgt) > WPN[u.T.asmW].rng*0.9 || !seenBy('grey', tgt)) continue;
+    const a0 = u.asm; u.ssmNext = 0; greyShipStrike(u); n += a0 - u.asm;
+  }
+  (S.pings = S.pings || []).push({x:tgt.x, y:tgt.y, t0:performance.now()});
+  if(!any) sayMine('Nothing selected has anti-ship missiles left.', 'bad');
+  else if(!n) sayMine('Set on '+nameOf(tgt)+': '+(far > Math.max(...ships.filter(u=>u.T.asmW).map(u=>WPN[u.T.asmW].rng*0.9)) ? 'out of reach at '+Math.round(far)+' nm, ' : 'no track on her yet, ')+'they fire as soon as they can.', 'mine');
+}
+function tapGrey(sx, sy){
+  if(!S || S.over) return;
+  const me = 'grey', sels = S.sel.map(id=>byId(id)).filter(u=>u && u.alive && u.side === me);
+  if(!sels.length){
+    const tg = tangleAt(sx, sy, u=>u.side === me && isAirR(u));
+    if(tg.length >= 3){ S.sel = tg.map(u=>u.id); S.insp = null; sayMine(tg.length+' of yours there: all selected. Pick one out in the panel, or send them together.', ''); hud(); return; }
+  }
+  const hit = pickAt(sx, sy, sels.length > 0);
+  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw);
+  if(hit && hit.side !== me && hostile(me, hit.side)){
+    if(!sels.length){ S.insp = hit.id; sayMine(foeInfo(hit), ''); hud(); return; }
+    if(air.length){
+      if(hit.T.ship){
+        const go = air.filter(u=>u.asm > 0), rest = air.filter(u=>!(u.asm > 0));
+        go.forEach(u=>{ u.pOrder = {kind:'strike', tgt:hit.id}; });
+        rest.forEach(u=>{ u.pOrder = {kind:'move', x:hit.x, y:hit.y}; u.orbA = null; });
+        if(go.length) sayMine('Strike on '+nameOf(hit)+': '+redWhat(go)+(rest.length ? ', '+redWhat(rest)+' as cover' : '')+'.', 'mine');
+        else sayMine('Nothing left for ships: they go out as cover.', 'bad');
+      } else if(groundUnit(hit)) orderGround(air, hit);
+      else if(hit.T.fighter || hit.T.hva || hit.T.aew || hit.T.asw){
+        air.forEach(u=>{ u.pOrder = {kind:'attack', tgt:hit.id}; });
+        sayMine(upFirst(redWhat(air))+' going after '+blueName(hit)+'.', 'mine');
+      } else {
+        air.forEach(u=>{ u.pOrder = {kind:'move', x:hit.x, y:hit.y}; u.orbA = null; });
+        sayMine(upFirst(redWhat(air))+' on the way, '+Math.round(Math.min(...air.map(u=>dist(u, hit))))+' nm.', 'mine');
+      }
+      (S.pings = S.pings || []).push({x:hit.x, y:hit.y, t0:performance.now()});
+    }
+    if(sup.length) supSend(sup, hit.x, hit.y);
+    if(ships.length && hit.T.ship) orderGreySalvo(ships, hit);
+    else if(ships.length && !air.length && !sup.length) sayMine('Ships fire only at ships: tap a hostile ship.', '');
+    hud(); return;
+  }
+  if(hit && hit.side === me){
+    // picked up; tapped again, let go; an aircraft tapped with aircraft picked up joins them
+    S.rsFocus = null;
+    if(S.sel.length === 1 && S.sel[0] === hit.id) S.sel = [];
+    else if(isAirR(hit) && sels.length && sels.every(isAirR) && !S.sel.includes(hit.id)) S.sel = S.sel.concat(hit.id);
+    else if(hit.T.ship && sels.length && sels.every(u=>u.T.ship) && !S.sel.includes(hit.id)) S.sel = S.sel.concat(hit.id);
+    else {
+      S.sel = [hit.id];
+      if(hit.T.ship) sayMine(nameOf(hit)+' selected: tap the sea to move her, a hostile ship to fire '+greyAsm([hit])+'s.', '');
+      else if(hit.T.aew || hit.T.asw) sayMine(hit.T.n+' selected: tap the sea to move its orbit.', '');
+      else if(!S.greyHint){ S.greyHint = 1; sayMine('Selected: tap the sea, a Blue or Red aircraft, ship or ground unit.', ''); }
+    }
+    hud(); return;
+  }
+  if(!hit && !sels.length) S.insp = null;
+  if(sels.length){
+    const [wx, wy] = s2w(sx, sy), x = clamp(wx, BX0+6, BX1-6), y = clamp(wy, BY0+6, BY1-6);
+    (S.pings = S.pings || []).push({x, y, t0:performance.now()});
+    if(air.length){ air.forEach(u=>{ u.pOrder = {kind:'move', x, y}; u.orbA = null; }); sayMine(upFirst(redWhat(air))+' on the way, '+Math.round(Math.min(...air.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine'); }
+    if(sup.length) supSend(sup, x, y);
+    if(ships.length){
+      if(onLand(x, y)) sayMine('That is ashore: a ship goes where there is sea.', 'bad');
+      else {
+        ships.forEach((u, i)=>{ const a = i*2.4, r = i ? 4 + i : 0, [gx, gy] = seaRoom(x + Math.cos(a)*r, y + Math.sin(a)*r, shipLen(u)/2 + 2); u.pHold = 1; u.ordered = 1; sendShip(u, gx, gy); });
+        sayMine((ships.length > 1 ? ships.length+' ships' : nameOf(ships[0]))+' under way, '+Math.round(Math.min(...ships.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
+      }
+    }
+  }
+  hud();
+}
+// a loop drawn round some of yours: the aircraft in it, else the ships
+function lassoGrey(poly){
+  const inL = u=>u.alive && u.side === 'grey' && inPoly(u.x, u.y, poly);
+  let picked = S.units.filter(u=>inL(u) && isAirR(u));
+  if(!picked.length) picked = S.units.filter(u=>inL(u) && u.T.ship);
+  S.lasso = false; S.rsFocus = null;
+  if(!picked.length){ sayMine('Nothing of yours inside that loop.', ''); hud(); return; }
+  S.sel = picked.map(u=>u.id);
+  sayMine(upFirst(redWhat(picked))+' selected.', '');
+  hud();
+}
+// the buttons under the plot: their own judgement, hold here, home, and fire
+function greyAction(id){
+  if(!S || S.over) return;
+  const sels = S.sel.map(i=>byId(i)).filter(u=>u && u.alive && u.side === 'grey');
+  const air = sels.filter(u=>u.T.fighter), ships = sels.filter(u=>u.T.ship), sup = sels.filter(u=>u.T.aew || u.T.asw);
+  if(!sels.length){ sayMine('Select some of yours first.', ''); return; }
+  if(id === 'a-dash'){                 // your orders lifted: the Grey Team's own choice of targets again
+    air.forEach(u=>{ u.pOrder = null; u.vultOn = null; });
+    sup.forEach(supPlan);
+    ships.forEach(u=>{ u.pHold = 0; u.ssmTgt = null; });
+    sayMine(upFirst(redWhat(sels))+' back to '+(sels.length > 1 ? 'their' : 'its')+' own judgement.', '');
+  } else if(id === 'a-def'){           // hold here
+    air.forEach(u=>{ u.pOrder = {kind:'move', x:u.x, y:u.y}; u.orbA = null; });
+    sup.forEach(u=>supStation(u, u.x, u.y));
+    ships.forEach(u=>{ u.pHold = 1; u.ordered = 1; u.orbit = [u.x, u.y]; u.via = null; u.wp = null; });
+    sayMine(upFirst(redWhat(sels))+' holding where '+(sels.length > 1 ? 'they are' : 'it is')+'.', '');
+  } else if(id === 'a-tank'){          // home to refuel and rearm: a field, a deck, or a flying carrier's trapeze
+    if(!air.length){ sayMine('Home is for aircraft: select some first.', ''); return; }
+    air.forEach(u=>{ u.pOrder = null; u.rtb = true; u.rtbWhy = 'ordered'; });
+    sayMine(upFirst(redWhat(air))+' heading home to refuel and rearm.', '');
+  } else if(id === 'a-launch'){        // a salvo now at the best ship on the picture, or the one you set them on
+    const arm = ships.filter(u=>u.asm > 0 && u.T.asmW);
+    if(!arm.length){ sayMine(ships.length ? 'No anti-ship missiles left in the ships selected.' : 'Select some ships first.', ''); return; }
+    let n = 0; for(const u of arm){ const a0 = u.asm; u.ssmNext = 0; greyShipStrike(u); n += a0 - u.asm; }
+    if(!n) sayMine('No salvo: no hostile ship in reach and on the picture.', 'bad');
+  }
+  hud();
+}
+// the top of the screen, the cards and the buttons, commanding the Grey Team
+function hudGrey(){
+  const mine = u=>u.alive && u.side === 'grey';
+  const up = S.units.filter(u=>mine(u) && u.T.fighter && !u.T.bomber && !u.T.striker && !u.T.flycv).length;
+  setStat('st-mag', up, 'fighters up · '+((S.lv && S.lv.lost.grey) || 0)+' lost', up < 6 ? 'warn' : '');
+  const fc = S.units.filter(u=>mine(u) && u.T.flycv), sh = S.units.filter(u=>mine(u) && u.T.ship);
+  if(fc.length) setStat('st-hva', fc.length, 'flying carriers up'+(fc.some(u=>u.hits) ? ' · hit' : ''), fc.some(u=>u.hits) ? 'warn' : '');
+  else setStat('st-hva', sh.length || '—', sh.length ? 'ships afloat' : 'no ships', '');
+  const r = el('roster');
+  if(S.lv) levelRoster(r);
+  // the buttons
+  const sels = S.sel.map(id=>byId(id)).filter(u=>u && u.alive && u.side === 'grey');
+  const fs = sels.filter(u=>u.T.fighter), ss = sels.filter(u=>u.T.ship);
+  const set = (id, t, sm, dis)=>{ const b = el(id); b.style.display = ''; b.disabled = !!dis; b.classList.remove('on'); b.firstChild.textContent = t; b.querySelector('small').textContent = sm; };
+  set('a-dash', 'Own judgement', sels.some(u=>(u.pOrder && !u.pOrder.ai) || u.pHold || u.pSt || u.ssmTgt != null) ? 'lift your orders' : 'their own targets', !sels.length);
+  set('a-def', 'Hold here', 'stop where they are', !sels.length);
+  set('a-tank', 'Home', fs.length ? fs.length+' to refuel & rearm' : 'refuel & rearm', !fs.length);
+  const arm = ss.filter(u=>u.T.asmW), left = arm.reduce((a,u)=>a + (u.asm||0), 0);
+  set('a-launch', arm.length ? greyAsm(arm)+'s' : 'Anti-ship', arm.length ? left+' left · fire' : 'select ships', !arm.length || !left);
+  el('a-withdraw').style.display = 'none'; el('a-withdraw-sel').style.display = 'none';
+  const tl = el('t-lasso'), ta = el('t-assign'), tc = el('t-clear');
+  tl.classList.toggle('on', S.lasso);
+  tl.querySelector('small').textContent = S.lasso ? 'draw a loop' : 'off';
+  tc.classList.toggle('empty', sels.length===0);
+  tc.querySelector('small').textContent = sels.length ? sels.length+' selected' : '—';
+  ta.classList.toggle('arm', S.arm);
+  ta.querySelector('small').textContent = S.arm ? 'tap 1 to 9' : (fs.length ? fs.length+' to a flight' : 'to a flight');
+  for(const n of [1,2,3,4,5,6,7,8,9]){
+    const b = el('t-f'+n), m = flightMembers(n);
+    b.classList.toggle('empty', m.length===0);
+    b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
+    b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
+  }
+  lvTools(sels);
+}
+
 function blueName(u){ return u.T.ship ? shipName(u) : u.T.hva ? nameOf(u) : (u.cs ? u.cs+', ' : '')+(/^[AEFHIO]/.test(u.T.n) ? 'an ' : 'a ')+u.T.n; }
 function blueInfo(u){
   if(u.T.ship) return 'Blue: '+shipName(u)+(u.dmg ? ', hit' : '')+'.';
@@ -13388,6 +13556,7 @@ function stepBlueCmd(){
 }
 function plotted(u){
   if(u.tutShow) return true;
+  if(greyPlay()) return u.side === 'grey' || seenBy('grey', u);   // commanding the Grey Team: its own picture, and only that
   if(!redPlay()) return u.side === 'blue' || !S.seen || S.seen.has(u.id);
   if(u.side === 'red') return true;
   if(S.lv || u.side === 'grey') return seenBy('red', u);       // in a level, Red's picture is its own sensors'
@@ -19138,7 +19307,7 @@ el('i-ctr').onclick = ()=> inspCenter();
 if(RM_Q){ const f = ()=>uiApply(); if(RM_Q.addEventListener) RM_Q.addEventListener('change', f); else if(RM_Q.addListener) RM_Q.addListener(f); }
 
 /* ---------------- the inspector ---------------- */
-function mineSide(){ return redPlay() ? 'red' : 'blue'; }
+function mineSide(){ return redPlay() ? 'red' : greyPlay() ? 'grey' : 'blue'; }
 function friendOf(u){ return u.side === mineSide(); }
 function inbound(u){ const a = S.mByTgt && S.mByTgt.get(u.id); return a ? a.filter(m=>!m.dead) : []; }
 function outbound(u){ const o = []; for(const m of S.missiles) if(m.from === u.id && !m.dead) o.push(m); return o; }
@@ -20335,7 +20504,7 @@ function hudCore(){
   const mm = Math.floor(S.t), hh = Math.floor(mm/60);
   setStat('st-clock', 'T+'+String(hh).padStart(2,'0')+':'+String(mm%60).padStart(2,'0'), campOn() ? 'day '+S.day+' of '+CAMP.days : 'clock','');
   // the buttons' own labels, put back after a game commanding their side
-  const mode = redPlay() ? 'red' : 'blue';
+  const mode = redPlay() ? 'red' : greyPlay() ? 'grey' : 'blue';
   if(hud.mode !== mode){
     hud.acts = hud.acts || Object.fromEntries(['a-dash','a-def','a-tank','a-launch','a-withdraw','a-withdraw-sel'].map(i=>[i, el(i).innerHTML]));
     if(mode === 'blue') for(const [i, h] of Object.entries(hud.acts)){ el(i).innerHTML = h; el(i).style.display = ''; }
@@ -20343,6 +20512,7 @@ function hudCore(){
   }
   rtabSync(); rtabFollow(); rtabAlerts();
   if(mode === 'red'){ hudRed(); return; }
+  if(mode === 'grey'){ hudGrey(); return; }
   const tkA = S.units.filter(u=>u.alive&&u.type==='TKR').length;
   const awA = S.units.some(u=>u.alive&&u.type==='AWACS');
   const off = Math.round(100*totalOffload()/(3*TYPE.TKR.pool));
@@ -20906,6 +21076,7 @@ function lassoSelect(scr){
   if(!S || S.over) return;
   const poly = scr.map(p=>s2w(p[0],p[1]));
   if(redPlay()) return lassoRed(poly);
+  if(greyPlay()) return lassoGrey(poly);
   const grab = pred => S.units.filter(u=>u.alive && u.side==='blue' && pred(u) && inPoly(u.x,u.y,poly));
   // fighters and ships first; the support aircraft only when nothing else is in the loop,
   // so a loop round the fighters does not drag a tanker into the fight
@@ -21068,6 +21239,7 @@ function tap(sx, sy){
   }
   S.samPick = null;
   if(redPlay()) return tapRed(sx, sy);
+  if(greyPlay()) return tapGrey(sx, sy);
   S.deckFocus = null;
   const sels = S.sel.map(id=>S.units.find(u=>u.id===id)).filter(u=>u&&u.alive);
   const hasSel = sels.length > 0;
@@ -21319,6 +21491,7 @@ function orderBomberLand(bs, kind, id){
 function commandAt(sx, sy){
   if(!S || S.over) return;
   if(redPlay()) return tapRed(sx, sy);
+  if(greyPlay()) return tapGrey(sx, sy);
   const sels = S.sel.map(id=>S.units.find(u=>u.id===id)).filter(u=>u&&u.alive);
   if(!sels.length){ say('Select something first, then right-click where it should go.',''); return; }
   const hit = pickAt(sx, sy, true);
@@ -22152,7 +22325,7 @@ el('a-launch').onclick = ()=>{ if(!S||S.over) return;
 el('a-withdraw').onclick = ()=>{ if(!S||S.over) return; executeWithdrawal(); };
 for(const id of ['a-dash','a-def','a-tank','a-launch']){
   const b = el(id), f = b.onclick;
-  b.onclick = e=>{ if(redPlay()) return redAction(id); return f(e); };
+  b.onclick = e=>{ if(redPlay()) return redAction(id); if(greyPlay()) return greyAction(id); return f(e); };
 }
 el('a-withdraw-sel').onclick = ()=>{ if(!S||S.over||!S.sel.length) return; withdrawSelected(); };
 
