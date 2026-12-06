@@ -9655,6 +9655,64 @@ function flyStranded(u, dt){
   return true;
 }
 
+/* ---------------- the computer's own targeting: the vulture ----------------
+   The Grey Team is at war with both sides and strikes whichever is weaker where it is: every two minutes each of its jets
+   under the computer's command weighs every enemy on its side's picture, Red's and Blue's alike. A target is worth more the
+   more it matters (a radar plane, a tanker or a carrier above a fighter) and the more its side has already lost; less the
+   more of its own side's strength is near it, and the further away it is. One whose side is stronger round it than this jet's
+   own group is avoided: a raider takes on up to one and a half times its strength, a patient hunter only what it outnumbers.
+   A jet with air-to-air missiles goes after an aircraft; one with anti-ship missiles, a ship. Red and Blue use the same
+   weighing in a level that gives them a style (L.ai), so they too choose between their two enemies. PLACEHOLDER weights. */
+const VULT = {every:2, near:60, dist:600, dmg:1, avoid:{raider:1.5, hunter:1}};
+// a side's fighting strength within reach of a point: a fighter with missiles 1, one without 0.4, a flying carrier with lasers 2,
+// a warship by her magazine (up to 3), radar planes and tankers a little
+function vultStrength(side, x, y, R){
+  let k = 0;
+  for(const u of S.units){
+    if(!u.alive || u.side !== side || u.departed) continue;
+    const dx = u.x - x, dy = u.y - y; if(dx > R || dx < -R || dy > R || dy < -R || dx*dx + dy*dy > R*R) continue;
+    if(u.T.fighter) k += (u.bvr > 0 || u.wvr > 0) ? 1 : 0.4;
+    else if(u.T.flycv) k += u.T.hel ? 2 : 0.5;
+    else if(u.T.ship) k += u.ad ? Math.min(3, (u.mag || 0)/40 + 0.5) : 0.3;
+    else if(u.T.aew || u.T.hva || u.T.asw) k += 0.2;
+  }
+  return k;
+}
+function vultWorth(t){ return t.T.carrier || t.T.flycv ? 5 : t.T.aew || t.T.tanker || t.T.hva || t.T.asw ? 3 : t.T.ship ? 2 : 1; }
+function stepVulture(side, style){
+  const V = S.lv, lost = V.lost || {}, mine = [];
+  for(const u of S.units) if(u.alive && u.side === side && u.T.fighter && !u.lvHome && !u.rtb && !u.T.jammer && (u.bvr > 0 || u.wvr > 0 || u.asm > 0)) mine.push(u);
+  if(!mine.length) return;
+  // the enemies on this side's picture, each with its own side's strength round it
+  const left = {}; for(const u of S.units) if(u.alive) left[u.side] = (left[u.side] || 0) + 1;
+  const C = [];
+  for(const t of S.units){
+    if(!t.alive || t.departed || !hostile(side, t) || groundUnit(t) || t.T.sub || !seenBy(side, t)) continue;
+    if(!(t.T.ship || t.T.fighter || t.T.flycv || t.T.aew || t.T.hva || t.T.asw)) continue;
+    const L0 = lost[t.side] || 0, hurt = L0/Math.max(1, L0 + (left[t.side] || 0));
+    C.push({t, local:vultStrength(t.side, t.x, t.y, VULT.near), w:vultWorth(t)*(1 + VULT.dmg*hurt)});
+  }
+  if(!C.length) return;
+  const avoid = VULT.avoid[style] || VULT.avoid.raider, tally = S.stat.vult || (S.stat.vult = {});
+  for(const u of mine){
+    const own = vultStrength(side, u.x, u.y, VULT.near);
+    const air = u.bvr > 0 || u.wvr > 0, ship = u.asm > 0 && u.T.asmW && WPN[u.T.asmW].asm;
+    let best = null, bk = -1e9;
+    for(const c of C){
+      const t = c.t;
+      if(t.T.ship ? !ship : !air) continue;                          // the weapon for it
+      if(c.local > own*avoid) continue;                              // stronger there than we are: leave it
+      const k = c.w/(1 + c.local) - dist(u, t)/VULT.dist;
+      if(k > bk){ bk = k; best = t; }
+    }
+    if(!best) continue;
+    tally[best.side] = (tally[best.side] || 0) + 1;
+    if(doctrineOf(u) === 'red') u.pOrder = best.T.ship ? {kind:'strike', tgt:best.id, ai:1} : {kind:'attack', tgt:best.id, ai:1};
+    else { u.station = [best.x, best.y]; u.ownStation = 1; }
+    u.vultOn = best.id;
+  }
+}
+
 /* ---------------- under the sea, in a level ----------------
    No radar sees a submarine. Each side hears the others' on sonar: a submarine hears one within 10 nm, an Anchar (her big hull
    sonar) 12 nm, a helicopter dipping its sonar 8 nm, a sub-hunting aircraft 15 nm, any other warship with a sonar 6 nm
@@ -9975,6 +10033,11 @@ function stepLevel(dtMin){
       if(!u.alive || u.side === S.cfg.side || !u.lvOrder || u.lvHome || !u.T.fighter) continue;
       if(doctrineOf(u) === 'red' ? !u.pOrder && !u.rtb : !u.station) levelOrder(u, u.lvOrder, L);
     }
+  }
+  // the computer's sides that pick their own targets: the Grey Team always, Red or Blue where the level gives them a style
+  if(S.t >= (V.vultNext || 0)){
+    V.vultNext = S.t + VULT.every;
+    for(const side of S.sides) if(side !== S.cfg.side && (side === 'grey' || (L.ai || {})[side])) stepVulture(side, (L.ai || {})[side] || 'raider');
   }
   stepObjectives(dtMin);
 }

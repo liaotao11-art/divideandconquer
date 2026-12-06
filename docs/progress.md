@@ -122,6 +122,12 @@
   - **The K-278 below torpedo reach** (`subDeep`): deeper than 800 m (`SUB_REACH`), torpedoes run over her and the hunt after she fires misses her. She comes up to fire and stays within reach for 4 minutes afterwards (PLACEHOLDER, `SUB_UP`).
   - **The Ka-29** flies from an Anchar placed with her (`stepHelo`), circling her at 5 nm and adding its dipping sonar. It is unarmed, as in the pack; its troop-carrying role comes with Grey 11.
   - Test `t23-grey-ships` (13).
+- **Step 5, the computer's targeting with two enemies** (`stepVulture`, `vultStrength`, `vultWorth`; every 2 minutes in a level):
+  - **The Grey Team picks on the weaker side.** Each of its computer-flown jets scores every enemy on the Grey picture, Red's and Blue's alike. Worth: carrier or flying carrier 5; radar plane, tanker or sub-hunter 3; ship 2; fighter 1. Worth rises with the share of its side already lost, falls with its side's strength within 60 nm, and falls with distance (1 per 600 nm). A jet with air-to-air missiles takes an aircraft; one with anti-ship missiles, a ship.
+  - **It avoids the stronger:** a target whose side is stronger round it than the jet's own group is left alone. A raider (the default) takes on up to 1.5 times its strength, a hunter (`ai:{grey:'hunter'}`) only what it can match.
+  - **Red and Blue choose between their two enemies the same way** in a level that gives them a style (`ai:{red:'raider'}`); without one they keep to their level orders, so the built levels play as before. (Their fighters already engaged any hostile track they met, from Phase 0.)
+  - Choices are counted by side in `S.stat.vult`. All weights are PLACEHOLDERS for Phase 7 (`VULT`).
+  - Test `t24-vulture` (9): Grey goes for the weaker of two sides and for the more damaged at equal strength; a hunter holds back where a raider attacks; Red chooses between Blue and Grey. Three-way levels with waves then run 120 minutes as Blue, as Red and as the Grey Team without errors, each side losing 18–35 units.
 - **The three flying carriers are the game's largest aircraft, biggest first: CL-1201, An-225, A380** (the designer's rule). The CL-1201 keeps her own shape (171 m long, 341 m across) and is drawn 20% longer than the An-225: 101 m long and 201 m across, against 84 by 88 m and the A380's 73 by 80 m Then, so they leave the map room, all three are drawn at 80% of that (designer, 6 December): the CL-1201 81 by 161 m, the An-225 67 by 71 m, the A380 58 by 64 m (`drawK` 0.472, 0.8, 0.8). `docs/flying-carriers-on-map.png` shows them at the default zoom.
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
@@ -138,7 +144,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3 step 5 (the Grey AI, and Red and Blue against two enemies); then step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
+- Phase 3 step 6 (playing as Grey), step 7 (`LEVELS.G1`–`G4`, `t20`), gate 3.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
