@@ -1,4 +1,4 @@
-/* Divide And Conquer — the Alaska group (b-alaska)
+/* Divide & Conquer: Indo-Pacific — the Alaska group (b-alaska)
  *
  * Added 6 Dec 2026. Load after forces-balance.js.
  *

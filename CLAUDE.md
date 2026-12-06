@@ -1,6 +1,6 @@
-# Divide And Conquer: instructions for Claude Code
+# Divide & Conquer: Indo-Pacific: instructions for Claude Code
 
-You are building **Divide And Conquer**, a three-sided, Command & Conquer–style campaign RTS, by turning
+You are building **Divide & Conquer: Indo-Pacific**, a three-sided, Command & Conquer–style campaign RTS, by turning
 `reference/Operation_Falcon_Sweep.html` (a working single-file HTML5/JavaScript air, naval and missile war) into a new game.
 The design is settled: **`docs/divide-and-conquer-outline.md` is the source of truth.** Build what it says. When something
 in it looks unworkable, stop and ask the designer (the user), proposing a fix, rather than redesigning it yourself.
@@ -35,6 +35,7 @@ If any pack file or the island drawings file is missing, stop and ask the design
 - Veterans carry over between levels. Strategic sites give bonuses, never units. The player can pause and give orders.
 - **Equal strength budgets** by default (`FORCES.strength`, `FORCES.oobStrength`), shifted by difficulty.
 - **The Grey Team carries Red's and Blue's current missiles** (`FORCES.upgrade`). In its own campaign each upgrade unlocks with the unit; until then the design keeps its old missile (`FORCES.oldLoads`).
+- **The game's name is Divide & Conquer: Indo-Pacific** in every title, menu and document.
 - **Real place names** in all player-facing text: Taiwan, not "the island".
 - **One battle and the Five-day war retire** from the menus. The guided tutorial and the training range stay and must keep working.
 - Text announcer now; sound later.

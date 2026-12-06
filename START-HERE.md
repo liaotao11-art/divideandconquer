@@ -1,4 +1,4 @@
-# Building Divide And Conquer with Claude Code
+# Building Divide & Conquer: Indo-Pacific with Claude Code
 
 This folder is the starting kit. Claude Code reads `CLAUDE.md` automatically. That file holds the rules, the decisions you've
 made, where things live in the old game, and how to test. The design itself is `docs/divide-and-conquer-outline.md`.

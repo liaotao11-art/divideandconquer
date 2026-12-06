@@ -1,4 +1,4 @@
-/* Divide And Conquer — the Russian icebreakers (arktika)
+/* Divide & Conquer: Indo-Pacific — the Russian icebreakers (arktika)
  *
  * Added 6 Dec 2026. Load after forces-wz7.js (it relies on forces-alaska.js for off-budget groups).
  *

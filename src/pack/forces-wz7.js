@@ -1,4 +1,4 @@
-/* Divide And Conquer — the WZ-7 Xianglong (wz7)
+/* Divide & Conquer: Indo-Pacific — the WZ-7 Xianglong (wz7)
  *
  * Added 6 Dec 2026; drawing traced the same day. Load after forces-alaska.js.
  *
