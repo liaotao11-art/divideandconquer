@@ -87,8 +87,10 @@ Load order; each file layers onto the global `FORCES`:
 4. `forces-grey-team.js`: the Grey Team, the upgraded missiles, the CL-1201 and Habakkuk as units, and the orders of battle (`FORCES.oob`)
 5. `forces-balance.js`: the balanced orders of battle (it rebuilds `FORCES.oob`) and the strength ratings
 6. `forces-railguns.js`: heavy railguns on Habakkuk (4) and the arsenal ships (2 each, in place of the 155 mm guns), and the railgun mount drawing
+7. `forces-alaska.js`: the `b-alaska` group (Elmendorf, Eielson, the 168th Wing). It is marked `offBudget`, and the file wraps `FORCES.oobStrength` so off-budget groups stay out of the budget and are reported separately as `.offBudget`
+8. `forces-wz7.js`: the WZ-7 Xianglong, Red's high-altitude reconnaissance drone, and the roster row it fills in. Its drawing is constructed from published dimensions, not traced; replace it when there is a plan to trace
 
-- **Inlining.** Put the six files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the eight files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;
