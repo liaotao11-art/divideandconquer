@@ -95,7 +95,7 @@
   - Tests: `t13` 52 (both theatres: land and sea, a mile a mile, the camera fit, a destroyer round Shandong's tip and round Guam), `t14` 70, `t15` 68 (the locked Grey cards), `t01` 54.
 
 ## Phase 3: Grey Team units and AI (plan: `docs/plans/phase-3.md`, approved)
-- **The level menu by team** (the designer's request): the first page now asks for a team (Blue, Red or the Grey Team, `#teampick`), then lists that team's 12 levels (`menuTeam`, `CAMPAIGN_MENU`). **The Grey Team opens only once both the Blue and the Red campaigns are won** (`greyOpen`: `campaignWon('blue') && campaignWon('red')`; `campaignWon` is a PLACEHOLDER returning false until Phase 4 saves progress). CLAUDE.md and the outline still say "Blue or Red"; the designer's latest word wins, and should be copied into both.
+- **The level menu by team** (the designer's request): the first page now asks for a team (Blue, Red or the Grey Team, `#teampick`), then lists that team's 12 levels (`menuTeam`, `CAMPAIGN_MENU`). **The Grey Team opens once the Blue or the Red campaign is won** (the designer's rule, confirmed 6 December; `greyOpen`: `campaignWon('blue') || campaignWon('red')`; `campaignWon` is a PLACEHOLDER returning false until Phase 4 saves progress).
 - **Step 1, the pack's units into `TYPE` and `WPN`**: `packTypes()` makes 30 types from the pack (`PACK_TID`), with loads through `PACK_WPN` (Falcon Sweep's own AMRAAM, AIM-9, PL-15, JSM, YJ-18 and others; new missiles as `PK_*` entries). Every made-up number is marked `placeholder:1`. Drawn in the side's colour; ships through `FORCES.drawGame`, Habakkuk through its plan, flying carriers through `FORCES.drawCarrier`. Test `t19` (10).
 - **Step 2, flying carriers and the trapeze** (`stepFlyCvs`, `flyCvLoad`, `flyLaunchOne`, `flyDock`, `flyStranded`):
   - Each carries the pack's per-carrier load as a count (`u.aboard`; CL-1201 11 YF-23 + 11 Su-47; An-225 2 F-20 + 6 X-47B; A380 2 F-20 + 2 X-47B); a level entry's `aboard` overrides it.
@@ -106,7 +106,8 @@
   - A Grey jet flying Red's AI that turns for home in a level now goes to `levelHome` instead of leaving the battle (the Phase 0 placeholder).
   - **Fix:** `oobCounts` now multiplies a wing by its `per` (a wing on each of several carriers). A CL-1201 group holds 24 F-20s and 40 X-47Bs, not 4 and 8.
   - Test `t21-flycv` (10).
-- **For the designer:** the CL-1201 (341 m span) is drawn at the An-225's span (`drawK`) so it does not swamp the map at icon scale. Is that right, or should it draw at true size?
+- **The CL-1201 is drawn 20% wider than the An-225** (106 m against 88.4 m; its true span is 341 m), the designer's rule. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
+- **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
 
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.

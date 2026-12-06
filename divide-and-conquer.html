@@ -3383,10 +3383,10 @@ function packType(u){
   const cruise = +(g.cruise/60).toFixed(2), lo = g.rcs === 'VLO' || g.rcs === 'LO';
   Object.assign(T, {cruise, dash:+(g.spd*0.72/60).toFixed(1), det:g.radar || 0, lo:lo ? 1 : 0});
   if(g.radius) T.fuel = Math.min(400, Math.round(1.6*g.radius/cruise));
-  // a flying carrier; one wider than an An-225 (the CL-1201, 341 m) is drawn at the An-225's span, or at the game's aircraft scale it covers
-  // the theatre (drawK; PLACEHOLDER, the designer's call)
+  // a flying carrier. The CL-1201 (341 m) is drawn 20% wider than the An-225 (the designer's rule), or at the game's aircraft scale it
+  // would cover the theatre (drawK)
   const span = (FORCES.art[id] || {}).span || 0;
-  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:span > 90 ? +(90/span).toFixed(3) : 1}); return T; }
+  if(PACK_FLYCV[id]){ Object.assign(T, {hva:1, flycv:1, fuel:999, hp:g.hits || 5, drawK:id === 'cl1201' ? +(1.2*FORCES.art.an225.span/span).toFixed(3) : 1}); return T; }
   if(g.cruise < 200){ T.helo = 1; return T; }                       // the helicopters: their rules come with the ships (step 4)
   const bvr = pick('bvr'), wvr = pick('wvr'), ag = g.agility || 1;
   if(!bvr.length && !wvr.length && !T.asm){                          // radar planes, the jammer and the sub-hunters
@@ -10038,7 +10038,7 @@ function levelMenu(){
   box.innerHTML = ['blue', 'red', 'grey'].map(t=>{
     const M = TEAM_MENU[t], open = t !== 'grey' || greyOpen(), n = CAMPAIGN_MENU[t].filter(r=>LEVELS[r[0]]).length;
     return '<button class="side '+t+(open ? '' : ' locked')+'" data-team="'+t+'"'+(open ? '' : ' disabled')+'><em>'+M.name+'</em><b>'+M.line+'</b>'+M.text
-      +(open ? '<span class="ready">12 LEVELS · '+n+' READY</span>' : '<span class="lock">LOCKED · OPENS WHEN YOU HAVE WON BOTH THE BLUE AND THE RED CAMPAIGNS</span>')+'</button>';
+      +(open ? '<span class="ready">12 LEVELS · '+n+' READY</span>' : '<span class="lock">LOCKED · OPENS WHEN YOU HAVE WON THE BLUE OR THE RED CAMPAIGN</span>')+'</button>';
   }).join('');
   box.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>menuTeam(b.dataset.team));
   el('lv-back').onclick = menuHome;
@@ -10063,10 +10063,10 @@ const GREY_BRIEF = {
   G3:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 arrives at 0:45 with eleven YF-23s and eleven Su-47s on its hooks. Let each side lose fifteen by 3:00, and keep the CL-1201 flying.',
   G4:'The K-278 Komsomolets and two Anchars, each with a Ka-29, over the Mariana Trench off Guam. A Virginia, a Burke and P-8As from Guam on one side; Type 039As, a Type 054A and a KQ-200 on the other. Sink four ships or submarines by 4:00.',
 };
-// the Grey Team's campaign opens once both the Blue and the Red campaigns are won (the designer's rule, 6 December).
+// the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December).
 // PLACEHOLDER until Phase 4 keeps campaign progress on the device: no campaign can be won yet, so it stays shut
 function campaignWon(team){ return false; }
-function greyOpen(){ return campaignWon('blue') && campaignWon('red'); }
+function greyOpen(){ return campaignWon('blue') || campaignWon('red'); }
 // a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
 function levelGo(id){
   for(const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');

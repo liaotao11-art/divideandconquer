@@ -15,10 +15,14 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   const tag = `${vp.width}x${vp.height}`;
   for (const [id, seed, name] of [['B1', 3, 'First Contact'], ['R1', 4, 'Southwest Corner']]) {
     const { page, errors } = await openGame(browser, { seed, viewport: vp });
-    // the start screen: a card for each team's campaign; Grey is shut until both the others are won
+    // the start screen: a card for each team's campaign; Grey is shut until the Blue or the Red campaign is won
     const teams = await page.evaluate(() => [...document.querySelectorAll('#teampick .side')].map(b => ({ team: b.dataset.team, off: b.disabled, text: b.textContent })));
     T.ok(teams.map(x => x.team).join() === 'blue,red,grey' && !teams[0].off && !teams[1].off && teams[2].off && /LOCKED/.test(teams[2].text),
       `${tag} ${id}: the first page offers Blue, Red and Grey; Grey is locked`, teams.map(x => [x.team, x.off]));
+    const either = await page.evaluate(() => { const was = campaignWon, r = {};
+      for (const w of ['', 'blue', 'red']) { campaignWon = t => t === w; r[w || 'none'] = greyOpen(); }
+      campaignWon = was; return r; });
+    T.ok(!either.none && either.blue && either.red, `${tag} ${id}: Grey opens once the Blue or the Red campaign is won`, either);
     for (const t of ['blue', 'red', 'grey']) T.ok(await fits(page, `#teampick [data-team="${t}"]`, vp), `${tag} ${id}: the ${t} card fits the screen`);
     T.ok(!(await visible(page, '#lvlist')), `${tag} ${id}: no levels until a team is picked`);
     T.ok(!(await visible(page, '#resume')), `${tag} ${id}: no Resume the war on the first page`);
