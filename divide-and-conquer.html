@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Operation Falcon Sweep</title>
+<title>Divide &amp; Conquer: Indo-Pacific</title>
 <style>
   :root{
     --plot:#070B11;
@@ -869,7 +869,7 @@
   <div class="wrap">
     <!-- page one: which side -->
     <div id="bp-side">
-      <h1><em>THE NARROW SEA, 2027</em>Operation Falcon Sweep</h1>
+      <h1><em>THE INDO-PACIFIC, 2027</em>Divide &amp; Conquer: Indo-Pacific</h1>
       <p class="lede">Pick a level to play it, or a side for its guided tutorial and training range.</p>
       <button class="go hidden" id="contbtn"></button>
       <button class="go hidden freeplay" id="resume">Resume the war</button>
@@ -897,7 +897,7 @@
     <!-- page two: the briefing for the side you chose -->
     <div id="bp-main" class="hidden">
       <button class="back" id="bp-back">‹ Change side</button>
-      <h1 id="bp-h1"><em>BLUE TEAM BRIEFING</em>Operation Falcon Sweep</h1>
+      <h1 id="bp-h1"><em>BLUE TEAM BRIEFING</em>Divide &amp; Conquer: Indo-Pacific</h1>
       <div class="for-blue">
     <div class="npcnote"><b>NPCs on your side.</b> You command the American forces. The island's (its F-16s, navy, batteries, radars and drone teams) and Japan's (its fighters and ships) are NPCs: they fight on their own authority and take no orders from you. Their cards and tags on the plot say NPC. You can play them only in the training range, its mini battles and the combined-arms games.</div>
     <p>You command Blue Team. Red's J-20s, J-16s and J-10Cs cross at the start and stay: each squadron keeps its strength in the air, flying its jets home to refuel and rearm and sending them back, so the fight over the island goes on as long as the squadron has jets to send. What you shoot down is gone, but from the end of the second hour the rest of their theatre sends jets to fill the island squadrons' gaps, one for each squadron every half hour, never past the strength it began with: shoot them down faster than that, or they will outlast you. Three of their squadrons hold the island and three J-16 squadrons go for your ships, two with YJ-83Ks and one as their escort; their JH-7As hunt the island's batteries and a couple of J-16D jammers hold the west. Their mission is the same as yours, the air over the island: each squadron settles into a patrol round it and goes after anything you put inside it. You have the fighters your base can keep on station, and the tanker and radar aircraft that make the shot possible and cannot defend themselves.</p>
@@ -2257,6 +2257,220 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <!-- PACK forces-railguns.js END -->
+<!-- PACK forces-alaska.js BEGIN: written by tools/inline-pack.mjs from src/pack/forces-alaska.js; do not edit by hand -->
+<script>
+/* Divide & Conquer: Indo-Pacific — the Alaska group (b-alaska)
+ *
+ * Added 6 Dec 2026. Load after forces-balance.js.
+ *
+ * Blue's bases in Alaska, which Blue 2 (the air bridge over the North Pacific) and the final battle
+ * in the Bering Strait fly from. The squadrons are approximate, from public sources:
+ *
+ *   Elmendorf (Joint Base Elmendorf-Richardson)  about 40 F-22A and 2 E-3
+ *   Eielson                                      54 F-35A
+ *   The 168th Wing, at Eielson                   about 8 KC-135
+ *
+ * It is a THEATRE GARRISON, not part of the strength budget. The three sides are balanced at about
+ * 1,450 points each (Blue 1,447, Red 1,443, Grey 1,447), and those totals already cover the force a
+ * side brings to a battle. Alaska is where some of Blue's waves come from in two northern levels, so
+ * counting it again would hand Blue about 300 points it never fields at once.
+ *
+ * The group is therefore marked offBudget, and this file wraps FORCES.oobStrength so that
+ * off-budget groups are left out of fighters/support/ships/total. What they would add is reported
+ * separately as .offBudget, so nothing is hidden:
+ *
+ *   FORCES.oobStrength('blue')             -> {fighters: 1010, support: 245, ships: 192, total: 1447,
+ *                                              count: {fighters: 450},
+ *                                              offBudget: {fighters: 282, support: 18, ships: 0, total: 300,
+ *                                                          count: {fighters: 94}, groups: ['b-alaska']}}
+ *
+ * FORCES.oobTotals and FORCES.oobRoster are rosters, not budgets, so they count Alaska like any other
+ * group: ask them what Blue owns, ask oobStrength what Blue spends.
+ */
+(function (root) {
+  const F = root.FORCES;
+  if (!F || !F.oob) throw new Error('forces-alaska.js: load the pack in order; forces-balance.js first');
+
+  const blue = F.oob.teams.find(t => t.side === 'blue');
+  if (!blue) throw new Error('forces-alaska.js: no Blue team');
+  if (blue.groups.some(g => g.id === 'b-alaska')) return;          // already loaded
+
+  blue.groups.push({
+    id: 'b-alaska',
+    name: 'Alaska',
+    kind: 'Air bases',
+    flag: 'Elmendorf and Eielson',
+    offBudget: true,
+    note: 'A theatre garrison for the North Pacific and the Arctic, not part of the strength budget. ' +
+      'Blue 2 draws its E-3, tankers and F-22As from here, and in the final battle Blue’s waves ' +
+      'fly in from these fields. Squadron numbers are approximate, from public sources.',
+    rows: [
+      {id: null, name: 'F-22A Raptor', n: 40, cat: 'fighter', book: 'fs_f_22a_raptor', approx: true,
+        note: 'the 3rd Wing at Elmendorf, two squadrons'},
+      {id: null, name: 'E-3 Sentry', n: 2, cat: 'aew', book: 'fs_e_3_sentry_awacs', approx: true,
+        note: 'at Elmendorf'},
+      {id: null, name: 'F-35A', n: 54, cat: 'fighter', book: 'fs_f_35a_lightning_ii', approx: true,
+        note: 'the 354th Fighter Wing at Eielson, two squadrons'},
+      {id: null, name: 'KC-135 Stratotanker', n: 8, cat: 'tanker', book: 'fs_kc_135_stratotanker', approx: true,
+        note: 'the 168th Wing at Eielson; they hold the air bridge open'}
+    ],
+    wings: []
+  });
+
+  // ---- keep the strength budget to the groups that are in it
+  const inner = F.oobStrength;
+  F.oobStrength = side => {
+    const t = F.oob.teams.find(x => x.side === side);
+    if (!t) return inner(side);
+    const off = t.groups.filter(g => g.offBudget);
+    if (!off.length) return inner(side);
+    const all = t.groups;
+    t.groups = all.filter(g => !g.offBudget);
+    const out = inner(side);                                        // the budget: on-budget groups only
+    t.groups = off;
+    const extra = inner(side);                                      // what the garrisons would add
+    t.groups = all;
+    extra.groups = off.map(g => g.id);
+    out.offBudget = extra;
+    return out;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<!-- PACK forces-alaska.js END -->
+<!-- PACK forces-wz7.js BEGIN: written by tools/inline-pack.mjs from src/pack/forces-wz7.js; do not edit by hand -->
+<script>
+/* Divide & Conquer: Indo-Pacific — the WZ-7 Xianglong (wz7)
+ *
+ * Added 6 Dec 2026; drawing traced the same day. Load after forces-alaska.js.
+ *
+ * Red's high-altitude reconnaissance drone. The order of battle already listed it under the PLA Air
+ * Force's drones with "no drawing yet"; this file gives it a unit record and a drawing, and fills in
+ * that row.
+ *
+ * The drawing is traced from Ted's plan view. The forward wing sweeps back from the fuselage to the
+ * tip; the rear wing sweeps forward from the tail and meets the forward wing's trailing edge about
+ * two-thirds of the way out, where a small vertical fin stands. The outline runs round the opening
+ * between the two wings, along the forward wing's trailing edge, so it reads as open air at any zoom.
+ */
+(function (root) {
+  const F = root.FORCES;
+  if (!F || !F.art) throw new Error('forces-wz7.js: load the pack in order; forces-balance.js first');
+  if (F.art.wz7) return;                                            // already loaded
+
+  F.art.wz7 = {"kind":"air","L":14.33,"len":14.33,"span":24.86,"half":[[7.165,0.0],[6.821,0.364],[5.619,0.711],[2.388,0.78],[1.564,1.37],[-3.729,11.771],[-4.347,12.43],[-4.828,12.43],[-2.388,6.605],[-2.388,6.432],[-1.976,5.53],[-0.258,1.404],[-0.292,0.919],[-0.395,0.78],[-0.945,0.78],[-1.048,0.884],[-1.632,0.884],[-1.735,0.78],[-3.419,0.815],[-2.079,5.426],[-1.976,5.53],[-2.388,6.432],[-3.591,6.432],[-3.935,6.328],[-2.973,6.154],[-4.931,0.745],[-6.065,2.444],[-7.165,2.444],[-6.821,0.0]],"lines":[[[-3.144,0.763],[-4.897,0.763]],[[-4.897,0.364],[-6.615,0.364]],[[-0.395,0.763],[2.079,0.763]]],"parts":[{"k":"panel","p":[[5.103,0.537],[4.657,0.511],[4.255,0.435],[3.935,0.316],[3.73,0.166],[3.66,0.0],[3.73,-0.166],[3.935,-0.316],[4.255,-0.435],[4.657,-0.511],[5.103,-0.537],[5.549,-0.511],[5.951,-0.435],[6.271,-0.316],[6.476,-0.166],[6.546,0.0],[6.476,0.166],[6.271,0.316],[5.951,0.435],[5.549,0.511]]},{"k":"nac","p":[[-0.67,0.503],[-1.357,0.52],[-3.763,0.503],[-5.481,0.416],[-6.718,0.364],[-6.718,-0.364],[-5.481,-0.416],[-3.763,-0.503],[-1.357,-0.52],[-0.67,-0.503]]},{"k":"dark","p":[[-0.773,0.416],[-0.837,0.396],[-0.894,0.337],[-0.94,0.245],[-0.969,0.129],[-0.979,0.0],[-0.969,-0.129],[-0.94,-0.245],[-0.894,-0.337],[-0.837,-0.396],[-0.773,-0.416],[-0.709,-0.396],[-0.652,-0.337],[-0.606,-0.245],[-0.577,-0.129],[-0.567,0.0],[-0.577,0.129],[-0.606,0.245],[-0.652,0.337],[-0.709,0.396]]},{"k":"dark","p":[[-6.615,0.312],[-6.821,0.312],[-6.821,-0.312],[-6.615,-0.312]]},{"k":"pod","p":[[-1.529,6.345],[-2.045,6.418],[-3.351,6.418],[-3.9,6.345],[-3.351,6.272],[-2.045,6.272]]},{"k":"pod","p":[[-1.529,-6.345],[-2.045,-6.418],[-3.351,-6.418],[-3.9,-6.345],[-3.351,-6.272],[-2.045,-6.272]]}],"traced":"Ted's top-down plan view, scaled to its 14.33 m length and the published 24.86 m span (the plan clips the wingtips at its frame); the nose radome checked against CCTV footage"};
+
+  // ---- the unit (byId closes over a map built when the pack loaded, so wrap it, as forces-grey-team.js does)
+  const unit = {
+    id: 'wz7', book: 'new_wz7', name: 'WZ-7', full: 'Guizhou WZ-7 Xianglong (Soaring Dragon)',
+    side: 'red', nation: 'China', kind: 'air',
+    cls: 'High-altitude reconnaissance drone',
+    role: 'Watches the sea from above the weather and passes what it finds to the Rocket Force and the bombers',
+    status: 'In service; seen over the East China Sea and the Bashi Channel',
+    dims: {len: 14.33, span: 24.86, h: 5.41},
+    game: {spd: 400, cruise: 390, sc: 0, radius: 1300, ceil: 59000, rcs: 'large', radar: 170, agility: 0.4},
+    load: [], gun: null,
+    abil: [
+      ['scout', 'Over-the-horizon eyes', 'What it sees, the DF-21D, the YJ-21 and the H-6Js can fire at.'],
+      ['endurance', 'Ten hours up', 'It stays on station all level, as long as nothing shoots it down.'],
+      ['fragile', 'Slow and seen', 'No weapons, no speed and a large return: a fighter that reaches it kills it.']
+    ]
+  };
+  F.units.push(unit);
+  const byId = F.byId;
+  F.byId = id => byId(id) || (id === 'wz7' ? unit : undefined);
+
+  // ---- fill in the row the order of battle already had
+  const red = F.oob.teams.find(t => t.side === 'red');
+  const plaaf = red && red.groups.find(g => g.id === 'r-plaaf');
+  const drones = plaaf && plaaf.wings.find(w => w.name === 'Drones');
+  const row = drones && drones.rows.find(r => r.name === 'WZ-7');
+  if (row) {
+    row.id = 'wz7';
+    row.book = 'new_wz7';
+    row.note = 'finds ships for the Rocket Force and the bombers';
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<!-- PACK forces-wz7.js END -->
+<!-- PACK forces-icebreaker.js BEGIN: written by tools/inline-pack.mjs from src/pack/forces-icebreaker.js; do not edit by hand -->
+<script>
+/* Divide & Conquer: Indo-Pacific — the Russian icebreakers (arktika)
+ *
+ * Added 6 Dec 2026. Load after forces-wz7.js (it relies on forces-alaska.js for off-budget groups).
+ *
+ * The final battle's pack ice (the outline's "The final battle"): two unarmed Russian icebreakers,
+ * counted as Red units, arrive at 3:00 and cut lanes through the ice that any side's ships can use
+ * and that refreeze an hour later. Russia lends them and fields no fighting units; because they are
+ * counted as Red's, Blue and the Grey Team may strike them.
+ *
+ * They are Project 22220 (the Arktika class), the largest and most powerful icebreakers in service:
+ * 173.3 m long, 34 m in the beam, 33,500 tonnes, two reactors and 60 MW, rated to break about 3 m of
+ * ice. The Bering Strait's winter ice is first-year ice, mostly 0.5 to 1.5 m, so they move through it
+ * at a useful pace. Arktika and Sibir are the pair named in the order of battle.
+ *
+ * Like the Alaska group, the icebreakers are marked offBudget: they carry no weapons and are part of
+ * the level, not of Red's strength budget, which stays at 1,443.
+ *
+ * The drawing is traced from the plan view of a Project 22220 blueprint: the blunt bow with its anchor
+ * windlasses, the bridge block and its mast, the deckhouse with its radomes, lifeboats and cranes, the
+ * helideck aft and the towing notch in the stern.
+ *
+ * Game values are starting estimates. iceSpd is the speed through the Bering Strait's first-year ice
+ * while cutting a lane; spd is the open-water speed.
+ */
+(function (root) {
+  const F = root.FORCES;
+  if (!F || !F.art) throw new Error('forces-icebreaker.js: load the pack in order; forces-wz7.js first');
+  if (F.art.arktika) return;                                        // already loaded
+
+  F.art.arktika = {"kind":"ship","L":173.3,"len":173.3,"beam":34.0,"half":[[86.65,0.0],[86.641,1.075],[86.209,2.15],[85.652,2.923],[83.474,4.922],[79.844,7.389],[75.852,9.718],[71.133,12.045],[67.503,13.479],[62.603,14.912],[58.066,15.848],[54.618,16.386],[53.348,16.403],[51.714,16.744],[48.084,16.753],[47.177,16.931],[-14.346,16.932],[-15.435,16.753],[-31.224,16.752],[-32.132,16.574],[-37.213,16.573],[-38.121,16.395],[-41.932,16.386],[-42.476,16.224],[-44.654,16.207],[-45.199,16.045],[-47.376,16.027],[-47.921,15.865],[-50.28,15.848],[-50.825,15.686],[-52.095,15.669],[-52.64,15.507],[-56.451,15.311],[-57.903,14.97],[-60.443,14.773],[-61.351,14.473],[-62.258,14.415],[-63.529,14.074],[-65.706,13.877],[-66.251,13.715],[-67.703,13.658],[-68.429,13.472],[-69.518,12.681],[-71.877,12.045],[-75.144,10.71],[-77.503,10.611],[-79.681,9.539],[-81.677,8.207],[-82.584,7.789],[-83.492,7.072],[-85.851,4.747],[-86.431,3.942],[-86.65,3.046],[-86.43,2.15],[-85.266,0.358],[-85.225,0.0]],"lines":[[[51.714,-12.363],[51.714,-17.021]],[[-36.669,-12.721],[-36.669,-16.484]]],"parts":[{"k":"deck2","p":[[17.595,-12.363],[-35.398,-12.363],[-36.487,-11.288],[-36.487,11.288],[-35.398,12.363],[17.595,12.363],[18.684,11.288],[18.684,-11.288]]},{"k":"pad","p":[[-47.013,-6.629],[-53.728,-12.542],[-66.614,-12.542],[-73.329,-6.629],[-73.329,6.629],[-66.614,12.542],[-53.728,12.542],[-47.013,6.629]]},{"k":"struct","p":[[51.714,-10.93],[49.536,-12.363],[18.321,-12.363],[18.321,12.363],[49.536,12.363],[51.714,10.93]]},{"k":"struct","p":[[66.414,-4.121],[63.148,-4.121],[62.603,-3.583],[62.603,3.583],[63.148,4.121],[66.414,4.121],[66.959,3.583],[66.959,-3.583]]},{"k":"island","p":[[45.544,-9.855],[43.366,-11.109],[23.403,-11.109],[23.403,11.109],[43.366,11.109],[45.544,9.855]]},{"k":"island","p":[[34.201,-4.479],[34.318,-3.889],[34.653,-3.389],[35.153,-3.054],[35.744,-2.937],[36.334,-3.054],[36.834,-3.389],[37.169,-3.889],[37.286,-4.479],[37.169,-5.07],[36.834,-5.57],[36.334,-5.905],[35.744,-6.022],[35.153,-5.905],[34.653,-5.57],[34.318,-5.07]]},{"k":"island","p":[[34.201,4.479],[34.318,3.889],[34.653,3.389],[35.153,3.054],[35.744,2.937],[36.334,3.054],[36.834,3.389],[37.169,3.889],[37.286,4.479],[37.169,5.07],[36.834,5.57],[36.334,5.905],[35.744,6.022],[35.153,5.905],[34.653,5.57],[34.318,5.07]]},{"k":"island","p":[[-8.629,-7.525],[-8.512,-6.935],[-8.178,-6.434],[-7.677,-6.1],[-7.087,-5.983],[-6.497,-6.1],[-5.996,-6.434],[-5.662,-6.935],[-5.544,-7.525],[-5.662,-8.116],[-5.996,-8.616],[-6.497,-8.95],[-7.087,-9.068],[-7.677,-8.95],[-8.178,-8.616],[-8.512,-8.116]]},{"k":"island","p":[[-8.629,7.525],[-8.512,6.935],[-8.178,6.434],[-7.677,6.1],[-7.087,5.983],[-6.497,6.1],[-5.996,6.434],[-5.662,6.935],[-5.544,7.525],[-5.662,8.116],[-5.996,8.616],[-6.497,8.95],[-7.087,9.068],[-7.677,8.95],[-8.178,8.616],[-8.512,8.116]]},{"k":"hatch","p":[[2.532,-16.126],[-2.55,-16.126],[-3.094,-15.588],[-3.094,-14.334],[-2.55,-13.796],[2.532,-13.796],[3.076,-14.334],[3.076,-15.588]]},{"k":"hatch","p":[[2.532,16.126],[-2.55,16.126],[-3.094,15.588],[-3.094,14.334],[-2.55,13.796],[2.532,13.796],[3.076,14.334],[3.076,15.588]]},{"k":"hatch","p":[[-6.724,-16.126],[-12.168,-16.126],[-12.713,-15.588],[-12.713,-14.334],[-12.168,-13.796],[-6.724,-13.796],[-6.179,-14.334],[-6.179,-15.588]]},{"k":"hatch","p":[[-6.724,16.126],[-12.168,16.126],[-12.713,15.588],[-12.713,14.334],[-12.168,13.796],[-6.724,13.796],[-6.179,14.334],[-6.179,15.588]]},{"k":"bar","p":[[-36.85,-9.855],[-36.754,-9.368],[-36.478,-8.956],[-36.066,-8.681],[-35.58,-8.584],[-35.094,-8.681],[-34.682,-8.956],[-34.406,-9.368],[-34.31,-9.855],[-34.406,-10.341],[-34.682,-10.753],[-35.094,-11.028],[-35.58,-11.125],[-36.066,-11.028],[-36.478,-10.753],[-36.754,-10.341]]},{"k":"bar","p":[[-36.85,9.855],[-36.754,9.368],[-36.478,8.956],[-36.066,8.681],[-35.58,8.584],[-35.094,8.681],[-34.682,8.956],[-34.406,9.368],[-34.31,9.855],[-34.406,10.341],[-34.682,10.753],[-35.094,11.028],[-35.58,11.125],[-36.066,11.028],[-36.478,10.753],[-36.754,10.341]]},{"k":"bar","p":[[-35.58,-10.392],[-14.709,-12.184],[-14.346,-11.467],[-35.58,-9.138]]},{"k":"bar","p":[[-35.58,10.392],[-14.709,12.184],[-14.346,11.467],[-35.58,9.138]]},{"k":"dark","p":[[21.951,-6.629],[19.41,-6.629],[19.047,-6.271],[19.047,6.271],[19.41,6.629],[21.951,6.629],[22.314,6.271],[22.314,-6.271]]},{"k":"dark","p":[[76.396,-3.942],[72.766,-3.942],[72.403,-3.583],[72.403,-2.688],[72.766,-2.329],[76.396,-2.329],[76.759,-2.688],[76.759,-3.583]]},{"k":"dark","p":[[76.396,3.942],[72.766,3.942],[72.403,3.583],[72.403,2.688],[72.766,2.329],[76.396,2.329],[76.759,2.688],[76.759,3.583]]},{"k":"bridge","p":[[45.544,-9.855],[44.818,-10.213],[44.818,10.213],[45.544,9.855]]},{"k":"dark","p":[[-77.14,10.202],[-76.969,10.034],[-77.14,9.771],[-78.047,9.088],[-78.482,8.959],[-79.499,8.01],[-80.407,7.56],[-81.005,6.809],[-81.729,5.554],[-81.949,3.225],[-81.946,-3.583],[-81.771,-4.121],[-81.729,-5.554],[-80.442,-7.525],[-79.499,-8.01],[-78.482,-8.959],[-77.25,-9.675],[-76.969,-10.034],[-77.14,-10.202],[-79.499,-9.012],[-80.044,-8.55],[-81.314,-8.063],[-81.595,-7.525],[-82.222,-6.933],[-82.424,-6.988],[-82.044,-7.525],[-82.222,-7.694],[-82.839,-7.346],[-85.307,-5.09],[-86.086,-4.121],[-86.305,-3.225],[-86.267,-2.329],[-85.435,-1.254],[-84.944,0.0],[-85.435,1.254],[-86.267,2.329],[-86.302,3.583],[-86.086,4.121],[-84.762,5.644],[-82.766,7.399],[-82.222,7.694],[-82.044,7.525],[-82.424,6.988],[-82.222,6.933],[-81.595,7.525],[-81.314,8.063],[-80.044,8.55],[-79.499,9.012]]}],"spots":[{"c":[-60.171,0.0],"r":6.53}],"traced":"Ted's Project 22220 blueprint (the-blueprints.com), plan view, scaled to 173.3 m long and its 34 m beam"};
+
+  // ---- the unit (byId closes over a map built when the pack loaded, so wrap it, as forces-grey-team.js does)
+  const unit = {
+    id: 'arktika', book: 'new_arktika', name: 'Arktika class', full: 'Project 22220 (Arktika class) nuclear icebreaker',
+    side: 'red', nation: 'Russia', kind: 'ship',
+    cls: 'Nuclear icebreaker',
+    role: 'Cuts lanes through the Bering Strait\u2019s pack ice in the final battle, for any side\u2019s ships to use',
+    status: 'In service since 2020: Arktika, Sibir, Ural and Yakutia',
+    dims: {len: 173.3, beam: 34.0},
+    game: {spd: 22, cruise: 12, iceSpd: 4, range: 'Unlimited (nuclear)', radar: 25, hits: 10},   // the outline: 4 knots in the ice, twice a destroyer's hits,
+    load: [], gun: null,
+    abil: [
+      ['icebreaker', 'Cuts lanes', 'Breaks a lane through the pack ice that any side\u2019s ships can use. It refreezes an hour after it is cut.'],
+      ['unarmed', 'Unarmed', 'No weapons at all: it needs escorts and air cover.'],
+      ['nuclear', 'Nuclear endurance', 'It never needs to refuel.'],
+      ['lent', 'Lent by Russia', 'Crewed by Russia but counted as Red\u2019s, so Blue and the Grey Team may strike it.']
+    ]
+  };
+  F.units.push(unit);
+  const byId = F.byId;
+  F.byId = id => byId(id) || (id === 'arktika' ? unit : undefined);
+
+  // ---- in Red's order of battle, off the budget
+  const red = F.oob.teams.find(t => t.side === 'red');
+  if (red && !red.groups.some(g => g.id === 'r-icebreakers')) {
+    red.groups.push({
+      id: 'r-icebreakers',
+      name: 'Russian icebreakers',
+      kind: 'Lent by Russia',
+      flag: 'Arktika and Sibir',
+      offBudget: true,
+      note: 'Unarmed, and not part of the strength budget. In the final battle they arrive at 3:00 and cut lanes ' +
+        'through the pack ice that refreeze an hour later. Counted as Red\u2019s, so Blue and the Grey Team may strike them.',
+      rows: [
+        {id: 'arktika', name: 'Arktika class (Project 22220)', n: 2, cat: 'icebreaker', book: 'new_arktika', note: 'Arktika and Sibir'}
+      ],
+      wings: []
+    });
+  }
+  // a heading of their own in the rosters, ahead of the ground forces
+  if (F.oob.cats && !F.oob.cats.some(c => c[1].includes('icebreaker'))) {
+    const at = F.oob.cats.findIndex(c => c[1].includes('ground'));
+    F.oob.cats.splice(at < 0 ? F.oob.cats.length : at, 0, ['Icebreakers', ['icebreaker']]);
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<!-- PACK forces-icebreaker.js END -->
 <script>
 "use strict";
 
@@ -2538,7 +2752,7 @@ const TYPE = {
   // WZ-7 Soaring Dragon: the PLA's high-altitude long-endurance scout, a flying-wing-less jet with a long straight
   // wing, orbiting over the strait for days. Here it hears what is radiating, and gives the radars away to the
   // anti-radiation missiles (redEsm). Not a fighter: it has nothing to shoot, and runs for the coast.
-  WZ7:{n:'WZ-7',s:'red',wz:1,drone:1,cruise:4.6,fuel:600,bc:0.4,bd:0.4,ep:.2},
+  WZ7:{n:'WZ-7',s:'red',wz:1,drone:1,cruise:4.6,fuel:600,bc:0.4,bd:0.4,ep:.2,pack:'wz7'},
   // H-6J: the Navy's missile bomber, the H-6K re-engined Tu-16 airframe built for the PLA Navy's air arm,
   // with six pylons under the wings for six YJ-12s. 0.75 Mach at cruise, big on radar, and nothing to
   // defend itself with but its escort. It is what they send after your carrier. (The Air Force's H-6K
@@ -8745,27 +8959,14 @@ const OOB_TYPE = {
   fs_maya_class_destroyer:'DDGJ',
   fs_type_055_renhai_class:'T55', fs_type_052d_luyang_iii_class:'T52', fs_type_054a_jiangkai_ii_class:'T54A', fs_j_15_flying_shark:'J15',
   fs_j_35:'J35', fs_j_15t:'J15T', fs_j_20_mighty_dragon:'J20', fs_j_16:'FLK', fs_j_10c_vigorous_dragon:'J10', fs_j_16d:'J16D',
-  fs_jh_7a_flying_leopard:'JH7', fs_h_6k_h_6j:'H6K', fs_kj_500:'KJ500', fs_kq_200_y_8q_gx_6:'KQ200', fs_gj_11_sharp_sword:'GJ11', 'WZ-7':'WZ7',
+  fs_jh_7a_flying_leopard:'JH7', fs_h_6k_h_6j:'H6K', fs_kj_500:'KJ500', fs_kq_200_y_8q_gx_6:'KQ200', fs_gj_11_sharp_sword:'GJ11', 'WZ-7':'WZ7', new_wz7:'WZ7',
   fs_type_075_yushen_class:'LHD', fs_type_071_yuzhao_class:'LPD', fs_type_072a_yuting_class:'LST', fs_civilian_ro_ro_ferries:'RORO',
   fs_type_901_fuyu_class:'T901', fs_fujian_type_003:'CV', new_kj600:'KJ600',
 };
-// PLACEHOLDER, game-side until the designer adds it to the unit pack (src/pack): the US Air Force in Alaska, for the levels
-// fought in the North Pacific and the Arctic. Numbers are approximate, from the public record: the 3rd Wing at Elmendorf
-// (two F-22A squadrons and its E-3s), the 354th Fighter Wing at Eielson (two F-35A squadrons) and the Alaska Air National
-// Guard's 168th Wing (KC-135s). Kept out of FORCES.oob so that the pack's strength budgets are unchanged.
-const OOB_EXTRA = [
-  {id:'b-alaska', side:'blue', name:'Alaska', kind:'Air bases', flag:'Elmendorf and Eielson', placeholder:true,
-   note:'Game-side placeholder: not in the unit pack yet.',
-   rows:[{id:null, name:'F-22A Raptor', n:40, cat:'fighter', book:'fs_f_22a_raptor', approx:true, note:'3rd Wing, Elmendorf: 2 squadrons'},
-         {id:null, name:'E-3 Sentry', n:2, cat:'aew', book:'fs_e_3_sentry_awacs', note:'3rd Wing, Elmendorf'},
-         {id:null, name:'F-35A', n:54, cat:'fighter', book:'fs_f_35a_lightning_ii', note:'354th Fighter Wing, Eielson: 2 squadrons'},
-         {id:null, name:'KC-135 Stratotanker', n:8, cat:'tanker', book:'fs_kc_135_stratotanker', approx:true, note:'168th Wing, Eielson'}],
-   wings:[]},
-];
-// an order-of-battle group by its id: from the unit pack, or else from the game's own placeholders above
+// an order-of-battle group by its id, from the unit pack
 function oobGroup(gid){
   const F = window.FORCES, g = F && F.oob && F.oob.teams.flatMap(t=>t.groups).find(q=>q.id === gid);
-  return g || OOB_EXTRA.find(q=>q.id === gid) || null;
+  return g || null;
 }
 // how many of each game type an order-of-battle group has: Infinity where the pack gives no number
 function oobCounts(gid){
@@ -22872,7 +23073,7 @@ function briefFor(side){
   el('lbl-bpk').textContent = red ? 'Blue\'s missile probability of kill' : BLUE_Q.lbl[0];
   el('lbl-rpk').textContent = red ? 'Your missile probability of kill' : BLUE_Q.lbl[1];
   el('rpk-note').textContent = red ? 'you fire two at a time, often' : BLUE_Q.lbl[2];
-  el('bp-h1').innerHTML = '<em>'+(red ? 'RED' : 'BLUE')+' TEAM BRIEFING</em>Operation Falcon Sweep';
+  el('bp-h1').innerHTML = '<em>'+(red ? 'RED' : 'BLUE')+' TEAM BRIEFING</em>Divide &amp; Conquer: Indo-Pacific';
   el('guided').textContent = 'Guided tutorial, in '+TUT2_CH[red ? 'red' : 'blue'].length+' chapters: every unit and weapon, one at a time';
   el('bp-main').classList.toggle('red', red);
   el('startskip').textContent = 'Start the battle';

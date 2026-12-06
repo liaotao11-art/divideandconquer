@@ -19,11 +19,13 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   for (const [id, b] of chk.all) T.ok(!b.length, `${id}: its forces add up against its order-of-battle groups`, b);
   T.ok(chk.bad.length === 3 && chk.threw, 'a level that overdraws a group, names a missing group or an unknown type is refused', chk.bad);
   const ak = await page.evaluate(() => ({ n: oobCounts('b-alaska'), name: oobName('b-alaska'), b2: LEVELS.B2.start.blue.map(e => e.group),
-    inPack: FORCES.oob.teams.some(t => t.groups.some(g => g.id === 'b-alaska')), rail: !!FORCES.weapons['Railgun-H'] }));
+    inPack: FORCES.oob.teams.some(t => t.groups.some(g => g.id === 'b-alaska')), rail: !!FORCES.weapons['Railgun-H'], budget: FORCES.oobStrength('blue').total, wz7: OOB_TYPE.new_wz7 === 'WZ7' && TYPE.WZ7.pack === 'wz7' && !!FORCES.art.wz7,
+    ice: !!FORCES.byId('arktika') }));
   T.ok(ak.n && ak.n.F22 === 40 && ak.n.AWACS === 2 && ak.n.F35 === 54 && ak.n.TKR === 8 && ak.name === 'Alaska',
-    'the Alaska group (a game-side placeholder) holds 40 F-22A, 2 E-3, 54 F-35A and 8 KC-135', ak);
-  T.ok(ak.b2.every(g => g === 'b-alaska') && !ak.inPack, "B2's Blue forces come from Alaska, and the pack's order of battle is unchanged", ak);
+    'the Alaska group (from the pack) holds 40 F-22A, 2 E-3, 54 F-35A and 8 KC-135', ak);
+  T.ok(ak.b2.every(g => g === 'b-alaska') && ak.inPack, "B2's Blue forces come from the pack's Alaska group", ak);
   T.ok(ak.rail, 'the railguns pack file is inlined: the heavy railgun is in FORCES.weapons', ak);
+  T.ok(ak.budget === 1447 && ak.wz7 && ak.ice, "the nine pack files are in: Blue's budget stays 1,447 with Alaska off it, the WZ-7 is drawn from the pack, the icebreakers are units", ak);
 
   // Blue 1's start, its first wave, and the screen drawing it
   const b1 = await page.evaluate(count => { levelStart('B1'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), side: S.cfg.side, fog: S.cfg.fog, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type), cv: S.units.filter(u => u.lvTag === 'cv').length }; }, count.toString());
