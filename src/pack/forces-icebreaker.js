@@ -37,7 +37,7 @@
     role: 'Cuts lanes through the Bering Strait\u2019s pack ice in the final battle, for any side\u2019s ships to use',
     status: 'In service since 2020: Arktika, Sibir, Ural and Yakutia',
     dims: {len: 173.3, beam: 34.0},
-    game: {spd: 22, cruise: 12, iceSpd: 8, range: 'Unlimited (nuclear)', radar: 25, hits: 8},
+    game: {spd: 22, cruise: 12, iceSpd: 4, range: 'Unlimited (nuclear)', radar: 25, hits: 10},   // the outline: 4 knots in the ice, twice a destroyer's hits,
     load: [], gun: null,
     abil: [
       ['icebreaker', 'Cuts lanes', 'Breaks a lane through the pack ice that any side\u2019s ships can use. It refreezes an hour after it is cut.'],
