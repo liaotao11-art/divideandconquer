@@ -44,7 +44,7 @@ for (const [id, seed] of [['B1', 21], ['R1', 22]]) {
   await page.evaluate(id => { localStorage.clear(); levelStart(id); S.speed = 1; }, id);
   await run(page, 45);
   const snap = () => page.evaluate(() => ({ t: +S.t.toFixed(4), n: S.units.length, alive: S.units.filter(u => u.alive).length, box: [BX0, BY0, BX1, BY1], lv: S.lv && S.lv.id,
-    kills: JSON.stringify(S.lv && S.lv.kills), waves: JSON.stringify(S.lv && S.lv.waveAt), obj: S.lv && S.lv.obj.map(o => o.state + ':' + Math.round(o.held || 0)).join(','), turn: S.lv && S.lv.turn.length }));
+    kills: JSON.stringify(S.lv && S.lv.kills), waves: S.lv && S.lv.waves.map(w => w.state[0]).join(''), obj: S.lv && S.lv.obj.map(o => o.state + ':' + Math.round(o.held || 0)).join(','), turn: S.lv && S.lv.turn.length }));
   const before = await snap();
   T.ok(await page.evaluate(() => saveCan() && saveGame('2')), `${id}: a level mid-play saves`);
   await page.evaluate(() => { CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'blue' })); });

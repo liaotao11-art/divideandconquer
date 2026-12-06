@@ -8693,7 +8693,8 @@ function levelStart(id){
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
-  S.lv = {id, waveAt:{}, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null};
+  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null};
+  S.lv.waves = wavePlan(L);
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
@@ -8787,13 +8788,7 @@ function stepLevel(dtMin){
     if(g.deck) u.lvDeck = 1;
     if(g.order) levelOrder(u, g.order, L);
   }
-  // the waves, each on its timetable
-  for(const side in (L.waves || {})) L.waves[side].forEach((w, i)=>{
-    const k = side+i, n = V.waveAt[k] || 0, cnt = w.count || 1;
-    if(n >= cnt || S.t < w.at + n*(w.every || 0)) return;
-    V.waveAt[k] = n + 1;
-    levelWave(L, side, w);
-  });
+  stepWaves(L, V);                                               // the waves, each on its side's timetable
   // the computer's jets back to their orders when they have none
   if(S.t >= (V.aiNext || 0)){
     V.aiNext = S.t + 1;
@@ -8804,16 +8799,87 @@ function stepLevel(dtMin){
   }
   stepObjectives(dtMin);
 }
-// a wave arriving at its side's edge of the map, or at a point, and sent on its order
-function levelWave(L, side, w){
-  const z = w.order && w.order.zone ? L.zones[w.order.zone] : null, cy = z ? (z.y0 + z.y1)/2 : (BY0 + BY1)/2;
-  const p = w.from === 'west' ? [BX0 + 6, cy] : w.from === 'east' ? [BX1 - 6, cy] : lvPoint(L, w.from);
-  let n = 0;
-  for(const ty in w.units) for(let i=0;i<w.units[ty];i++, n++){
-    const u = levelAdd(ty, p[0], clamp(p[1] + (n - 1.5)*5, BY0 + 6, BY1 - 6), {side, cs:TYPE[ty].n+' '+(++V_SEQ), hdg:p[0] < (BX0 + BX1)/2 ? 0 : Math.PI});
-    if(w.order) levelOrder(u, w.order, L);
+/* The waves. Each side has a timetable of wave instances, built when the level starts from the level's waves: first arrival,
+   interval, how many, the package (or a choice of two), where it arrives, and its order. A wave shows on its side's clock
+   15 minutes before it is due, then arrives at its base or its edge of the map. A base that has been lost sends it to
+   another of its side's; with none left the wave is lost. A side at the on-map cap holds its waves in the queue, in order,
+   until losses make room. Difficulty scales only the computer's waves. */
+const WAVE_WARN = 15;                                                      // minutes of warning on the clock
+const LV_CAP = {air:150, ship:30};                                         // the most of a side's on the map at once
+const WAVE_DIFF = {easy:{size:0.75, freq:1}, normal:{size:1, freq:1}, hard:{size:1.25, freq:1.2}};
+// a package scaled by difficulty: at least one of each type it names
+function waveScale(units, f){ const o = {}; for(const t in units) o[t] = Math.max(1, Math.round(units[t]*f)); return o; }
+function wavePlan(L){
+  const D = WAVE_DIFF[S.cfg.diff] || WAVE_DIFF.normal, out = [];
+  for(const side in (L.waves || {})) L.waves[side].forEach((w, i)=>{
+    const ai = side !== L.player, f = ai ? D.size : 1, fq = ai ? D.freq : 1;
+    // more frequent waves over the same span of the level: the interval shortened, and as many more waves as fit in it
+    const every = (w.every || 0)/fq, count = w.every ? Math.max(1, Math.round((w.count || 1)*fq)) : (w.count || 1);
+    for(let n=0;n<count;n++) out.push({k:side+i+'-'+n, side, n:n + 1, due:Math.round((w.at + n*every)*100)/100,
+      units:w.units ? waveScale(w.units, f) : null, choose:w.choose ? w.choose.map(c=>waveScale(c, f)) : null, pick:null,
+      to:w.to || w.from, order:w.order || null, state:'due'});
+  });
+  return out.sort((a, b)=>a.due - b.due);
+}
+// the package a wave brings: the player's pick, or the first if none was made (and always the first for the computer)
+function wavePkg(wv){ return wv.choose ? wv.choose[wv.pick != null ? wv.pick : 0] : wv.units; }
+function wavePick(k, i){ const wv = S.lv && S.lv.waves.find(w=>w.k === k); if(wv && wv.choose && wv.state !== 'arrived' && wv.state !== 'lost') wv.pick = i; return wv; }
+function pkgWords(u){ return Object.entries(u).map(([t, n])=>n+' × '+TYPE[t].n).join(', '); }
+// what a side has on the map now, against its cap
+function capRoom(side){
+  let air = 0, ship = 0;
+  for(const u of S.units){ if(!u.alive || u.departed || u.side !== side || groundUnit(u)) continue; if(u.T.ship || u.T.sub) ship++; else air++; }
+  return {air:LV_CAP.air - air, ship:LV_CAP.ship - ship};
+}
+// a side's bases a wave can land at: its carriers afloat and its fields, the named one first
+function waveBases(L, side, want){
+  const B = [];
+  for(const cv of carriersOf(side)) if(cv.alive) B.push({name:cv.nm || 'the carrier', kind:'deck', x:cv.x - 4, y:cv.y - 4, cv});
+  for(const f of ((L.fields || {})[side] || [])) if(!f.lost) B.push({name:f.name, kind:'field', x:f.x, y:f.y, f});
+  const i = B.findIndex(b=>b.kind === want || b.name === want);
+  if(i > 0) B.unshift(B.splice(i, 1)[0]);
+  return B;
+}
+const WAVE_EDGES = {west:1, east:1, north:1, south:1};
+// where a wave comes in: its edge of the map, a point, or its base (or the next base, if that one is gone)
+function waveWhere(L, wv){
+  const z = wv.order && wv.order.zone ? L.zones[wv.order.zone] : null;
+  const cx = z ? (z.x0 + z.x1)/2 : (BX0 + BX1)/2, cy = z ? (z.y0 + z.y1)/2 : (BY0 + BY1)/2;
+  if(WAVE_EDGES[wv.to]) return {x:wv.to === 'west' ? BX0 + 6 : wv.to === 'east' ? BX1 - 6 : cx, y:wv.to === 'north' ? BY0 + 6 : wv.to === 'south' ? BY1 - 6 : cy, words:'from the '+wv.to};
+  if(Array.isArray(wv.to) || (L.points || {})[wv.to]){ const p = lvPoint(L, wv.to); return {x:p[0], y:p[1], words:''}; }
+  const B = waveBases(L, wv.side, wv.to);
+  if(!B.length) return null;                                               // nowhere left to land: the wave is lost
+  const b = B[0], named = b.kind === wv.to || b.name === wv.to;
+  return {x:b.x, y:b.y, base:b, words:'at '+b.name, diverted:!named};
+}
+function stepWaves(L, V){
+  const held = {};                                                         // a side with a wave queued keeps the rest in order behind it
+  for(const wv of V.waves){
+    if(wv.state === 'arrived' || wv.state === 'lost') continue;
+    if(wv.state === 'due' && S.t >= wv.due - WAVE_WARN) wv.state = 'warned';
+    if(S.t < wv.due || held[wv.side]) continue;
+    const pkg = wavePkg(wv), mine = wv.side === S.cfg.side;
+    let air = 0, ship = 0; for(const t in pkg){ if(TYPE[t].ship || TYPE[t].sub) ship += pkg[t]; else air += pkg[t]; }
+    const room = capRoom(wv.side);
+    if(air > room.air || ship > room.ship){
+      if(wv.state !== 'queued' && mine) say('A wave of '+pkgWords(pkg)+' is held back: you are at the most you can have on the map.', '');
+      wv.state = 'queued'; held[wv.side] = 1; continue;
+    }
+    const at = waveWhere(L, wv);
+    if(!at){ wv.state = 'lost'; if(mine) say('A wave of '+pkgWords(pkg)+' was lost: it had nowhere left to land.', 'bad'); continue; }
+    wv.state = 'arrived'; wv.at = S.t; wv.got = pkg; wv.where = at.words;
+    levelWave(L, wv.side, pkg, at, wv.order);
+    if(mine) say((at.diverted ? 'Diverted, ' : '')+'Reinforcements have arrived: '+pkgWords(pkg)+(at.words ? ' '+at.words : '')+'.', 'good');
   }
-  if(side === S.cfg.side) say('Reinforcements have arrived: '+Object.entries(w.units).map(([t, k])=>k+' × '+TYPE[t].n).join(', ')+'.', 'good');
+}
+// a wave onto the map at its arrival point, each unit sent on the wave's order
+function levelWave(L, side, units, at, order){
+  let n = 0;
+  for(const ty in units) for(let i=0;i<units[ty];i++, n++){
+    const u = levelAdd(ty, at.x, clamp(at.y + (n - 1.5)*5, BY0 + 6, BY1 - 6), {side, cs:TYPE[ty].n+' '+(++V_SEQ), hdg:at.x < (BX0 + BX1)/2 ? 0 : Math.PI});
+    if(at.base && at.base.kind === 'deck') u.lvDeck = 1;
+    if(order) levelOrder(u, order, L);
+  }
 }
 let V_SEQ = 0;
 // a unit lost in a level, for the objectives: who lost it, and whether the other side shot it down
