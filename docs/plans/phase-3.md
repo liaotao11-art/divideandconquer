@@ -6,7 +6,10 @@ and the Grey Team can win each one.
 Before this phase (done in the session that wrote this plan):
 - One colour a side: every unit, ship, battery, drone and weapon is drawn in `FORCES.TEAMS[side].color`.
 - `forces-railguns.js` is inlined as the sixth pack block.
-- Blue 2 draws its E-3, tankers and F-22As from a game-side `b-alaska` group (a marked placeholder until it is in the pack).
+- The nine pack files are inlined (Alaska, the WZ-7 and the icebreakers added on 6 December); Blue 2 takes `b-alaska` from the
+  pack, and the WZ-7 draws from its new pack drawing.
+- The Yellow Sea and Philippine Sea and Guam theatres are built (designer's answer 3), so Grey levels 1 and 4 need no stand-ins.
+- Grey levels 1 to 4 are on the first page, locked until a campaign is won (designer's answer 2).
 
 ## Steps
 
@@ -63,16 +66,17 @@ Before this phase (done in the session that wrote this plan):
 ### 6. Playing as the Grey Team
 - `player:'grey'`: the HUD, the sidebar, groups, orders, messages, the objectives card and the debrief, written for a Grey
   viewer (`S.cfg.side === 'grey'`), with Grey's picture and fog.
-- On the first page, Grey levels 1 to 4 appear under "Grey Team", locked until a campaign is won (Phase 4 adds the saved
-  progress; until then they unlock with the same flag as free play, and tests start them with `levelGo`).
+- On the first page, Grey levels 1 to 4 appear under "The Grey Team", locked until a campaign is won (done: `GREY_MENU`,
+  `greyOpen`; Phase 4 adds the saved progress, and tests start the levels with `levelGo`). Each card opens once its `LEVELS`
+  entry exists and the campaign is open.
 
 ### 7. Grey levels 1 to 4 and their objectives
 | Level | Theatre | New objective types |
 | --- | --- | --- |
-| G1 First Flight | Yellow Sea: **stand-in `ecs`** until Phase 5 (`theatre:'yellow', standIn:'ecs'`) | shoot down N **and lose none** |
+| G1 First Flight | Yellow Sea (`yellow`, built) | shoot down N **and lose none** |
 | G2 Hit and Fade | South China Sea (exists) | kill named units, then **escape**: N jets off the map edge |
 | G3 Third Party | Luzon Strait (exists) | **attrition**: each other side has lost N units; bonus: a unit **undamaged** |
-| G4 Deep Water | Philippine Sea and Guam: **stand-in** on the war's Guam waters until Phase 5 | **sink N ships or submarines**; bonus: one from each side |
+| G4 Deep Water | Philippine Sea and Guam (`philsea`, built) | **sink N ships or submarines**; bonus: one from each side |
 - Forces from `g-*` groups where they exist (A380, YF-23, F-20, X-47B, CL-1201, Su-47, MiG 1.44, F-16XL, Mirage 4000, Lavi,
   Novi Avion, K-278, Anchar, Ka-29); the enemies from `b-*` and `r-*` groups.
 - Gate test `t20-grey-levels`: each level hands-off and with a scripted order set, fixed seeds; each ends with a result; the
@@ -94,14 +98,8 @@ Before this phase (done in the session that wrote this plan):
   scan to missiles within 4 nm of each carrier.
 - **Placeholder numbers**: many Grey weapons have no Falcon Sweep counterpart; all such values are marked for Phase 7.
 
-## Questions for the designer
-1. **WZ-7** (Grey level 1's Red drone patrol) has no drawing in the pack. Draw it with the GJ-11's drawing as a marked
-   placeholder until you add one, or replace it in G1 with 2 more GJ-11s?
-2. **Grey levels on the first page before a campaign is won:** show them locked (my proposal), or hide them entirely so the
-   Grey Team stays a mystery, as the outline's campaign text suggests? (Tests reach them either way.)
-3. **Stand-ins:** G1 on the East China Sea for the Yellow Sea, G4 on the war's Guam waters for the Philippine Sea. Or, since
-   the theatre tool now exists, build the Yellow Sea and Philippine Sea theatres now (about half a session each) instead of
-   in Phase 5?
-4. **Alaska group:** it is game-side for now (`OOB_EXTRA` in the game file: 40 F-22A and 2 E-3 at Elmendorf, 54 F-35A at
-   Eielson, 8 KC-135 of the 168th Wing). Please add a `b-alaska` group to the pack when convenient; the game will then use the
-   pack's and the placeholder can go.
+## The designer's answers (6 December 2026)
+1. WZ-7: the pack now has its drawing (`forces-wz7.js`); G1's drone patrol uses it.
+2. Grey levels: on the first page, locked. Done.
+3. Maps: build the Yellow Sea and Philippine Sea theatres now. Done (`tools/theatre.mjs`, tested in `t13`).
+4. Alaska: the pack has `b-alaska` (`forces-alaska.js`); the game-side placeholder is gone.

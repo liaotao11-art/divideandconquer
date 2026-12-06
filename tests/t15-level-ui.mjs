@@ -17,6 +17,14 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     // the start screen: the levels, and none of the old modes
     T.ok(await visible(page, `#lvlist [data-lv="${id}"]`) && await fits(page, `#lvlist [data-lv="${id}"]`, vp), `${tag} ${id}: its button is on the first page and fits the screen`);
     T.ok(!(await visible(page, '#resume')), `${tag} ${id}: no Resume the war on the first page`);
+    if (id === 'B1') {     // the Grey Team's first four levels: on the first page, locked, and a click does nothing
+      const g = await page.evaluate(() => [...document.querySelectorAll('#lvgrey .side')].map(b => ({ id: b.dataset.lv, off: b.disabled && b.classList.contains('locked'), text: b.textContent })));
+      T.ok(g.length === 4 && g.every(x => x.off && /LOCKED/.test(x.text)) && g.map(x => x.id).join() === 'G1,G2,G3,G4', `${tag}: Grey Team levels 1 to 4 are on the first page, locked`, g);
+      T.ok(/YELLOW SEA/.test(g[0].text) && /PHILIPPINE SEA AND GUAM/.test(g[3].text), `${tag}: Grey 1 is in the Yellow Sea and Grey 4 in the Philippine Sea`, g.map(x => x.text.slice(0, 50)));
+      T.ok(await fits(page, '#lvgrey [data-lv="G4"]', vp), `${tag}: the Grey cards fit the screen`);
+      await page.click('#lvgrey [data-lv="G1"]', { force: true });
+      T.ok(await page.evaluate(() => !S || !S.lv), `${tag}: clicking a locked Grey level starts nothing`);
+    }
     await page.click('#bp-side .side[data-side="blue"]');
     T.ok(await visible(page, '#guided') && await visible(page, '#tutorial'), `${tag} ${id}: the tutorial and the training range are still offered`);
     T.ok(!(await visible(page, '#start')) && !(await visible(page, '#startskip')) && !(await visible(page, '#opt-campaign')), `${tag} ${id}: One battle and the Five-day war are gone from the menu`);

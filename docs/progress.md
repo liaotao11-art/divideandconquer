@@ -86,7 +86,13 @@
 - **`forces-railguns.js` inlined** as the sixth pack block (`tools/inline-pack.mjs` order updated).
 - **The Alaska group, a game-side PLACEHOLDER** (`OOB_EXTRA` in the game file, read by `oobGroup`, `oobCounts`, `oobName`): Elmendorf's 3rd Wing (about 40 F-22A, 2 E-3), Eielson's 354th Fighter Wing (54 F-35A) and the 168th Wing (about 8 KC-135). It is kept out of `FORCES.oob`, so the pack's strength ratings are unchanged. Blue 2 now draws from it. Remove it once the pack has a `b-alaska` group.
 - Tests: the fast suite (all 17 files) passed after the colour change; after the railguns block and the Alaska group, `t01`, `t07`, `t11`, `t13`, `t14` (69, with three new checks) and `t15` pass.
-- **The Phase 3 plan** is written (`docs/plans/phase-3.md`) and waits for the designer's OK, with four questions.
+- **The Phase 3 plan** is written (`docs/plans/phase-3.md`); the designer answered its four questions on 6 December.
+- **6 December, from the designer's answers:**
+  - **Nine pack files inlined** (`forces-alaska.js`, `forces-wz7.js`, `forces-icebreaker.js` added). The Alaska placeholder (`OOB_EXTRA`) is gone: `oobGroup` reads the pack, whose `b-alaska` is off the strength budget (Blue still 1,447). The WZ-7 draws from the pack (`TYPE.WZ7.pack = 'wz7'`; book `new_wz7` maps to `WZ7`). The icebreaker (`arktika`) is in `FORCES` but not yet a `TYPE` (Phase 5, with the ice).
+  - **The game's name**, Divide & Conquer: Indo-Pacific, on the page title, the first page and the briefing.
+  - **Two new theatres** (`tools/theatre.mjs`): the Yellow Sea (`yellow`, 118°–127°E, 32.5°–40.5°N, at world 3000, −3000; 434 by 480 nm) and the Philippine Sea and Guam (`philsea`, 139°–150°E, 9°–19°N, at world 5000, 1500; 640 by 600 nm), with place labels. Land tags now take the polygon's latitude too. Blue 4, Red 3 and Grey 1 (Yellow Sea) and Blue 8, Red 9 and Grey 4 (Philippine Sea) need no stand-ins.
+  - **Grey levels 1 to 4 on the first page, locked** (`GREY_MENU`, `greyOpen`, which is `freePlayOpen` until Phase 4).
+  - Tests: `t13` 52 (both theatres: land and sea, a mile a mile, the camera fit, a destroyer round Shandong's tip and round Guam), `t14` 70, `t15` 68 (the locked Grey cards), `t01` 54.
 
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
@@ -100,13 +106,13 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 3: plan written, awaiting approval and answers to its questions (WZ-7 drawing, Grey levels shown or hidden, stand-ins or new theatres for G1 and G4, the Alaska group in the pack).
+- Phase 3: questions answered and their groundwork done; building starts with step 1 (the pack's units into `TYPE` and `WPN`) on the designer's go-ahead.
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
 ## Open questions for the designer
 - (answered, done in Phase 2) Blue's AI picks Red ships from Blue's picture; rebalance in Phase 7.
-- (designer: "get an Alaska group") Done game-side as a placeholder; please add `b-alaska` to the pack so the placeholder can go.
+- (answered) Alaska: the pack's `b-alaska` is used; the placeholder is gone.
 - (answered) The air-share display is removed from Blue's view: done, above.
 - (answered) A Grey viewer is not supported yet; it comes with the Grey campaign. The three-way soak runs as Blue and as Red.
 - (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.

@@ -316,6 +316,11 @@
   .side.red{border-top-color:var(--alarm);}
   .side.red em{color:var(--alarm);}
   .side.red:hover{border-color:#5A2E2A;border-top-color:var(--alarm);}
+  .side.grey{border-top-color:#B79BEA;}
+  .side.grey em{color:#B79BEA;}
+  .side.locked{opacity:.55;cursor:default;}
+  .side.locked:hover{background:var(--panel);border-color:var(--rule);border-top-color:#B79BEA;}
+  .side .lock{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.12em;color:#B79BEA;}
   .back{background:transparent;border:0;color:var(--ink-dim);font-family:inherit;font-size:12.5px;padding:8px 0 0;cursor:pointer;}
   .back:hover{color:var(--ink);}
   #bp-main.red h1 em{color:var(--alarm);}
@@ -876,6 +881,8 @@
 
       <h2>The levels</h2>
       <div class="sidepick" id="lvlist"></div>
+      <h2>The Grey Team</h2>
+      <div class="sidepick" id="lvgrey"></div>
 
       <h2>The tutorial and the training range: which side?</h2>
       <div class="sidepick">
@@ -9838,7 +9845,28 @@ function levelMenu(){
   const box = el('lvlist'); if(!box) return;
   box.innerHTML = Object.values(LEVELS).map(L=>'<button class="side '+L.player+'" data-lv="'+L.id+'"><em>'+levelLabel(L)+'</em><b>'+L.name+'</b>'+L.brief+'</button>').join('');
   box.querySelectorAll('button').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
+  const gb = el('lvgrey'); if(!gb) return;                        // the Grey Team's campaign: shown, but shut until another is won
+  const open = greyOpen();
+  gb.innerHTML = GREY_MENU.map(L=>{
+    const on = open && LEVELS[L.id];
+    return '<button class="side grey'+(on ? '' : ' locked')+'" data-lv="'+L.id+'"'+(on ? '' : ' disabled')+'><em>'+levelLabel(L)+'</em><b>'+L.name+'</b>'+L.brief
+      +(on ? '' : '<span class="lock">LOCKED · OPENS WHEN YOU WIN THE BLUE OR THE RED CAMPAIGN</span>')+'</button>';
+  }).join('');
+  gb.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
 }
+// the Grey Team's first levels as the menu shows them before they are built (Phase 3 builds them into LEVELS)
+const GREY_MENU = [
+  {id:'G1', player:'grey', theatre:'yellow', name:'First Flight',
+   brief:'An A380 flying carrier with two F-20s and two X-47Bs aboard, and two YF-23s, out over the Yellow Sea. A Red drone patrol and two Blue P-8As are in the way, and both sides send fighters at 1:30. Shoot down eight aircraft by 2:30 and lose none of yours.'},
+  {id:'G2', player:'grey', theatre:'scs', name:'Hit and Fade',
+   brief:'F-16XLs, Mirage 4000s, Lavis and Novi Avions over the South China Sea. Blue\'s tankers fly out of the Philippines and Red\'s KJ-500 orbits over the Paracel Islands. Shoot down two tankers and the KJ-500, then get six jets off the edge of the map by 3:00.'},
+  {id:'G3', player:'grey', theatre:'luzon', name:'Third Party',
+   brief:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 arrives at 0:45 with eleven YF-23s and eleven Su-47s on its hooks. Let each side lose fifteen by 3:00, and keep the CL-1201 flying.'},
+  {id:'G4', player:'grey', theatre:'philsea', name:'Deep Water',
+   brief:'The K-278 Komsomolets and two Anchars, each with a Ka-29, over the Mariana Trench off Guam. A Virginia, a Burke and P-8As from Guam on one side; Type 039As, a Type 054A and a KQ-200 on the other. Sink four ships or submarines by 4:00.'},
+];
+// the Grey Team's campaign opens once the Blue or the Red campaign is won: the same test as free play until Phase 4
+function greyOpen(){ return freePlayOpen(); }
 // a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
 function levelGo(id){
   for(const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');
