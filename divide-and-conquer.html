@@ -2191,6 +2191,72 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <!-- PACK forces-balance.js END -->
+<!-- PACK forces-railguns.js BEGIN: written by tools/inline-pack.mjs from src/pack/forces-railguns.js; do not edit by hand -->
+<script>
+/* forces-railguns.js: railguns on the Grey Team's ships. Added 5 December 2026. Load it last, after forces-balance.js.
+ *
+ * Habakkuk mounts 4 heavy railguns. Each arsenal ship's two octagonal mounts, read until now as 155 mm guns, become
+ * heavy railguns. The CL-1201 keeps the lighter airborne railgun it already had (FORCES.weapons.Railgun, 60 nm).
+ * The heavy ship railgun is the US Navy's 32 MJ goal: guided hypervelocity rounds at about Mach 7, out to about
+ * 110 nm (204 km); the game uses 100 nm. The Navy cancelled its railgun in 2021 over barrel life and rate of fire,
+ * which makes it a fitting Grey Team weapon.
+ *
+ * The railguns come with the ships from their first level: they are not part of the missile upgrades, so
+ * FORCES.oldLoads gets them too.
+ *
+ *   FORCES.weapons['Railgun-H']             the heavy ship railgun's data
+ *   FORCES.mounts.railgun                   its turret from above, for FORCES.drawMount; the CL-1201's railgun uses it too
+ *   FORCES.artOf.Railgun, ['Railgun-H']     both railguns draw with that mount
+ */
+(function (root) {
+  'use strict';
+  const F = root.FORCES;
+  if (!F || !F.byId || !F.byId('habakkuk') || !F.strength) throw new Error('forces-railguns.js: load forces-grey-team.js and forces-balance.js first');
+
+  F.weapons['Railgun-H'] = {name: 'Heavy electromagnetic railgun (ship)', type: 'gun-EM', rng: 100, side: 'grey',
+    note: '32 MJ class: guided hypervelocity rounds at about Mach 7 against ships and land targets; about 10 rounds a minute; 400 a turret'};
+
+  // the arsenal ship's two 155 mm guns become railguns, in its current load and its old one
+  function swapGun(load) {
+    if (!load) return;
+    for (const row of load) if (row[0] === 'Gun155') row[0] = 'Railgun-H';
+  }
+  const as01 = F.byId('as01');
+  swapGun(as01.load);
+  if (F.oldLoads && F.oldLoads.as01) swapGun(F.oldLoads.as01.load);
+  as01.loadNote = (as01.loadNote || '').replace('the two octagonal mounts as 155 mm guns', 'the two octagonal mounts as railguns (155 mm guns until 5 December 2026)');
+  as01.abil.push(['railgun', 'Railguns', 'Two heavy railguns fire guided rounds at about Mach 7 out to 100 nm, at whatever friendly sensors track.']);
+
+  // Habakkuk: four heavy railguns
+  const hab = F.byId('habakkuk');
+  if (!hab.load.some(r => r[0] === 'Railgun-H')) hab.load.push(['Railgun-H', 4]);
+  if (F.oldLoads && F.oldLoads.habakkuk && !F.oldLoads.habakkuk.load.some(r => r[0] === 'Railgun-H')) F.oldLoads.habakkuk.load.push(['Railgun-H', 4]);
+  hab.abil.push(['railgun', 'Railguns', 'Four heavy railguns: guided rounds at about Mach 7 out to 100 nm, against ships and land targets.']);
+
+  // the railgun turret from above, firing toward +x: a faceted gunhouse and a long square barrel, its two rails
+  // held by clamps along its length
+  const sh = (c, f) => {
+    const n = parseInt(String(c).slice(1), 16), k = v => Math.min(255, Math.round(v * f));
+    return 'rgb(' + k(n >> 16 & 255) + ',' + k(n >> 8 & 255) + ',' + k(n & 255) + ')';
+  };
+  const RAILGUN_MOUNT = {nm: 'Electromagnetic railgun mount', len: 14.0, w: 4.4, draw(ctx, c, px) {
+    ctx.fillStyle = sh(c, 0.5); ctx.fillRect(0.6, -0.55, 10.4, 1.1);                   // the barrel's casing
+    ctx.fillStyle = sh(c, 0.32); ctx.fillRect(0.6, -0.12, 10.4, 0.24);                 // the bore between the rails
+    ctx.fillStyle = sh(c, 0.66);
+    for (const x of [3.2, 5.8, 8.4]) ctx.fillRect(x, -0.75, 0.35, 1.5);               // the clamps
+    ctx.fillRect(10.6, -0.7, 0.5, 1.4);                                                // the muzzle
+    ctx.fillStyle = sh(c, 0.9); ctx.beginPath();                                       // the gunhouse
+    ctx.moveTo(-2.9, -2.2); ctx.lineTo(0.2, -2.2); ctx.lineTo(1.2, -1.2); ctx.lineTo(1.2, 1.2); ctx.lineTo(0.2, 2.2); ctx.lineTo(-2.9, 2.2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = sh(c, 0.7); ctx.fillRect(-2.9, -1.4, 0.8, 2.8);                    // the power trunk at the back
+    ctx.strokeStyle = sh(c, 0.5); ctx.lineWidth = px * 0.8;
+    ctx.beginPath(); ctx.moveTo(-2.1, 0); ctx.lineTo(1.2, 0); ctx.stroke();
+  }};
+  if (F.mounts) F.mounts.railgun = RAILGUN_MOUNT;
+  if (F.artOf) { F.artOf.Railgun = {mount: 'railgun'}; F.artOf['Railgun-H'] = {mount: 'railgun'}; }
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<!-- PACK forces-railguns.js END -->
 <script>
 "use strict";
 
@@ -8683,9 +8749,27 @@ const OOB_TYPE = {
   fs_type_075_yushen_class:'LHD', fs_type_071_yuzhao_class:'LPD', fs_type_072a_yuting_class:'LST', fs_civilian_ro_ro_ferries:'RORO',
   fs_type_901_fuyu_class:'T901', fs_fujian_type_003:'CV', new_kj600:'KJ600',
 };
+// PLACEHOLDER, game-side until the designer adds it to the unit pack (src/pack): the US Air Force in Alaska, for the levels
+// fought in the North Pacific and the Arctic. Numbers are approximate, from the public record: the 3rd Wing at Elmendorf
+// (two F-22A squadrons and its E-3s), the 354th Fighter Wing at Eielson (two F-35A squadrons) and the Alaska Air National
+// Guard's 168th Wing (KC-135s). Kept out of FORCES.oob so that the pack's strength budgets are unchanged.
+const OOB_EXTRA = [
+  {id:'b-alaska', side:'blue', name:'Alaska', kind:'Air bases', flag:'Elmendorf and Eielson', placeholder:true,
+   note:'Game-side placeholder: not in the unit pack yet.',
+   rows:[{id:null, name:'F-22A Raptor', n:40, cat:'fighter', book:'fs_f_22a_raptor', approx:true, note:'3rd Wing, Elmendorf: 2 squadrons'},
+         {id:null, name:'E-3 Sentry', n:2, cat:'aew', book:'fs_e_3_sentry_awacs', note:'3rd Wing, Elmendorf'},
+         {id:null, name:'F-35A', n:54, cat:'fighter', book:'fs_f_35a_lightning_ii', note:'354th Fighter Wing, Eielson: 2 squadrons'},
+         {id:null, name:'KC-135 Stratotanker', n:8, cat:'tanker', book:'fs_kc_135_stratotanker', approx:true, note:'168th Wing, Eielson'}],
+   wings:[]},
+];
+// an order-of-battle group by its id: from the unit pack, or else from the game's own placeholders above
+function oobGroup(gid){
+  const F = window.FORCES, g = F && F.oob && F.oob.teams.flatMap(t=>t.groups).find(q=>q.id === gid);
+  return g || OOB_EXTRA.find(q=>q.id === gid) || null;
+}
 // how many of each game type an order-of-battle group has: Infinity where the pack gives no number
 function oobCounts(gid){
-  const F = window.FORCES, g = F && F.oob && F.oob.teams.flatMap(t=>t.groups).find(q=>q.id === gid);
+  const g = oobGroup(gid);
   if(!g) return null;
   const n = {};
   for(const r of g.rows.concat(...(g.wings || []).map(w=>w.rows))){
@@ -8731,9 +8815,9 @@ const LEVELS = {
             fujian:thPt('northpac', 166.6, 48.8), kj:thPt('northpac', 169.0, 50.0)},
     fields:{blue:[{name:'Eareckson, Shemya', x:thPt('northpac', 174.09, 52.72)[0], y:thPt('northpac', 174.09, 52.72)[1]}]},
     zones:{bridge:{x0:thPt('northpac', 173.0, 0)[0], y0:thPt('northpac', 0, 52.4)[1], x1:thPt('northpac', 178.0, 0)[0], y1:thPt('northpac', 0, 51.0)[1], name:'the air bridge'}},
-    start:{blue:[{group:'b-kadena', take:{AWACS:1}, at:'awacs', tag:'e3', order:{kind:'orbit', at:'awacs'}},
-                 {group:'b-kadena', take:{TKR:2}, at:'tank', tag:'tk', order:{kind:'orbit', at:'tank'}},
-                 {group:'b-kadena', take:{F22:4}, at:'cap', order:{kind:'cap', zone:'bridge'}}],
+    start:{blue:[{group:'b-alaska', take:{AWACS:1}, at:'awacs', tag:'e3', order:{kind:'orbit', at:'awacs'}},
+                 {group:'b-alaska', take:{TKR:2}, at:'tank', tag:'tk', order:{kind:'orbit', at:'tank'}},
+                 {group:'b-alaska', take:{F22:4}, at:'cap', order:{kind:'cap', zone:'bridge'}}],
            // the hunters: 2 packages of 4 J-35 and 2 J-15T (placeholder numbers, Phase 7), all at once, off the Fujian's deck
            red:[{group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'fujian', form:'csg', cs:'Fujian', nm:'the Fujian'},
                 {group:'r-fujian', take:{J35:8, J15T:4}, at:'fujian', deck:1, order:{kind:'sweep', zone:'bridge'}},
@@ -9124,7 +9208,7 @@ function levelGroup(side, label, units){
   V.grp[k] = {side, label, n, tab};
   return k;
 }
-function oobName(gid){ const g = window.FORCES && FORCES.oob && FORCES.oob.teams.flatMap(t=>t.groups).find(q=>q.id === gid); return g ? g.name : gid; }
+function oobName(gid){ const g = oobGroup(gid); return g ? g.name : gid; }
 // the level's own sidebar: the timetable of your waves at the top of the Air tab, then a card for each of your groups
 function levelRoster(r){
   const V = S.lv, me = S.cfg.side, keys = ['wv'].concat(Object.keys(V.grp).filter(k=>V.grp[k].side === me));
