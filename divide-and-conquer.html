@@ -3377,8 +3377,9 @@ function packType(u){
   const rail = load.find(l=>WPN[l.k].kind === 'gun-EM'); if(rail) T.rail = {n:rail.n, rng:WPN[rail.k].rng, w:rail.k};
   if(u.kind === 'ship'){
     Object.assign(T, {ship:1, cruise:+(g.spd/60).toFixed(3), det:g.radar || 0, hp:g.hits || 2});
-    if(g.depth){ delete T.ship; T.sub = 1; T.depth = g.depth; T.ep = 0; }
+    if(g.depth){ delete T.ship; T.sub = 1; T.depth = g.depth; T.ep = 0; T.torps = load.filter(l=>WPN[l.k].torp).reduce((a, l)=>a + l.n, 0); }
     else if(id === 'uly' || id === 'habakkuk') T.carrier = 1;
+    else if(id === 'as01'){ T.det = 0; T.noRadar = 1; }            // the arsenal ship: no radar of her own, she fires on what others track
     else if(id === 'arktika'){ T.aux = 1; T.ice = 1; T.iceSpd = +(g.iceSpd/60).toFixed(3); }
     const sam = pick('sam'); if(sam.length){ T.sam = 1; T.rng = WPN[sam[0].k].rng; }
     return T;
@@ -3487,6 +3488,22 @@ const SAM_KIT = {
 const RED_SAM_PK = 0.9, SHIP_SAM_PK = 0.9;      // either side's ship-launched interceptor at an inbound missile
 const CIWS_PK = 0.5;                       // Automated gun system: effective against saturation attacks
 const KIT_KEYS = Object.values(SAM_KIT).map(K=>K.key);
+// the pack's ships (Habakkuk, the arsenal ships, the Ulyanovsks, the Anchars): their air defence from their pack loads, the
+// medium round first at a missile and the short one first at an aircraft, as the real fits above have it; every close-in gun
+// (Phalanx, Type 1130, Palash, Kortik) counts as one
+(function packShipAd(){
+  const KEY = {'SM-6':'SM6', 'SM-3':'SM3', 'ESSM':'ESSM', 'RAM':'RAM', 'HHQ-9B':'HHQ9', 'HHQ-16':'HHQ16', 'HHQ-10':'HHQ10'};
+  const GUN = {Phalanx:1, Type1130:1, Palash:1, Kortik:1};
+  for(const t of PACK_TYPES){
+    const T = TYPE[t]; if(!T.ship || SHIP_AD[t]) continue;
+    const fit = {ciws:0, vsM:[], vsA:[]};
+    for(const [w, n] of T.packLoad){ if(KEY[w]) fit[SAM_KIT[KEY[w]].key] = (fit[SAM_KIT[KEY[w]].key] || 0) + n; if(GUN[w]) fit.ciws += n; }
+    const has = w=>fit[SAM_KIT[w].key] > 0;
+    fit.vsM = ['SM2', 'HHQ16', 'HHQ9', 'SM6', 'ESSM', 'HHQ10', 'RAM'].filter(has);
+    fit.vsA = ['ESSM', 'RAM', 'HHQ10', 'HHQ16', 'SM2', 'SM6', 'HHQ9'].filter(has);
+    if(fit.vsM.length || fit.ciws) SHIP_AD[t] = fit;
+  }
+})();
 function syncMag(u){ const A=u.ad; u.mag = KIT_KEYS.reduce((s,k)=>s+(A[k]||0), 0); }
 function adReach(u){                       // longest envelope she still has rounds for
   const A = u.ad; let r = 0;
@@ -5744,7 +5761,7 @@ function stepSub(u, dt){
 function subFired(u, z){
   let p = SUB.base, who = '', wd = 1e9;
   for(const r of S.units){
-    if(!r.alive || r.side!=='red') continue;
+    if(!r.alive || r.side!==z.side) continue;                           // the side she fired at listens for her
     const d = dist(u,r);
     if(r.T.ship && r.ad && !r.T.carrier && !r.T.amph && d <= SUB.esc){
       p += r.type==='T54A' ? 0.2 : 0.12;
@@ -5777,6 +5794,7 @@ function subHunted(u){
   u.hunt = null;
   S.booms.push({x:h.x, y:h.y, a:1, miss:1});
   const pk = off < SUB.near[0] ? SUB.kill[0] : off < SUB.near[1] ? SUB.kill[1] : SUB.kill[2];
+  if(subDeep(u)){ S.stat.deepSafe = (S.stat.deepSafe || 0) + 1; return; }   // gone deep, below where their torpedoes can reach
   if(rnd() < pk){ u.lives = SHIP_CREW.SSN; kill(u, 'asw'); }
   else say(redPlay() ? 'The submarine got clear: your torpedoes went in '+off.toFixed(1)+' nm astern of it.'
                      : u.cs+' got clear: their torpedoes went in '+off.toFixed(1)+' nm astern of her.', 'good');
@@ -5806,6 +5824,7 @@ function stepTorps(dt){
     m.x += Math.cos(m.hdg)*st; m.y += Math.sin(m.hdg)*st; m.run += st;
     if(dist(m,t) < 0.4){
       T.splice(i,1);
+      if(subDeep(t)){ S.stat.deepSafe = (S.stat.deepSafe || 0) + 1; continue; }   // she is below the torpedo's depth: it runs on over her
       if(rnd() < (t.T.amph || t.T.carrier ? SUB.pk : SUB.pkWar)){
         S.stat.torpHit = (S.stat.torpHit||0) + 1;
         t.killW = 'MK48'; t.killFrom = m.from;
@@ -6856,11 +6875,11 @@ function usFlood(u){
 function subEngage(u){
   if(tubesReady(u) <= 0) return;
   const idQ = clamp(USW.idBase - usFlood(u)*USW.flood.drop, 0.5, 1), least = usLeast(u);
-  const near = S.units.filter(z=>z.alive && z.side === 'red' && z.T.ship && !z.inPort && dist(u, z) < 40);
+  const near = S.units.filter(z=>z.alive && hostile(u, z) && z.T.ship && !z.inPort && dist(u, z) < 40);
   const meanW = near.length ? near.reduce((a, z)=>a + usWorth(z), 0)/near.length : 50;
   const cands = [];
   for(const z of S.units){
-    if(!z.alive || z.side !== 'red' || !z.T.ship || z.inPort) continue;
+    if(!z.alive || !hostile(u, z) || !(z.T.ship || (z.T.sub && seenBy(u.side, z))) || z.inPort) continue;   // a ship, or a submarine she hears
     const d = dist(u, z); if(d > SUB.rng) continue;
     let on = 0; for(const t of (S.torps||[])) if(t.tgt === z.id) on++;
     if(on >= SUB.salvo) continue;
@@ -6896,7 +6915,8 @@ function subEngage(u){
   S.stat.torpFired = (S.stat.torpFired||0) + n;
   const far = Math.max(...pick.map(z=>dist(u, z)));
   const names = pick.map(z=>z.decoy ? 'a contact' : nameOf(z)), who = names.length > 1 ? names[0]+' and '+names[1] : names[0];
-  say(redPlay() ? 'Torpedoes in the water, bound for '+who+'.'
+  if(u.T.depth) u.upUntil = S.t + SUB_UP;                          // a deep diver comes up to fire, and is in reach until she is down again
+  if(!S.lv || u.side === S.cfg.side) say(redPlay() ? 'Torpedoes in the water, bound for '+who+'.'
       : u.cs+' has fired '+n+' Mk 48s at '+who+' from '+Math.round(far)+' nm: about '+Math.round(far/SUB.spd)+' minutes\' run. '
       +(u.torps ? u.torps+' left, '+tubesReady(u)+' tubes ready.' : 'That was her last.'), 'good');
   const real = pick.find(z=>!z.decoy);
@@ -8937,6 +8957,7 @@ function buildPictures(){
 // does this side have this unit on its picture? Its own units, always.
 function seenBy(side, r){
   if(r.side === side) return true;
+  if(r.T.sub && S.sonar) return !!(S.sonar[side] && S.sonar[side].has(r.id));      // in a level, a submarine only on sonar
   if(side === 'blue' && r.side === 'red') return blueSees(r);
   if(side === 'red' && r.side === 'blue') return redSees(r);
   const P = S.pic && S.pic[side];
@@ -9452,6 +9473,7 @@ function levelAdd(ty, x, y, o){
   if(u.T.pool && u.pool == null) u.pool = u.T.pool;              // a tanker, full (the war fills its own as it sends them up)
   if(o && o.cs) u.cs = o.cs;
   if(o && o.grp) u.lvGrp = o.grp;
+  if(u.T.sub && u.T.torps && u.torps == null){ u.torps = u.T.torps; u.torps0 = u.T.torps; }   // a pack submarine's torpedoes
   return u;
 }
 function lvPoint(L, p){ return Array.isArray(p) ? p : L.points[p] || (L.zones[p] ? zoneMid(L.zones[p]) : null); }
@@ -9480,7 +9502,7 @@ function levelStart(id){
   CAMP = null; LABT = null;
   newGame(Object.assign({}, cfg, FIXED, {side:L.player, box:th.box, fog:'strict'}));
   S.tutHold = 1; S.autoLaunch = false; S.tut2 = null; S.tut = null;
-  S.units = []; S.msams = []; S.land = null; S.radars = []; S.cvns = []; S.cvrs = []; S.cvn = null; S.cvr = null; S.fieldT = []; S.subs = []; S.afs = []; S.deck = []; S.cvrDeck = [];
+  S.units = []; S.msams = []; S.land = null; S.radars = []; S.cvns = []; S.cvrs = []; S.cvgs = []; S.cvn = null; S.cvr = null; S.fieldT = []; S.subs = []; S.afs = []; S.deck = []; S.cvrDeck = [];
   S.rsq = []; S.raidPlan = []; S.inbound = []; S.asnT = []; S.rocPool = 0; S.cfg.roc = 0; S.waves = []; S.redGround = []; S.asbmLeft = 0; S.df26Left = 0; S.log = [];
   S.missiles = []; S.booms = []; S.torps = []; S.rkts = []; S.asbm = []; S.sel = []; S.insp = null; S.gate = null;
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
@@ -9523,7 +9545,14 @@ function levelPlace(L, side, e){
     if(e.tag) u.lvTag = e.tag;                                   // named in the level's objectives
     if(e.order) levelOrder(u, e.order, L);
     if(u.T.flycv) flyCvLoad(u, e);                               // a flying carrier: her fighters and drones aboard
+    if(u.T.carrier && side === 'grey'){ u.nm = e.nm || u.T.n; S.cvgs.push(u); }   // Habakkuk or an Ulyanovsk: a Grey deck
     out.push(u);
+  }
+  // a Ka-29 flies from an Anchar: each one paired with one of this entry's Anchars, or any of the side's without one
+  for(const h of out.filter(z=>z.type === 'KA29')){
+    const own = S.units.filter(z=>z.alive && z.type === 'ANCHAR' && z.side === side && !S.units.some(q=>q.alive && q.ship === z.id));
+    const a = own.find(z=>out.includes(z)) || own[0];
+    if(a){ h.ship = a.id; h.x = a.x + 2; h.y = a.y; }
   }
   return out;
 }
@@ -9541,7 +9570,7 @@ function levelOrder(u, o, L){
 function levelHomeOf(u){
   if(u.mother != null){ const m = byId(u.mother); return m && m.alive ? {x:m.x, y:m.y, kind:'flycv', cv:m} : null; }   // a parasite: her own carrier, or none
   const L = lvDef(), how = (L.home || {})[u.side];
-  if(how === 'deck' || u.lvDeck){ const cv = carriersOf(u.side).find(c=>c.alive); if(cv) return {x:cv.x, y:cv.y, kind:'deck', cv}; }
+  if(how === 'deck' || u.lvDeck || (!how && u.side === 'grey')){ const cv = carriersOf(u.side).find(c=>c.alive); if(cv) return {x:cv.x, y:cv.y, kind:'deck', cv}; }
   const F = (L.fields || {})[u.side];
   if(how === 'field' && F && F.length){ let b = F[0], bd = 1e9; for(const f of F){ const d = Math.hypot(u.x - f.x, u.y - f.y); if(d < bd){ bd = d; b = f; } } return {x:b.x, y:b.y, kind:'field', f:b}; }
   if(how === 'east') return {x:BX1 + 30, y:u.y, kind:'edge'};
@@ -9624,6 +9653,63 @@ function flyStranded(u, dt){
   u.fuel -= u.T.bc*dt;
   if(u.fuel <= 0) kill(u, 'flameout');
   return true;
+}
+
+/* ---------------- under the sea, in a level ----------------
+   No radar sees a submarine. Each side hears the others' on sonar: a submarine hears one within 10 nm, an Anchar (her big hull
+   sonar) 12 nm, a helicopter dipping its sonar 8 nm, a sub-hunting aircraft 15 nm, any other warship with a sonar 6 nm
+   (PLACEHOLDERS, SONAR). What a side hears is on its picture (seenBy), and only then can its submarines aim torpedoes at it.
+   The K-278 dives to 1,000 m, below the reach of anyone's torpedoes (SUB_REACH): while deep nothing can hit her. To fire she
+   comes up, and stays within reach for SUB_UP minutes afterwards (PLACEHOLDER). */
+const SONAR = {sub:10, anchar:12, helo:8, asw:15, ship:6}, SUB_REACH = 800, SUB_UP = 4;
+function subDeep(u){ return !!(u && u.T && u.T.sub && (u.T.depth || 0) > SUB_REACH && !(S.t < (u.upUntil || 0))); }
+function sonarR(u){
+  const T = u.T;
+  return T.sub ? SONAR.sub : u.type === 'ANCHAR' ? SONAR.anchar : T.helo ? SONAR.helo : T.asw ? SONAR.asw : T.ship && u.ad && !T.carrier && !T.amph ? SONAR.ship : 0;
+}
+function stepSonarPic(){
+  const P = S.sonar = {}, subs = S.units.filter(z=>z.alive && z.T.sub);
+  if(!subs.length) return;
+  for(const u of S.units){
+    if(!u.alive) continue;
+    const R = sonarR(u); if(!R) continue;
+    for(const z of subs) if(hostile(u, z) && Math.abs(z.x - u.x) < R && Math.abs(z.y - u.y) < R && dist(u, z) < R) (P[u.side] || (P[u.side] = new Set())).add(z.id);
+  }
+}
+// a helicopter keeps close round the ship she flies from, dipping her sonar; with that ship lost she holds where she is
+function stepHelo(u, dt){
+  const m = u.ship != null ? byId(u.ship) : null;
+  if(m && m.alive){
+    u.helA = (u.helA || 0) + dt*0.3;
+    const x = m.x + Math.cos(u.helA)*5, y = m.y + Math.sin(u.helA)*5;
+    u.wp = {x, y};
+    moveTo(u, dt, false);
+  } else u.wp = null;
+}
+// A Grey ship fires her anti-ship missiles at a ship on the Grey picture, wherever the track comes from: the arsenal ships have
+// no radar of their own and fire on what a Yak-44E (or any Grey sensor) tracks. A carrier first, then the nearest; a salvo of
+// up to four, then three minutes before the next (PLACEHOLDERS).
+const GREY_SSM = {salvo:4, gap:3};
+function greyShipStrike(u){
+  if(S.t < (u.ssmNext || 0)) return;
+  const R = WPN[u.T.asmW].rng*0.9; let best = null, bk = -1e9;
+  for(const z of S.units){
+    if(!z.alive || !z.T.ship || !hostile(u, z)) continue;
+    const dx = z.x - u.x, dy = z.y - u.y; if(dx > R || dx < -R || dy > R || dy < -R) continue;
+    const d = Math.hypot(dx, dy); if(d > R || !seenBy(u.side, z)) continue;
+    const k = (z.T.carrier ? 1000 : 0) - d;
+    if(k > bk){ bk = k; best = z; }
+  }
+  if(!best){ u.ssmNext = S.t + 0.25; return; }
+  const n = Math.min(u.asm, GREY_SSM.salvo);
+  for(let i=0;i<n;i++){
+    fire(u, best, u.T.asmW, 1);
+    const m = S.missiles[S.missiles.length-1];
+    m.from = u.id; m.asm = 1; m.ssm = 1; m.hdg += (i - (n-1)/2)*0.05;
+  }
+  u.asm -= n; u.ssmNext = S.t + GREY_SSM.gap;
+  S.stat.greySsm = (S.stat.greySsm || 0) + n;
+  if(u.side === S.cfg.side) say(nameOf(u)+' fired '+n+' '+WPN[u.T.asmW].name+(n > 1 ? 's' : '')+' at '+nameOf(best)+', '+Math.round(dist(u, best))+' nm off'+(u.T.noRadar ? ', on another\'s track' : '')+'.', 'good');
 }
 
 /* ---------------- lasers ----------------
@@ -9878,6 +9964,7 @@ function stepLevel(dtMin){
     if(g.deck) u.lvDeck = 1;
     if(g.order) levelOrder(u, g.order, L);
   }
+  if(S.t >= (V.sonarNext || 0)){ V.sonarNext = S.t + 0.25; stepSonarPic(); }   // each side's sonar picture of the submarines
   stepFlyCvs(dtMin);                                             // the flying carriers: launches off the trapeze, and those docked and rearming
   stepWaves(L, V);                                               // the waves, each on its side's timetable
   if(S.t >= (V.cmdNext || 0)){ V.cmdNext = S.t + 0.25; stepLvCmds(); }   // the player's sweeps and escorts
@@ -10517,6 +10604,7 @@ function stepBody(dtMin){
       else if(u.T.asw) stepAsw(u, dtMin);
       else if(u.T.mlrs) stepMLRS(u, dtMin);
       else if(u.T.buddy) stepBuddy(u, dtMin);
+      else if(u.T.helo) stepHelo(u, dtMin);
       else stepHVA(u, dtMin);
       // every fighter, both sides, can swat a slow incoming threat if one comes near it
       if(u.alive && u.T.fighter) tryPointDefense(u, dtMin);
@@ -13296,6 +13384,7 @@ function screenSlot(u, cvn){
   return null;
 }
 function stepShip(u, dt){
+  if(S.lv && u.side === 'grey' && u.asm > 0) greyShipStrike(u);      // a Grey ship's missiles, on what the Grey picture holds
   if(u.lg != null){ stepLandingShip(u, dt); return; }                // the landing force
   if(u.T.rocn && !S.tutHold) rocnPlan(u);                                            // the island's navy: its own calls
   if(u.T.jp) jpShipFire(u);                                            // Japan's, on their own
