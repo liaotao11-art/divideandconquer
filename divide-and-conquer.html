@@ -10592,7 +10592,8 @@ function levelOpen(id){
 }
 // a won level: kept, with whatever bonus objectives were met this time added to those met before
 function progWin(V){
-  const t = teamOf(V.id), P = PROG[t];
+  const t = teamOf(V.id); if(!t || !CAMPAIGN_MENU[t].some(r=>r[0] === V.id)) return;   // only a campaign's own levels are kept
+  const P = PROG[t];
   P.won[V.id] = 1;
   const b = V.obj.filter(o=>o.role === 'bonus'), got = P.bonus[V.id] || [];
   b.forEach((o, i)=>{ if(o.state === 'met' && !got.includes(i)) got.push(i); });
