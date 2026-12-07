@@ -175,6 +175,13 @@
   - `campaignWon(team)` is now "Level 12 won": winning Blue's or Red's opens the Grey Team. `freePlayOpen()` is "any campaign won".
   - "Campaign progress: Reset…" in the Display settings asks, then clears all three campaigns.
   - Test `t28-campaign` (8 so far). `t27` now marks the earlier Grey levels won before opening each.
+- **Step 2, the technology filter** (`TECH`, `TECH_FALLBACK`, `GREY_OLD`, `techSet`, `techLocked`, `techFallback`, `techFilter`, `techType`, `techChoose`):
+  - Each campaign's New tech column by game keys (names the game has no key for kept as words). A level plays with its campaign's unlocks up to and including it; a replay uses that level's own set.
+  - Only the player's own units, only weapons with a fallback: SM-6 → SM-2 (a destroyer's SM-6 cells hold SM-2s), LRASM → Harpoon, PL-17 → PL-15, YJ-21 → YJ-18, YJ-12 → YJ-83K, CPS → Navy TACMS. A filtered unit gets its own type (`TYPE['F18~asmW=HPN']`, not listed with the others), which saves put back. Enemies are not filtered.
+  - In Act I this means: Blue's F/A-18Es carry Harpoons until Blue 5, Blue's destroyers SM-2s until Blue 8, Red's J-16s PL-15s in Red 1, the Grey Team's X-47Bs AGM-65s until Grey 6 and the CL-1201 Navy TACMS until Grey 10.
+  - **The Grey Team's old missiles** in its own campaign (AGM-65, Kh-59M, R-37, Kh-31A, AM39) are made from Falcon Sweep's entry for the upgrade with the pack's name and range: PLACEHOLDER numbers otherwise, drawn as the upgrade.
+  - A package choice drops packages with locked units.
+  - `t28` (17).
 
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.

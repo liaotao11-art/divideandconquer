@@ -43,5 +43,39 @@ await page.evaluate(() => { window.confirm = () => true; el('prog-reset').click(
 const rs = await page.evaluate(() => ({ won: Object.keys(PROG.blue.won).length + Object.keys(PROG.grey.won).length, grey: greyOpen(), free: freePlayOpen(), stored: localStorage.getItem(PROG_KEY) }));
 T.ok(rs.won === 0 && !rs.grey && !rs.free, 'Reset clears every win, and shuts the Grey Team and free play again', rs);
 
+// ---- the technology filter
+const tf = await page.evaluate(() => {
+  for (const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');
+  levelStart('B1'); S.speed = 1;
+  const f18 = S.units.find(u => u.type === 'F18' && u.side === 'blue'), ddg = S.units.find(u => u.type === 'DDG' && u.side === 'blue');
+  const r = { f18: f18.T.asmW, f18n: f18.asm, base: TYPE.F18.asmW, ddg6: ddg.ad.sm6, ddg2: ddg.ad.sm2, ddgVs: ddg.ad.vsM.join(),
+    redT: S.units.filter(u => u.side === 'red').every(u => !u.T.techOf) };
+  r.locked = { lrasmB1: techLocked('LRASM', 'B1'), lrasmB5: techLocked('LRASM', 'B5'), sm6B8: techLocked('SM6', 'B8'), pl17R1: techLocked('R172', 'R1'), pl17R2: techLocked('R172', 'R2'), hpn: techLocked('HPN', 'B1') };
+  return r;
+});
+T.ok(tf.f18 === 'HPN' && tf.base === 'LRASM' && tf.f18n > 0, 'Blue 1: the F/A-18E carries Harpoons while the LRASM is locked (it opens in Blue 5)', tf);
+T.ok(tf.ddg6 === 0 && tf.ddg2 === 32 && !/SM6/.test(tf.ddgVs), 'Blue 1: a destroyer\'s SM-6 cells hold SM-2s', tf);
+T.ok(tf.redT, 'Blue 1: the enemy is not filtered', tf);
+T.ok(tf.locked.lrasmB1 && !tf.locked.lrasmB5 && !tf.locked.sm6B8 && tf.locked.pl17R1 && !tf.locked.pl17R2 && !tf.locked.hpn,
+  'locks follow the New tech column: LRASM from Blue 5, SM-6 from Blue 8, PL-17 from Red 2; a weapon no level unlocks is never locked', tf.locked);
+// a replay uses the level's own set, whatever has been won since
+const rp = await page.evaluate(() => { PROG.blue.won = { B1: 1, B2: 1, B3: 1, B4: 1, B5: 1 }; levelStart('B1'); return S.units.find(u => u.type === 'F18' && u.side === 'blue').T.asmW; });
+T.ok(rp === 'HPN', 'replaying Blue 1 after Blue 5 is won still uses Blue 1\'s set', rp);
+// the Grey Team's own campaign: the X-47B carries the AGM-65 until Grey 6 unlocks the JSM; the CL-1201 Navy TACMS until Grey 10
+const gr = await page.evaluate(() => {
+  levelStart('G1'); const x = S.units.find(u => u.type === 'X47B' || (u.aboard && u.aboard.X47B));
+  const xT = techType('X47B', {}).asmW, w = WPN[techFallback('JSM', 'G1')];
+  levelStart('G3'); const cl = S.units.find(u => u.type === 'CL1201');
+  return { xw: techFallback('JSM', 'G1'), wName: w && w.name, wRng: w && w.rng, locked: techLocked('JSM', 'G1'), g6: techLocked('JSM', 'G6'), cl: cl ? cl.T.asmW : 'none (arrives in a wave)', cps: techFallback('PK_CPS', 'G3') };
+});
+T.ok(gr.xw === 'AGM65' && /Maverick/.test(gr.wName) && gr.wRng === 12 && gr.locked && !gr.g6, 'Grey Team: the X-47B\'s JSM is locked until Grey 6, and the AGM-65 (the pack\'s 12 nm) is carried instead', gr);
+T.ok(gr.cps === 'PK_NTACMS', 'Grey Team: the CL-1201\'s CPS falls back to Navy TACMS', gr);
+// a filtered unit comes back filtered from a saved level
+const sv = await page.evaluate(() => { levelStart('B1'); S.speed = 1; const ok = saveGame('2'); const l = saveLoad('2'); const f = S.units.find(u => u.type === 'F18' && u.side === 'blue'); return { ok, l, w: f && f.T.asmW, n: f && f.T.n }; });
+T.ok(sv.ok && sv.l && sv.w === 'HPN' && sv.n === 'F/A-18E', 'a saved level loads with the filtered weapons still swapped', sv);
+// a package choice offers only unlocked units
+const pc = await page.evaluate(() => techChoose([{ F22: 2 }, { F15J: 2 }], 'B2').map(c => Object.keys(c)[0]).join());
+T.ok(pc === 'F22', 'a package choice drops a package whose units are still locked', pc);
+
 await browser.close();
 T.done();

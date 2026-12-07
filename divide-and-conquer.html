@@ -9557,6 +9557,7 @@ function levelAdd(ty, x, y, o){
   if(o && o.cs) u.cs = o.cs;
   if(o && o.grp) u.lvGrp = o.grp;
   if(u.T.sub && u.T.torps && u.torps == null){ u.torps = u.T.torps; u.torps0 = u.T.torps; }   // a pack submarine's torpedoes
+  if(S.lv && LEVELS[S.lv.id] && u.side === LEVELS[S.lv.id].player) techFilter(u, S.lv.id);   // the campaign's unlocks so far
   return u;
 }
 function lvPoint(L, p){ return Array.isArray(p) ? p : L.points[p] || (L.zones[p] ? zoneMid(L.zones[p]) : null); }
@@ -9596,6 +9597,7 @@ function levelStart(id){
   S.lv.waves = wavePlan(L);
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
+  for(const u of S.units) if(u.side === L.player) techFilter(u, L.id);   // the campaign's unlocks so far (carrier groups are placed apart)
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
     .concat((L.bonus || []).map(o=>Object.assign({role:'bonus', state:'open', held:0}, o)))
     .concat(L.lose.map(o=>Object.assign({role:'lose', state:'open'}, o)));
@@ -10253,10 +10255,16 @@ function wavePlan(L){
     // more frequent waves over the same span of the level: the interval shortened, and as many more waves as fit in it
     const every = (w.every || 0)/fq, count = w.every ? Math.max(1, Math.round((w.count || 1)*fq)) : (w.count || 1);
     for(let n=0;n<count;n++) out.push({k:side+i+'-'+n, side, n:n + 1, due:Math.round((w.at + n*every)*100)/100,
-      units:w.units ? waveScale(w.units, f) : null, choose:w.choose ? w.choose.map(c=>waveScale(c, f)) : null, pick:null,
+      units:w.units ? waveScale(w.units, f) : null, choose:w.choose ? techChoose(w.choose, ai ? null : L.id).map(c=>waveScale(c, f)) : null, pick:null,
       to:w.to || w.from, order:w.order || null, tag:w.tag || null, state:'due'});
   });
   return out.sort((a, b)=>a.due - b.due);
+}
+// the player's packages to pick from: only those whose units are all unlocked (the first, if none is)
+function techChoose(list, id){
+  if(!id || !techSet(id)) return list;
+  const t = teamOf(id), got = techSet(id), ok = c=>Object.keys(c).every(ty=>got.has('*') || got.has(ty) || !TECH[t].some(r=>r.includes(ty)));
+  const keep = list.filter(ok); return keep.length ? keep : list.slice(0, 1);
 }
 // the package a wave brings: the player's pick, or the first if none was made (and always the first for the computer)
 function wavePkg(wv){ return wv.choose ? wv.choose[wv.pick != null ? wv.pick : 0] : wv.units; }
@@ -10604,6 +10612,84 @@ function progWin(V){
 // the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December)
 function campaignWon(team){ return !!PROG[team].won[{blue:'B', red:'R', grey:'G'}[team]+'12']; }
 function greyOpen(){ return campaignWon('blue') || campaignWon('red'); }
+
+// ---- the technology filter. Each campaign unlocks its side's units and weapons level by level (the outline's New tech
+// column, by the game's type and weapon keys; a name the game has no key for stays as words). A level plays with what its
+// campaign has unlocked up to and including it, so a replay uses that level's own set. Only the player's own units are
+// filtered, and only weapons with an older one to carry instead: no unit is ever unarmed. Enemies field what the level says.
+const TECH = {
+  blue:[['F18', 'E2D', 'CVN', 'CG', 'DDG', 'AMRAAM', 'SM2', 'ESSM'], ['F22', 'F35', 'AWACS', 'TKR'], ['F16', 'FCK1', 'SAM', 'KDD', 'FFGR'],
+        ['EA18G', 'AARGM', 'F35C'], ['B1B', 'LRASM', 'JASSM', 'F15EX'], ['F15J', 'F35B', 'IZUMO', 'DDGJ', 'E767'],
+        ['SSN', 'Mk 48', 'TLAM', 'P8A', 'MH60R', 'PK_MK54'], ['SM6', 'PK_SM3'], [], ['TLAM-V'], ['FQ42', 'FQ44', 'PAC3', 'HF2', 'HF3', 'MLRS'], ['*']],
+  red:[['J10', 'FLK', 'KJ500', 'PL15', 'PL10'], ['J20', 'GJ11', 'R172'], ['HQ9', 'J16D'], ['T039A', 'T093', 'PK_YU6', 'KQ200'],
+       ['H6K', 'YJ12', 'YJ83', 'DF-21D', 'WZ7'], ['J35', 'J15T', 'KJ600', 'T55', 'T52', 'T54A', 'YJ18', 'PK_YJ21', 'HHQ9', 'Fujian'],
+       ['CV', 'J15'], ['CJ10'], ['DF-26B'], ['Liaoning'], ['JH7', 'LHD', 'LPD', 'LST', 'RORO'], ['*']],
+  grey:[['YF23', 'F20', 'X47B', 'A380', 'AMRAAM', 'AIM9'], ['F16XL', 'M4000', 'LAVI', 'NOVI'], ['CL1201', 'SU47', 'MIG144', 'PL15', 'PL10', 'PK_HEL', 'PK_RAILGUN'],
+        ['K278', 'ANCHAR', 'KA29', 'YJ18', 'HHQ16', 'HHQ10'], ['ULY', 'YAK141', 'YAK44', 'AS01', 'PK_RAILGUNH', 'PK_YJ21', 'TLAM-V', 'SM6', 'PK_NTACMS'],
+        ['AN225', 'KD88', 'JSM', 'GBU-53', 'GBU-39'], ['HABAKKUK', 'X32', 'MIG29K', 'EA6B', 'PK_SM3', 'ESSM', 'RAM', 'LRASM'], ['R172', 'YJ83'],
+        [], ['PK_CPS'], ['Naval infantry'], ['*']],
+};
+// the older weapon carried while one is locked (the outline's table)
+const TECH_FALLBACK = {SM6:'SM2', R172:'PL15', LRASM:'HPN', PK_YJ21:'YJ18', YJ12:'YJ83', PK_CPS:'PK_NTACMS'};
+// in its own campaign a Grey Team design carries the missile it was built for until the upgrade unlocks (FORCES.upgrade):
+// the old missiles below are made from Falcon Sweep's entry for the upgrade, with the pack's name and range for the old one.
+// PLACEHOLDERS: every number but the range is the upgrade's.
+const GREY_OLD = {JSM:['AGM65', 'AGM-65'], KD88:['KH59', 'Kh-59M'], R172:['R37', 'R-37'], YJ83:['KH31', 'Kh-31A'], LRASM:['AM39', 'AM39']};
+for(const k in GREY_OLD){
+  const [key, nm] = GREY_OLD[k], F = FORCES.weapons[nm];
+  if(!WPN[key] && WPN[k] && F){ WPN[key] = Object.assign({}, WPN[k], {name:F.name, rng:F.rng, placeholder:1, oldOf:k}); }
+}
+// a level's unlocked set: its campaign's levels up to and including it ('*' is everything)
+function techSet(id){
+  const t = teamOf(id), i = CAMPAIGN_MENU[t] ? CAMPAIGN_MENU[t].findIndex(r=>r[0] === id) : -1;
+  if(i < 0) return null;
+  const got = new Set(); for(let j=0;j<=i;j++) for(const k of TECH[t][j]) got.add(k);
+  return got;
+}
+// is this weapon locked in this level? only one its campaign unlocks at some level can be
+function techLocked(key, id){
+  const got = techSet(id); if(!got || got.has('*')) return false;
+  return TECH[teamOf(id)].some(r=>r.includes(key)) && !got.has(key);
+}
+function techFallback(key, id){
+  if(teamOf(id) === 'grey' && GREY_OLD[key] && WPN[GREY_OLD[key][0]]) return GREY_OLD[key][0];
+  return TECH_FALLBACK[key] || null;
+}
+// a unit's type with a locked weapon swapped for its fallback: kept in TYPE under its own key (not listed with the others),
+// so a saved level puts it back
+const TECH_T = new Map();
+function techType(base, over){
+  const k = base+'~'+Object.keys(over).map(f=>f+'='+over[f]).join(',');
+  if(!TYPE[k]){
+    const T = Object.assign(Object.create(TYPE[base]), over, {techOf:base});
+    Object.defineProperty(TYPE, k, {value:T, enumerable:false, configurable:true, writable:true});
+    TECH_T.set(T, k);
+  }
+  return TYPE[k];
+}
+function techTypeKey(k){                                     // a filtered type's key, made again if needed (loading a save)
+  if(TYPE[k] || k.indexOf('~') < 0) return TYPE[k];
+  const [base, rest] = k.split('~'), over = {};
+  for(const kv of rest.split(',')){ const [f, v] = kv.split('='); over[f] = v; }
+  return TYPE[base] ? techType(base, over) : undefined;
+}
+// the filter, on one of the player's own units as a campaign level places it
+function techFilter(u, id){
+  if(u.techDone || !techSet(id)) return;
+  u.techDone = 1;
+  const over = {};
+  for(const f of ['bvrW', 'wvrW', 'asmW', 'agmW']){
+    const w = u.T[f]; if(!w || !techLocked(w, id)) continue;
+    const fb = techFallback(w, id); if(fb && WPN[fb]) over[f] = fb;
+  }
+  if(Object.keys(over).length) u.T = techType(u.type, over);
+  if(u.r172 > 0 && techLocked('R172', id)){ u.r172 = 0; u.r172role = 0; }          // the J-16 carries PL-15s instead
+  if(u.ad && u.ad.sm6 && techLocked('SM6', id)){                                    // a destroyer's SM-6 cells hold SM-2s
+    u.ad.sm2 = (u.ad.sm2 || 0) + u.ad.sm6; u.ad.sm6 = 0;
+    u.ad.vsM = u.ad.vsM.filter(w=>w !== 'SM6'); u.ad.vsA = u.ad.vsA.filter(w=>w !== 'SM6');
+    syncMag(u); u.mag0 = u.mag;
+  }
+}
 // a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
 function levelGo(id){
   for(const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden');
@@ -24434,6 +24520,7 @@ function applyFixed(){
 // free play (One battle and the Five-day war) opens once a campaign is won
 function freePlayOpen(){ return ['blue', 'red', 'grey'].some(campaignWon); }
 function freePlaySync(){ document.body.classList.toggle('free', freePlayOpen()); }
+for(const k in GREY_OLD){ const o = GREY_OLD[k][0]; if(MSL[k] && !MSL[o]) MSL[o] = MSL[k]; }   // an old missile drawn as its upgrade (PLACEHOLDER)
 levelMenu(); freePlaySync();
 el('prog-reset').onclick = ()=>{ if(!confirm('Clear every level won, bonus and veteran in all three campaigns on this device?')) return; progReset(); levelMenu(); freePlaySync(); };
 el('start').onclick = ()=>{ CAMP = null; begin(true); };
@@ -24903,6 +24990,7 @@ function saveRoots(){
 function saveEnc(root){
   const ids = new Map(), nodes = [], typeKey = new Map();
   for(const k in TYPE) typeKey.set(TYPE[k], k);
+  for(const [T, k] of TECH_T) typeKey.set(T, k);                       // a unit's type with a locked weapon swapped
   const num = v => Number.isFinite(v) ? v : {$n: v !== v ? 'nan' : v > 0 ? 'inf' : '-inf'};
   function enc(v){
     const t = typeof v;
@@ -24926,7 +25014,7 @@ function saveEnc(root){
 }
 // (a unit's type is put back last, once newGame has set the tables up for this battle: saveFix)
 let SAVE_FIX = [];
-function saveFix(){ for(const [o, k, tk] of SAVE_FIX) o[k] = TYPE[tk]; SAVE_FIX = []; }
+function saveFix(){ for(const [o, k, tk] of SAVE_FIX) o[k] = techTypeKey(tk); SAVE_FIX = []; }
 saveEnc.dropped = [];
 function saveDec(d){
   const N = d.nodes, objs = new Array(N.length);
