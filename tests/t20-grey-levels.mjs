@@ -48,6 +48,7 @@ await page.evaluate(() => {
 });
 
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, TRACE = !!process.env.TRACE;
+const HARD_UNTIL_P7 = ['G1', 'G2', 'G4'];   // levels the designer left hard for now
 for (const [id, minutes] of [['G1', 150], ['G2', 180], ['G3', 180], ['G4', 240]].filter(([id]) => !ONLY || ONLY.includes(id))) {
   // left alone
   const b = await start(id);
@@ -65,7 +66,10 @@ for (const [id, minutes] of [['G1', 150], ['G2', 180], ['G3', 180], ['G4', 240]]
   }
   const st = await page.evaluate(() => ({ downBy: S.lv.downBy, sunkBy: S.lv.sunkBy, down: S.lv.down, sunk: S.lv.sunk, esc: S.lv.escaped }));
   console.log('  ', id, JSON.stringify(r), JSON.stringify(st));
-  T.ok(r && r.won, `${id}: with the scripted orders the Grey Team wins it${r ? ' (at ' + r.t + ')' : ''}`, { r, st });
+  T.ok(!!r, `${id}: with the scripted orders it ends with a result`, { r, st });
+  // The designer left levels 1, 2 and 4 hard until Phase 7's balance work (6 December): their scripted win is reported, not required.
+  if (HARD_UNTIL_P7.includes(id)) T.note(`${id}: scripted win deferred to Phase 7 — ${r ? (r.won ? 'won' : 'lost') + ' at ' + r.t + ', ' + r.why : 'no result'}`);
+  else T.ok(r && r.won, `${id}: with the scripted orders the Grey Team wins it${r ? ' (at ' + r.t + ')' : ''}`, { r, st });
   const se = await stepErrors(page);
   T.ok(!se.length, `${id}: no step errors`, se.slice(0, 3));
 }

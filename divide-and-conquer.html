@@ -10435,7 +10435,12 @@ function levelEnd(won, why){
   levelDebrief();
 }
 // a ship is kept afloat, an aircraft in the air
-function lvUp(o){ const u = S.units.find(x=>x.lvTag === o.tag); return u && !u.T.ship ? 'in the air' : 'afloat'; }
+function lvUp(o){
+  // the unit itself, or, before it arrives, the type its wave brings; a submarine is kept safe
+  const u = S.units.find(x=>x.lvTag === o.tag), W = !u && S.lv ? Object.values(lvDef().waves || {}).flat().find(w=>w.tag === o.tag) : null;
+  const T = u ? u.T : W ? TYPE[Object.keys(W.units)[0]] : null;
+  return !T || T.ship ? 'afloat' : T.sub ? 'safe' : 'in the air';
+}
 // an objective in words, as the player reads it; with lost, what it is that lost the level
 function objWords(o, lost){
   const L = lvDef(), z = o.zone ? L.zones[o.zone].name : '';
@@ -10591,7 +10596,7 @@ function levelStrip(){
     'next wave · '+(nx.state === 'queued' ? 'at the cap · ' : '')+(nx.choose ? nx.choose.map(pkgWords).join(' or ') : pkgWords(nx.units)), nx.state === 'queued' ? 'warn' : 'good');
   if(!red) for(const b of ['a-launch', 'a-withdraw', 'a-withdraw-sel']) el(b).style.display = 'none';   // the war's sorties and withdrawal
   const id = red ? 'st-hva' : 'st-fuel'; el(id)._wave = 0;
-  if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : lvUp(lose) === 'afloat' ? 'Afloat' : 'Flying', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
+  if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : {afloat:'Afloat', safe:'Safe'}[lvUp(lose)] || 'Flying', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
   else if(lose && lose.type === 'unitsLost'){ setStat(id, (lose.got || 0)+' / '+lose.n, 'lost · '+lose.n+' loses it', (lose.got || 0) >= lose.n*0.75 ? 'bad' : (lose.got || 0) >= lose.n/2 ? 'warn' : ''); bar(id, 'lost', (lose.got || 0)/lose.n, 1); }
 }
 // the theatre's place names on the map, as the training range draws its own
