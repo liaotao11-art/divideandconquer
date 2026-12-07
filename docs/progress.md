@@ -169,6 +169,13 @@
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
 
+## Phase 4: the campaign layer (plan: `docs/plans/phase-4.md`, approved 7 December)
+- **Step 1, saved progress** (`PROG`, localStorage key `dc-progress-v1`, apart from battle saves; `progLoad`, `progSave`, `progWin`, `progReset`, `levelOpen`, `teamOf`):
+  - A level opens once the one before it in its campaign is won; a won level reads WON (with its bonus count) and can be played again. Bonus objectives met are kept, adding to those met before.
+  - `campaignWon(team)` is now "Level 12 won": winning Blue's or Red's opens the Grey Team. `freePlayOpen()` is "any campaign won".
+  - "Campaign progress: Reset…" in the Display settings asks, then clears all three campaigns.
+  - Test `t28-campaign` (8 so far). `t27` now marks the earlier Grey levels won before opening each.
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.

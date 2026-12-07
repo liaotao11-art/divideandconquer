@@ -1,4 +1,4 @@
-# Phase 4: the campaign layer (plan, awaiting the designer's OK)
+# Phase 4: the campaign layer (plan, approved 7 December 2026)
 
 **Gate (the outline's build plan):** Act I is complete for all three sides. Levels 1 to 4 of the Blue, Red and Grey Team
 campaigns are built and played in order: each must be won to open the next, unlocks and surviving veterans carry from one
@@ -53,10 +53,10 @@ session can push. Commit after each step that passes its tests; tag `gate-4` loc
 - Each unit counts its kills (from the kill credit added for the Grey levels).
 - **Ranks: Veteran, Elite, Heroic** (one, two, three chevrons). Each adds hit chance and evasion and shortens turnaround
   (the outline). The thresholds and effects below are my **PLACEHOLDERS**.
-- **Carry-over**: when a level is won, the player's surviving units of rank Veteran or higher go into the team's roster,
-  by type and callsign. At the next level the player's units of the same type take those ranks, highest first. A veteran
-  whose type the next level does not field waits in the roster for a level that does. A veteran lost in a level leaves the
-  roster.
+- **Carry-over** (the designer: a veteran takes the place of a unit of the same type in the next level): when a level is
+  won, the player's surviving units of rank Veteran or higher are kept, by type and callsign. At the next level the
+  player's units of the same type take those ranks, highest first. A veteran whose type the next level does not field is
+  not carried further.
 - Chevrons on the unit card, in the inspector and beside the unit's label on the map. Promotion announcements, medals and
   the debrief's promotions list are Phase 6 ("Ranks, announcer, medals").
 
@@ -98,7 +98,7 @@ Each from the outline's table, forces from `FORCES.oob` where the pack has them,
 - localStorage can be cleared by the browser; progress is lost with it, as battle saves are today. Export and import
   already exist for saves; progress could join them later.
 
-## Questions for the designer
+## Questions for the designer (answered 7 December: all as proposed; carry-over into the next level only)
 1. **Rank thresholds and effects** (placeholders): Veteran at 3 kills, Elite at 6, Heroic at 10; +5 / +10 / +15% hit
    chance and evasion; turnaround −10 / −20 / −30%. Good to build with?
 2. **Ranks now, polish later:** veterans need ranks, so I'd build the ranks and their effects in Phase 4 and leave the

@@ -15,7 +15,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   for (const id of ['G1', 'G2', 'G3', 'G4']) {
     const { page, errors } = await openGame(browser, { seed: 21, viewport: vp });
     // the Blue campaign counts as won, so the Grey card opens
-    await page.evaluate(() => { campaignWon = t => t === 'blue'; levelMenu(); });
+    await page.evaluate(id => { campaignWon = t => t === 'blue'; for (const r of CAMPAIGN_MENU.grey) { if (r[0] === id) break; PROG.grey.won[r[0]] = 1; } levelMenu(); }, id);   // (the levels before it won)
     await page.click('#teampick [data-team="grey"]');
     T.ok(await visible(page, `#lvlist [data-lv="${id}"]`) && await fits(page, `#lvlist [data-lv="${id}"]`, vp), `${tag} ${id}: its button is on the Grey page and fits the screen`);
     if (id === 'G1') await page.screenshot({ path: resolve(SHOTS, `t27-grey-levels-${vp.width}.png`) });

@@ -799,6 +799,7 @@
       <div class="setrow"><span>Reduced motion</span><div class="seg" data-set="motion"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div class="setrow"><span>Frame-time meter</span><div class="seg" data-set="meter"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
       <div class="setrow prof"><span>Aircraft drawn from</span><div class="seg" data-set="spr"><button data-v="1">Cache</button><button data-v="0">Live</button></div></div>
+      <div class="setrow"><span>Campaign progress</span><div class="seg"><button id="prog-reset">Reset…</button></div></div>
       <div class="setrow prof"><span>Map background</span><div class="seg" data-set="bgc"><button data-v="1">Cache</button><button data-v="0">Live</button></div></div>
       <p class="small" style="margin:7px 0 0">Labels: Auto puts each unit's tag on once you zoom in past the whole plot, All as soon as there is room; Groups shows squadron and raid labels but no unit's own; Fewest only what threatens you or decides the battle. Kept on this device.</p>
       <h4 id="keys">KEYS</h4>
@@ -10479,6 +10480,7 @@ function levelEnd(won, why){
   for(const o of V.obj) if(o.state === 'open' && (o.type === 'loseNone' || (o.type === 'undamaged' && won && S.units.some(x=>x.lvTag === o.tag)))) o.state = won ? 'met' : o.state;
   V.result = {won, t:S.t, why:why ? objWords(why, true) : ''};
   S.over = true; S.speed = 0;
+  if(won) progWin(V);                                        // kept on this device: the next level opens
   levelDebrief();
 }
 // a ship is kept afloat, an aircraft in the air
@@ -10550,10 +10552,14 @@ function levelMenu(){
 function menuTeam(team){
   const box = el('lvlist'); if(!box) return;
   el('lv-h').textContent = {blue:'The Blue Team campaign', red:'The Red Team campaign', grey:'The Grey Team campaign'}[team];
-  box.innerHTML = CAMPAIGN_MENU[team].map(([id, name, region])=>{
-    const L = LEVELS[id], brief = L ? L.brief : (GREY_BRIEF[id] || '');
-    return '<button class="side '+team+(L ? '' : ' locked')+'" data-lv="'+id+'"'+(L ? '' : ' disabled')+'><em>'+levelLabel({id, player:team, region})+'</em><b>'+name+'</b>'+brief
-      +(L ? '' : '<span class="lock">NOT BUILT YET</span>')+'</button>';
+  const P = PROG[team];
+  box.innerHTML = CAMPAIGN_MENU[team].map(([id, name, region], i)=>{
+    const L = LEVELS[id], brief = L ? L.brief : (GREY_BRIEF[id] || ''), open = L && levelOpen(id), won = P.won[id];
+    const nb = L && L.bonus ? L.bonus.length : 0, got = (P.bonus[id] || []).length;
+    const tag = !L ? '<span class="lock">NOT BUILT YET</span>'
+      : !open ? '<span class="lock">WIN LEVEL '+i+' TO OPEN</span>'
+      : won ? '<span class="ready">WON'+(nb ? ' · BONUS '+got+' / '+nb : '')+' · PLAY AGAIN</span>' : '';
+    return '<button class="side '+team+(open ? '' : ' locked')+(won ? ' won' : '')+'" data-lv="'+id+'"'+(open ? '' : ' disabled')+'><em>'+levelLabel({id, player:team, region})+'</em><b>'+name+'</b>'+brief+tag+'</button>';
   }).join('');
   box.querySelectorAll('button:not([disabled])').forEach(b=>b.onclick = ()=>levelGo(b.dataset.lv));
   el('bp-home').classList.add('hidden'); el('bp-levels').classList.remove('hidden'); el('brief').scrollTop = 0;
@@ -10566,9 +10572,36 @@ const GREY_BRIEF = {
   G3:'Red and Blue are already fighting over the Bashi Channel, twenty jets a side. Your CL-1201 arrives at 0:45 with eleven YF-23s and eleven Su-47s on its hooks. Let each side lose fifteen by 3:00, and keep the CL-1201 flying.',
   G4:'The K-278 Komsomolets and two Anchars, each with a Ka-29, over the Mariana Trench off Guam. A Virginia, a Burke and P-8As from Guam on one side; Type 039As, a Type 054A and a KQ-200 on the other. Sink four ships or submarines by 4:00.',
 };
-// the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December).
-// PLACEHOLDER until Phase 4 keeps campaign progress on the device: no campaign can be won yet, so it stays shut
-function campaignWon(team){ return false; }
+// ---- campaign progress, kept on this device apart from the battle saves: for each team, the levels won, the bonus
+// objectives each has had met, the veterans to carry into the next level and the enemy types already met
+const PROG_KEY = 'dc-progress-v1';
+let PROG = progLoad();
+function progLoad(){
+  let p = null; try { p = JSON.parse(localStorage.getItem(PROG_KEY)); } catch(e){}
+  if(!p || p.v !== 1) p = {v:1};
+  for(const t of ['blue', 'red', 'grey']) p[t] = Object.assign({won:{}, bonus:{}, vets:{}, met:{}}, p[t] || {});
+  return p;
+}
+function progSave(){ try { localStorage.setItem(PROG_KEY, JSON.stringify(PROG)); } catch(e){} }
+function progReset(){ try { localStorage.removeItem(PROG_KEY); } catch(e){} PROG = progLoad(); progSave(); }
+function teamOf(id){ return {B:'blue', R:'red', G:'grey'}[id[0]]; }
+// a level is open once the one before it in its campaign is won (as in C&C); the first is always open
+function levelOpen(id){
+  const t = teamOf(id), list = CAMPAIGN_MENU[t], i = list.findIndex(r=>r[0] === id);
+  return i <= 0 || !!PROG[t].won[list[i - 1][0]];
+}
+// a won level: kept, with whatever bonus objectives were met this time added to those met before
+function progWin(V){
+  const t = teamOf(V.id), P = PROG[t];
+  P.won[V.id] = 1;
+  const b = V.obj.filter(o=>o.role === 'bonus'), got = P.bonus[V.id] || [];
+  b.forEach((o, i)=>{ if(o.state === 'met' && !got.includes(i)) got.push(i); });
+  if(b.length) P.bonus[V.id] = got;
+  progSave();
+  levelMenu(); freePlaySync();                               // the Grey Team or free play may have opened
+}
+// the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December)
+function campaignWon(team){ return !!PROG[team].won[{blue:'B', red:'R', grey:'G'}[team]+'12']; }
 function greyOpen(){ return campaignWon('blue') || campaignWon('red'); }
 // a level from the menu: the briefing put away, the level built, and its objectives up first with the clock stopped
 function levelGo(id){
@@ -24397,11 +24430,11 @@ function applyFixed(){
   main.insertBefore(adv, el('guided')); main.insertBefore(tog, adv);
   applyFixed();
 })();
-// free play (One battle and the Five-day war) opens once a campaign is won. PLACEHOLDER until Phase 4 keeps campaign
-// progress on the device: no campaign can be won yet, so it stays shut
-function freePlayOpen(){ return false; }
+// free play (One battle and the Five-day war) opens once a campaign is won
+function freePlayOpen(){ return ['blue', 'red', 'grey'].some(campaignWon); }
 function freePlaySync(){ document.body.classList.toggle('free', freePlayOpen()); }
 levelMenu(); freePlaySync();
+el('prog-reset').onclick = ()=>{ if(!confirm('Clear every level won, bonus and veteran in all three campaigns on this device?')) return; progReset(); levelMenu(); freePlaySync(); };
 el('start').onclick = ()=>{ CAMP = null; begin(true); };
 el('startskip').onclick = ()=>{ CAMP = null; begin(false); };
 el('resume').onclick = ()=>{ CAMP = campStored(); if(!CAMP) return campResumeButton(); el('brief').classList.add('hidden'); campNightScreen(); };
