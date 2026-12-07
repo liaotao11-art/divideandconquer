@@ -18,6 +18,7 @@
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
 ## Gotchas
+- `forces-oiler.js` adds a John Lewis-class oiler to each `b-csg*` group with `pts: 0`. Its drawing is a constructed placeholder (marked in `traced`).
 - `forces-alaska.js` wraps `FORCES.oobStrength`. Groups marked `offBudget` stay out of fighters/support/ships/total and
   come back separately as `.offBudget`. The budgets are still Blue 1447, Red 1443, Grey 1447. `oobTotals` and
   `oobRoster` are rosters, not budgets, so they do count Alaska: ask them what a side owns, ask `oobStrength` what it spends.

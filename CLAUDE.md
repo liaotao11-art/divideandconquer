@@ -91,8 +91,9 @@ Load order; each file layers onto the global `FORCES`:
 7. `forces-alaska.js`: the `b-alaska` group (Elmendorf, Eielson, the 168th Wing). It is marked `offBudget`, and the file wraps `FORCES.oobStrength` so off-budget groups stay out of the budget and are reported separately as `.offBudget`
 8. `forces-wz7.js`: the WZ-7 Xianglong, Red's high-altitude reconnaissance drone, its drawing and the roster row it fills in
 9. `forces-icebreaker.js`: the Arktika class (Project 22220), the two unarmed Russian icebreakers of the final battle, their drawing, and the off-budget `r-icebreakers` group (Arktika and Sibir). Its `game.iceSpd` is the speed while cutting a lane
+10. `forces-oiler.js`: the John Lewis-class fleet oiler, Blue's supply ship, one in each carrier strike group with `pts: 0`, so the budgets don't change. Its drawing is a constructed placeholder until there is a plan view to trace
 
-- **Inlining.** Put the nine files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the ten files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;
