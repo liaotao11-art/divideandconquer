@@ -143,6 +143,8 @@
   - One card per group, under its name; aircraft taken from a group's wing by another entry are carded "Sea group 1 · Yak-44E". Air groups are on the Air Force tab.
   - Sending a whole sea group moves the carrier and her screen follows; Hold here and Own judgement keep escorts with their carrier.
   - Test `t26-strike-groups` (12).
+- **The air group flies the shield V** (the designer, 7 December; `SHIELD_V`, `shieldV`, `formKeep`, `formSpot`, `formLead`): the four An-225s fly the front pair and the arms, the CL-1201 inside the V behind the front pair, a V of three A380s off each side, two A380s behind her; neighbours 2.5 nm apart (`FORM_STEP`), inside each other's 4 nm laser reach. The CL-1201 leads, slowed to the slowest of the group and slower while any is out of place; the others hold their places on her as she turns, and do not break off to evade (the leader does, and the group follows). If she is lost, the front An-225 leads. Sent somewhere, the V turns to face the way it flies. Drawings: `docs/air-group-shield-v.png` (`tools/formation-shield.mjs`); on the map, `docs/air-group-on-map-*.png` (`tools/air-group-shot.mjs`).
+  - **Open:** on the map the aircraft icons are drawn 25–30 times their real size, so at 2.5 nm the formation reads as one mass; `-small` screenshots are a mock-up with the icons at 9%.
 - **Names:** the arsenal ships lose the "USS" prefix ("New York (AS-01)"); the top banner reads "Divide & Conquer: Indo-Pacific".
 - **Step 7, Grey levels 1–4** (`LEVELS.G1`–`G4`), from the outline's table, all forces from the order of battle:
   - G1 First Flight (Yellow Sea), G2 Hit and Fade (South China Sea), G3 Third Party (Luzon Strait), G4 Deep Water (Philippine Sea and Guam).

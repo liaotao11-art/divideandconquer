@@ -9681,11 +9681,54 @@ function levelPlaceGroup(L, side, e){
     const ring = (t, r)=>{ const n = T0[t] || 0; for(let i=0;i<n;i++){ const a = (i + 0.5)/n*Math.PI*2; place(t, px + Math.cos(a)*r, py + Math.sin(a)*r); } };
     // each keeps her place in the formation round the group's station
     const place = (t, x, y)=>{ const u = add(t, x, y); if(e.order) levelOrder(u, e.order, L); flyCvLoad(u, e); u.flyGrp = grp;
-      if(u.station) for(const k of ['station', 'orbit', 'home']) if(u[k]) u[k] = [u[k][0] + x - px, u[k][1] + y - py]; };
+      if(u.station) for(const k of ['station', 'orbit', 'home']) if(u[k]) u[k] = [u[k][0] + x - px, u[k][1] + y - py]; return u; };
     const big = flyT.slice().sort((a, b)=>TYPE[b].hp - TYPE[a].hp);       // biggest in the middle: CL-1201, then An-225s, then A380s
-    big.forEach((t, i)=>{ if(i === 0 && T0[t] === 1) place(t, px, py); else ring(t, 10 + (i - 1)*14); });
+    if(T0.CL1201 === 1) shieldV(T0, px, py, place, grp);                 // an air group led by her CL-1201 flies the shield V
+    else big.forEach((t, i)=>{ if(i === 0 && T0[t] === 1) place(t, px, py); else ring(t, 10 + (i - 1)*14); });
   }
   return out;
+}
+// The air group's formation, the shield V (the designer's choice, 7 December): the four An-225s fly the front pair and the
+// arms of the V, the CL-1201 inside it behind the front pair, a V of three A380s off each side and two A380s behind her.
+// Slots are in steps of FORM_STEP nm, across (left negative) and back from the CL-1201; neighbours sit inside each other's
+// laser reach. Any aircraft past the slots fly in rows behind.
+const FORM_STEP = 2.5;
+const SHIELD_V = {AN225:[[-1,-0.8], [1,-0.8], [-2,0.2], [2,0.2]],
+  A380:[[-3.2,0.8], [3.2,0.8], [-0.7,1.2], [0.7,1.2], [-2.2,1.6], [2.2,1.6], [-4.2,1.6], [4.2,1.6]]};
+function shieldV(T0, px, py, place, grp){
+  const F = {ids:[], slots:{}, step:FORM_STEP}, h = 0, k = FORM_STEP;    // the group faces east as it is placed
+  let extra = 0;
+  const put = (t, sl)=>{ const u = place(t, px + (-sl[0]*Math.sin(h) - sl[1]*Math.cos(h))*k, py + (sl[0]*Math.cos(h) - sl[1]*Math.sin(h))*k);
+    u.hdg = h; u.formG = grp; F.ids.push(u.id); F.slots[u.id] = sl; };
+  put('CL1201', [0, 0]);                                                 // she leads; the front An-225s after her if she is lost
+  for(const t of ['AN225', 'A380']) for(let i=0;i<(T0[t] || 0);i++) put(t, (SHIELD_V[t] || [])[i] || [-1.5 + (extra % 4), 2.6 + Math.floor(extra++/4)]);
+  for(const t in T0) if(TYPE[t].flycv && !['CL1201', 'AN225', 'A380'].includes(t)) for(let i=0;i<T0[t];i++) put(t, [-1.5 + (extra % 4), 2.6 + Math.floor(extra++/4)]);
+  (S.lv.form = S.lv.form || {})[grp] = F;
+}
+// the formation's leader: the first of the group still flying
+function formLead(F){ for(const id of F.ids){ const z = byId(id); if(z && z.alive) return z; } return null; }
+// where an aircraft's place in the formation is, given its leader (or where the leader is to be)
+function formSpot(F, u, L){
+  const s = F.slots[u.id], l = F.slots[L.id], h = L.hdg, k = F.step, dx = s[0] - l[0], dy = s[1] - l[1];
+  return [L.x + (-dx*Math.sin(h) - dy*Math.cos(h))*k, L.y + (dx*Math.cos(h) - dy*Math.sin(h))*k];
+}
+// a flying carrier keeping her place in her air group: true when she has flown this step. The leader flies her own orbit,
+// slowed to the slowest of the group, and slower still while any of them is out of place.
+function formKeep(u, dt){
+  const F = u.formG != null && S.lv && S.lv.form ? S.lv.form[u.formG] : null; if(!F) return false;
+  const L = formLead(F); if(!L) return false;
+  if(L === u){
+    let out = 0, slow = u.T.cruise;
+    for(const id of F.ids){ const z = byId(id); if(!z || !z.alive || z === u) continue;
+      slow = Math.min(slow, z.T.cruise); const p = formSpot(F, z, u); if(Math.hypot(z.x - p[0], z.y - p[1]) > 1.5) out = 1; }
+    u.formSlow = (out ? 0.8 : 1)*slow/u.T.cruise;
+    return false;
+  }
+  u.formSlow = 0;
+  const p = formSpot(F, u, L); p[0] = clamp(p[0], BX0 + 4, BX1 - 4); p[1] = clamp(p[1], BY0 + 4, BY1 - 4);
+  if(Math.hypot(u.x - p[0], u.y - p[1]) < 1){ u.x = p[0]; u.y = p[1]; u.hdg = L.hdg; u.spdNow = L.spdNow; u.wp = null; return true; }
+  u.wp = {x:p[0], y:p[1]}; u.catchUp = 1; moveTo(u, dt, false); u.catchUp = 0;   // closing up on her place
+  return true;
 }
 // an order from the level's data, given as the unit's own side's AI takes orders: a Red jet (and a Grey one, flying
 // Red's AI) by the order you give it as Red's commander, a Blue jet by its patrol station, a radar plane by its orbit
@@ -13061,7 +13104,11 @@ function greyFlySend(sup, x, y){
   const fc = sup.filter(u=>u.T.flycv), rest = sup.filter(u=>!u.T.flycv);
   if(fc.length){
     const cx = fc.reduce((a,u)=>a + u.x, 0)/fc.length, cy = fc.reduce((a,u)=>a + u.y, 0)/fc.length;
-    for(const u of fc) supStation(u, x + u.x - cx, y + u.y - cy);
+    for(const u of fc){
+      const F = u.formG != null && S.lv && S.lv.form ? S.lv.form[u.formG] : null, L = F && formLead(F);
+      if(L && F.slots[u.id]){ const ld = {id:L.id, x, y, hdg:Math.atan2(y - L.y, x - L.x)}, p = u === L ? [x, y] : formSpot(F, u, ld); supStation(u, p[0], p[1]); }
+      else supStation(u, x + u.x - cx, y + u.y - cy);
+    }
     sayMine(upFirst(redWhat(fc))+' on the way, '+Math.round(Math.hypot(cx - x, cy - y))+' nm.', 'mine');
   }
   if(rest.length) supSend(rest, x, y);
@@ -14302,6 +14349,8 @@ function stepHVA(u, dt){
     return;
   }
 
+  // a flying carrier in her air group's formation keeps her place on its leader, and leaves the evading to the leader
+  if(u.formG != null && formKeep(u, dt)) return;
   // warn once when Flankers get close enough to matter
   const threat = nearestAlive(u, x=>x.side==='red' && !x.T.ship);
   if(threat && !u.warned && dist(u,threat) < 170 && blueSees(threat)){
@@ -14361,6 +14410,7 @@ function moveTo(u, dt, away){
   if(u.retro && !u.T.ship) spd = u.T.cruise*1.25;   // a ship is already at its best speed
   if(u.catchUp) spd = u.T.cruise*1.25;               // an escort closing up on the carrier
   if(u.evadeSpd) spd = u.T.cruise*u.evadeSpd;
+  if(u.formSlow) spd *= u.formSlow;                  // an air group's leader keeps to the pace of her formation
   if(u.T.ship) spd *= u.T.carrier ? groupSlow(u) : (u.slow || 1);
 
   let tx, ty;

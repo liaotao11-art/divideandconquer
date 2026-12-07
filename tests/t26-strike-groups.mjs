@@ -44,13 +44,29 @@ await run(page, 30);
 const mv = await page.evaluate(() => { const c = S.cvgs[1], e = S.units.filter(u => u.cvi === 1 && u.screen && u.side === 'grey'); return { cy: c.y, d: e.map(u => Math.round(dist(u, c))), ord: e.filter(u => u.ordered).length }; });
 T.ok(mv.cy < 1690 && mv.ord === 0 && mv.d.every(d => d < 45), 'sent north, Sea group 1 moves as one: its escorts within 45 nm of the Ulyanovsk', mv);
 
-// the air group's formation: kept round its station, and when sent
-const fm = await page.evaluate(() => { const fc = S.units.filter(u => u.T.flycv), sp = () => { let m = 1e9; for (const a of fc) for (const b of fc) if (a !== b) m = Math.min(m, dist(a, b)); return m; };
-  const s0 = sp(); S.sel = fc.map(u => u.id); const [x, y] = w2s(5350, 1850); tapGrey(x, y); return { s0, st: fc.map(u => u.station.map(Math.round)) }; });
-await run(page, 20);
-const fm2 = await page.evaluate(() => { const fc = S.units.filter(u => u.T.flycv); let m = 1e9; for (const a of fc) for (const b of fc) if (a !== b) m = Math.min(m, dist(a, b));
-  const cy = fc.reduce((a, u) => a + u.y, 0) / fc.length; return { min: m, cy }; });
-T.ok(fm.s0 > 4 && fm2.min > 4 && fm2.cy < 1880, 'the air group keeps its formation, on station and when sent (no two within 4 nm)', { fm: fm.s0, fm2 });
+// the air group's formation, the shield V: the CL-1201 leads, every aircraft in its place round her, on station and when sent
+const shape = () => page.evaluate(() => { const fc = S.units.filter(u => u.T.flycv && u.alive), F = S.lv.form[fc[0].formG], L = formLead(F);
+  let m = 1e9, off = 0; for (const a of fc) { for (const b of fc) if (a !== b) m = Math.min(m, dist(a, b)); if (a !== L) { const p = formSpot(F, a, L); off = Math.max(off, Math.hypot(a.x - p[0], a.y - p[1])); } }
+  const front = fc.filter(u => F.slots[u.id][1] < 0).map(u => u.type).join(), wide = new Set(fc.filter(u => u.type !== 'A380').map(u => F.slots[u.id][0])).size;
+  return { n: fc.length, lead: L.type, min: +m.toFixed(2), off: +off.toFixed(2), front, wide, x: Math.round(L.x), y: Math.round(L.y), hdg: +L.hdg.toFixed(2) }; });
+const fm = await shape();
+T.ok(fm.n === 13 && fm.lead === 'CL1201' && fm.front === 'AN225,AN225' && fm.wide === 5 && fm.off < 0.01 && fm.min > 2.5 && fm.min < 4,
+  'placed in the shield V: the CL-1201 leads from inside it, two An-225s in front, the main V 5 wide, neighbours inside laser reach', fm);
+await run(page, 5);
+const fm1 = await shape();
+T.ok(fm1.off < 1, 'on station, circling, every aircraft keeps its place', fm1);
+await page.evaluate(() => { const fc = S.units.filter(u => u.T.flycv); S.sel = fc.map(u => u.id); const [x, y] = w2s(5350, 1850); tapGrey(x, y); });
+await run(page, 2);
+const fm2a = await shape();
+await run(page, 18);
+const fm2 = await shape();
+T.ok(fm2.y < fm.y - 5 && fm2.off < 1 && fm2.min > 2.5, 'sent north, the group turns and flies there in its places, the V facing the way it flies', { fm2a, fm2 });
+// lose the CL-1201: the front An-225 takes the lead and the rest hold their places on her
+await page.evaluate(() => { const cl = S.units.find(u => u.type === 'CL1201'); cl.alive = false; });
+await run(page, 3);
+const fm3 = await shape();
+T.ok(fm3.lead === 'AN225' && fm3.off < 1, 'with the CL-1201 lost, an An-225 leads and the group holds together', fm3);
+await page.evaluate(() => { const cl = S.units.find(u => u.type === 'CL1201'); cl.alive = true; });
 
 // the fighters it launches fly under its card
 const ln = await page.evaluate(() => { const cl = S.units.find(u => u.type === 'CL1201'); cl.flyLaunch = S.t; cl.flyNext = 0; return cl.lvGrp; });
