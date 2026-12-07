@@ -182,6 +182,10 @@
   - **The Grey Team's old missiles** in its own campaign (AGM-65, Kh-59M, R-37, Kh-31A, AM39) are made from Falcon Sweep's entry for the upgrade with the pack's name and range: PLACEHOLDER numbers otherwise, drawn as the upgrade.
   - A package choice drops packages with locked units.
   - `t28` (17).
+- **Step 3, the Armory and intel cards** (`armoryOpen`, `armoryHtml`, `armoryCard`, `armoryArt`, `armoryStats`, `intelTick`):
+  - "The Armory ›" on each team's level page and on a won level's debrief. It lists what the campaign has unlocked up to its next level to play, newest first, the next level's marked NEW: units drawn by the game in team colour (drawn once off-screen and cropped), each with its one-liner and record (speed, radar, hits, weapons as carried at that level, ship air defence, a flying carrier's load), then weapons (name, reach, speed; the placeholder old missiles say "numbers to be set"), then the enemy types met.
+  - Intel: once a game minute in a campaign level, the first enemy type on the player's picture gets a card at the bottom left (the clock runs on; "Got it" closes it), a log line, and a place in `PROG[team].met`.
+  - `t28` (22): the Armory at both viewports (screenshots `t28-armory-*`), the drawing state put back, the debrief button, intel (screenshot `t28-intel`).
 
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
@@ -195,7 +199,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 4: `docs/plans/phase-4.md` is written and waits for the designer's OK and answers to its six questions (rank thresholds, ranks now vs Phase 6, carry-over by type, Red 4's supply ships, Red 3's Tomahawks, sites).
+- Phase 4 step 4: veterans and ranks; then step 5 (B3, B4, R2, R3, R4) and gate 4.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.

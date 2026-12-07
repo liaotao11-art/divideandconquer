@@ -285,6 +285,18 @@
     overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 28px;
   }
   .wrap{max-width:560px;margin:0 auto;padding:16px;}
+  /* the Armory: a card for each unit and weapon unlocked, and for each enemy type met */
+  #armory .wrap{max-width:1180px;}
+  .arm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:8px 0 18px;}
+  .arm-card{background:var(--panel);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;position:relative;}
+  .arm-card img{display:block;height:96px;max-width:100%;margin:2px auto 8px;object-fit:contain;}
+  .arm-card b{font-size:14px;display:block;margin-bottom:3px;}
+  .arm-card p{font-size:12px;margin:4px 0;line-height:1.45;}
+  .arm-card .arm-st{font-size:11.5px;color:var(--ink-dim);}
+  .arm-card .arm-new{position:absolute;top:8px;right:10px;font-size:10.5px;letter-spacing:.12em;color:var(--sodium);}
+  #lv-armory{float:right;}
+  #intel{position:fixed;left:12px;bottom:64px;width:300px;z-index:15;}
+  #intel .arm-card{box-shadow:0 6px 24px rgba(0,0,0,.5);}
   h1{font-size:27px;line-height:1.04;margin:14px 0 2px;font-weight:600;letter-spacing:-.015em;}
   h1 em{font-style:normal;display:block;font-size:12.5px;letter-spacing:.14em;
     color:var(--sodium);font-weight:400;margin-bottom:7px;}
@@ -887,6 +899,7 @@
       <!-- a team's campaign: its twelve levels -->
       <div id="bp-levels" class="hidden">
         <button class="back" id="lv-back">‹ All teams</button>
+        <button class="back" id="lv-armory">The Armory ›</button>
         <h2 id="lv-h">The levels</h2>
         <div class="sidepick" id="lvlist"></div>
       </div>
@@ -1093,6 +1106,11 @@
 <div class="screen hidden" id="debrief">
   <div class="wrap" id="debriefbody"></div>
 </div>
+
+<div class="screen hidden" id="armory">
+  <div class="wrap" id="armorybody"></div>
+</div>
+<div id="intel" class="hidden" role="status" aria-live="polite"></div>
 
 <div class="screen hidden" id="night">
   <div class="wrap" id="nightbody"></div>
@@ -9585,6 +9603,7 @@ function levelStart(id){
   const L = LEVELS[id], th = THEATRES[L.theatre];
   const bad = levelCheck(L); if(bad.length) throw new Error('Level '+id+' does not add up: '+bad.join('; '));
   CAMP = null; LABT = null;
+  el('intel').classList.add('hidden');                          // an intel card from the last level goes
   newGame(Object.assign({}, cfg, FIXED, {side:L.player, box:th.box, fog:'strict'}));
   S.tutHold = 1; S.autoLaunch = false; S.tut2 = null; S.tut = null;
   S.units = []; S.msams = []; S.land = null; S.radars = []; S.cvns = []; S.cvrs = []; S.cvgs = []; S.cvn = null; S.cvr = null; S.fieldT = []; S.subs = []; S.afs = []; S.deck = []; S.cvrDeck = [];
@@ -10206,6 +10225,7 @@ function lvTools(sels){
 function stepLevel(dtMin){
   const L = lvDef(), V = S.lv;
   if(!L || V.result) return;
+  if(Math.floor(S.t) !== V.intelT){ V.intelT = Math.floor(S.t); intelTick(); }   // once a minute: any enemy type seen for the first time
   // the jets turned round, back up from their deck or field on the order they had
   for(let i=V.turn.length-1;i>=0;i--){
     const g = V.turn[i]; if(S.t < g.eta) continue;
@@ -10561,6 +10581,7 @@ function menuTeam(team){
   const box = el('lvlist'); if(!box) return;
   el('lv-h').textContent = {blue:'The Blue Team campaign', red:'The Red Team campaign', grey:'The Grey Team campaign'}[team];
   const P = PROG[team];
+  el('lv-armory').onclick = ()=>armoryOpen(team, 'levels');
   box.innerHTML = CAMPAIGN_MENU[team].map(([id, name, region], i)=>{
     const L = LEVELS[id], brief = L ? L.brief : (GREY_BRIEF[id] || ''), open = L && levelOpen(id), won = P.won[id];
     const nb = L && L.bonus ? L.bonus.length : 0, got = (P.bonus[id] || []).length;
@@ -10793,11 +10814,107 @@ function levelDebrief(){
   el('debriefbody').innerHTML = '<h1><em>'+levelLabel(L)+' · DEBRIEF — '+tClock(S.t)+'</em>'+L.name+'</h1>'
     + '<div class="verdict" style="border-left-color:'+(R.won ? '#6FB08A' : '#D8574B')+'"><b>'+(R.won ? 'Level won.' : 'Level lost.')+'</b> '+(R.won ? 'The objectives are met.'+levelBonusWords() : R.why)+'</div>'
     + '<h3>The objectives</h3>' + levelObjCards(true) + '<h3>The count</h3>' + tbl
-    + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button><button class="ghost" id="watch">Look at the final plot</button>';
+    + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button>'+(R.won && teamOf(L.id) ? '<button class="ghost" id="lv-arm">The Armory</button>' : '')+'<button class="ghost" id="watch">Look at the final plot</button>';
   el('debrief').classList.remove('hidden'); el('debrief').scrollTop = 0;
   el('lv-again').onclick = ()=>levelGo(L.id);
   el('lv-menu').onclick = ()=>{ el('debrief').classList.add('hidden'); el('brief').classList.remove('hidden'); el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); menuTeam(S && S.lv ? LEVELS[S.lv.id].player : 'blue'); };
   el('watch').onclick = ()=>el('debrief').classList.add('hidden');
+  if(el('lv-arm')) el('lv-arm').onclick = ()=>armoryOpen(teamOf(L.id), 'debrief');
+}
+
+/* ---------------- the Armory and intel cards ----------------
+   The Armory lists what a campaign has unlocked up to its next level to play, newest first, each unit drawn by the game in
+   its team's colour with its record, and every enemy type met so far. The first time an enemy type is on your picture in a
+   level, its intel card comes up without stopping the clock. */
+const ARM_ART = {};
+// a unit drawn by the game, cropped to what was drawn: a picture for a card
+function armoryArt(t, side){
+  const key = t+':'+side; if(ARM_ART[key]) return ARM_ART[key];
+  const N = 900, c = document.createElement('canvas'); c.width = c.height = N;
+  const keep = {ctx, airSc, spr:UI.spr, labels:UI.labels, cam:Object.assign({}, cam), S, sel:S && S.sel, range:S && S.range};
+  if(!S) S = {sel:[], units:[], t:0, cfg:{side:side}};          // on the menus there is no battle: a bare one to draw in
+  const T = TYPE[t], air = !(T.ship || T.sub || groundUnit({T}));
+  ctx = c.getContext('2d'); UI.spr = 0; UI.labels = 'off'; S.range = 1; S.sel = [];   // the drawing alone, no tags
+  const u = {id:-1, type:t, T, side, x:0, y:0, hdg:air ? -Math.PI/2 : 0, alive:true, hp:T.hp || 1, bvr:0, wvr:0, asm:0, load:'aam', aboard:{}};
+  cam.k = air ? 3 : (T.ship || T.sub) ? 760/(0.5*SHIP_SCALE*shipPlan(u).len) : 6; cam.x = 0; cam.y = 0;   // a ship 760 pixels long
+  u.x = u.y = N/2/cam.k; const wake = SHIP_NOWAKE; SHIP_NOWAKE = true;
+  if(air) airSc = ()=>4.5;
+  let url = '';
+  try { drawUnit(u); } catch(e){}                              // (what is drawn after the unit itself may want a battle)
+  try {
+    const d = ctx.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = -1, y1 = -1;
+    for(let y=0;y<N;y+=2) for(let x=0;x<N;x+=2) if(d[(y*N + x)*4 + 3] > 40){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+    if(x1 > 0){ const w = x1 - x0 + 3, h = y1 - y0 + 3, o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, x0 - 1, y0 - 1, w, h, 0, 0, w, h); url = o.toDataURL(); }
+  } catch(e){}
+  ctx = keep.ctx; airSc = keep.airSc; UI.spr = keep.spr; UI.labels = keep.labels; SHIP_NOWAKE = wake; Object.assign(cam, keep.cam); S = keep.S; if(S){ S.sel = keep.sel; S.range = keep.range; }
+  return ARM_ART[key] = url;
+}
+function armWpnName(k){ return (WPN[k] && WPN[k].name) || (MSL[k] && MSL[k].nm) || k; }
+function armSide(t){ return TYPE[t].s === 'grey' ? 'grey' : TYPE[t].s === 'red' ? 'red' : 'blue'; }
+// a unit's record in a line: speed, reach of its radar, hits it takes, and what it carries
+function armoryStats(t, id){
+  const T = TYPE[t], out = [], lk = k=>id && techLocked(k, id) && techFallback(k, id), wn = k=>armWpnName(lk(k) || k);   // a locked weapon: the one carried instead
+  if(T.cruise) out.push((T.dash && T.dash !== T.cruise ? Math.round(T.cruise*60)+'–'+Math.round(T.dash*60) : Math.round(T.cruise*60))+' kt');
+  if(T.radar) out.push('radar '+T.radar+' nm');
+  if(T.hp > 1) out.push(T.hp+' hits');
+  const w = [];
+  if(T.bvr) w.push(T.bvr+' × '+wn(T.bvrW || (T.s === 'red' ? 'PL15' : 'AMRAAM')));
+  if(T.wvr) w.push(T.wvr+' × '+wn(T.wvrW || (T.s === 'red' ? 'PL10' : 'AIM9')));
+  if(T.asm) w.push(T.asm+' × '+wn(T.asmW || 'missile'));
+  if(T.agm) w.push(T.agm+' × '+wn(T.agmW || 'missile'));
+  let ad = SHIP_AD[t]; if(ad && ad.sm6 && lk('SM6')) ad = Object.assign({}, ad, {sm2:(ad.sm2 || 0) + ad.sm6, sm6:0});   // SM-6 cells hold SM-2s
+  if(ad) for(const k of ['sm6', 'sm2', 'essm', 'ram', 'hhq9', 'hhq16', 'hhq10']) if(ad[k]) w.push(ad[k]+' × '+((SAM_KIT[k.toUpperCase()] || {}).name || k.toUpperCase()));
+  if(T.torps) w.push(T.torps+' torpedoes');
+  if(T.hel) w.push(T.hel+' laser turrets'); if(T.rail) w.push(T.rail.n+' railguns, '+T.rail.rng+' nm');
+  if(FLYCV_LOAD[t]) w.push('aboard: '+Object.keys(FLYCV_LOAD[t]).map(k=>FLYCV_LOAD[t][k]+' '+TYPE[k].n).join(', '));
+  return out.join(' · ')+(w.length ? '<br>'+w.join(', ') : '');
+}
+function armoryLine(t){
+  if(T2_BL[t]) return T2_BL[t];
+  const P = TYPE[t] && TYPE[t].pack && FORCES.byId(TYPE[t].pack);
+  return P ? P.role+'. '+P.short+'.' : '';
+}
+function armoryCard(k, isNew, id){
+  if(TYPE[k]){
+    const img = armoryArt(k, armSide(k));
+    return '<div class="arm-card">'+(isNew ? '<span class="arm-new">NEW</span>' : '')+(img ? '<img alt="" src="'+img+'">' : '')+'<b>'+TYPE[k].n+'</b><p>'+armoryLine(k)+'</p><p class="arm-st">'+armoryStats(k, id)+'</p></div>';
+  }
+  if(WPN[k]){
+    const W = WPN[k];
+    return '<div class="arm-card">'+(isNew ? '<span class="arm-new">NEW</span>' : '')+'<b>'+armWpnName(k)+'</b><p>'+(T2_WB[k] || '')+'</p><p class="arm-st">Reach '+W.rng+' nm'+(W.spd ? ' · '+Math.round(W.spd*60)+' kt' : '')+(W.placeholder ? ' · numbers to be set' : '')+'</p></div>';
+  }
+  return '<div class="arm-card">'+(isNew ? '<span class="arm-new">NEW</span>' : '')+'<b>'+k+'</b><p class="arm-st">Its record comes with the level that brings it.</p></div>';
+}
+// the next level to play in a campaign: the first not yet won (the last, once all are)
+function armoryUpTo(team){ const list = CAMPAIGN_MENU[team]; const i = list.findIndex(r=>!PROG[team].won[r[0]]); return i < 0 ? list.length - 1 : i; }
+function armoryHtml(team){
+  const i = armoryUpTo(team), rows = [], id = CAMPAIGN_MENU[team][i][0];
+  for(let j=i;j>=0;j--) for(const k of TECH[team][j]) if(k !== '*' && !rows.some(r=>r.k === k)) rows.push({k, j});
+  const nm = {blue:'Blue Team', red:'Red Team', grey:'Grey Team'}[team], units = rows.filter(r=>TYPE[r.k]), wpns = rows.filter(r=>!TYPE[r.k]);
+  const met = Object.keys(PROG[team].met).filter(k=>TYPE[k]);
+  return '<button class="back" id="arm-back">‹ Back</button><h1><em>'+nm.toUpperCase()+' · THE ARMORY</em>What you have, up to level '+(i + 1)+'</h1>'
+    + '<p class="small">Each new unit and weapon comes with a level, and stays for the rest of the campaign. A weapon still to come is carried as the older one it replaces.</p>'
+    + '<h2>Units</h2><div class="arm-grid">'+units.map(r=>armoryCard(r.k, r.j === i, id)).join('')+'</div>'
+    + '<h2>Weapons</h2><div class="arm-grid">'+wpns.map(r=>armoryCard(r.k, r.j === i, id)).join('')+'</div>'
+    + '<h2>Intel: the enemy types you have met</h2>'+(met.length ? '<div class="arm-grid">'+met.map(k=>armoryCard(k, false)).join('')+'</div>' : '<p class="small">None yet: each is added the first time it is on your picture.</p>');
+}
+function armoryOpen(team, from){
+  el('armorybody').innerHTML = armoryHtml(team);
+  el('armory').classList.remove('hidden'); el('armory').scrollTop = 0;
+  el('arm-back').onclick = ()=>el('armory').classList.add('hidden');      // back to the screen it was opened from
+}
+// an enemy type on your picture for the first time: its card, kept with the team's progress
+function intelTick(){
+  const L = lvDef(), team = teamOf(L.id || ''); if(!team || !CAMPAIGN_MENU[team].some(r=>r[0] === L.id)) return;
+  const met = PROG[team].met, me = L.player;
+  for(const u of S.units){
+    if(!u.alive || u.side === me || !hostile(me, u.side) || met[u.type] || !TYPE[u.type] || !seenBy(me, u)) continue;
+    met[u.type] = 1; progSave();
+    el('intel').innerHTML = '<div class="arm-card"><span class="arm-new">INTEL</span>'+armoryCard(u.type, false).replace(/^<div class="arm-card">|<\/div>$/g, '')+'<button class="ghost" id="intel-x">Got it</button></div>';
+    el('intel').classList.remove('hidden'); el('intel-x').onclick = ()=>el('intel').classList.add('hidden');
+    say('Intel: first sighting of the '+TYPE[u.type].n+'. Its card is in the Armory.', '');
+    return;                                                    // one card at a time
+  }
 }
 
 /* ---------------- PLACEHOLDER (Phase 0): a three-way skirmish of existing units ----------------
