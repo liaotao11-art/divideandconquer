@@ -1,8 +1,6 @@
 // Screenshots of Air group 1 flying the shield V in the game, zoomed in on the map: as placed on station, and on its way
 // after being sent north-west (the V turns to face the way it flies). Run: node tools/air-group-shot.mjs
 // (writes docs/air-group-on-map-station.png and docs/air-group-on-map-sent.png)
-// SHRINK=0.09 draws the flying carriers at that share of their map size (a mock-up of drawing them to fit their spacing);
-// the files then end in -small.png
 import { launch, run, ROOT, GAME_FILE } from '../tests/lib.mjs';
 import { resolve } from 'node:path';
 const browser = await launch();
@@ -24,8 +22,7 @@ const look = () => page.evaluate(() => {
   cam.k = zoomRange()[1]*0.75; cam.x = cw/2 - L.x*cam.k; cam.y = ch/2 - L.y*cam.k; cam.user = true; zoomTo = null;
   S.sel = []; hud(); draw();
 });
-const SHRINK = +(process.env.SHRINK || 0), tag = SHRINK ? '-small' : '';
-if (SHRINK) await page.evaluate(f => { const a = airSc; airSc = () => a()*f; }, SHRINK);   // (only the air group is in this scene)
+const tag = '';
 await run(page, 0.3);
 await look();
 await page.screenshot({ path: resolve(ROOT, `docs/air-group-on-map-station${tag}.png`) });

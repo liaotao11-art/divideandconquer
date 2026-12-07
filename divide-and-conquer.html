@@ -2531,7 +2531,11 @@ const SHIP_K = 0.6, AIR_K = 0.72;
 // screen there; zoomed in past it they grow with the plot, a ship drawn from there in at her hull's
 // size at sea.
 function iconK(){ return Math.max(cam.k, fitK(), 0.9); }
-function airSc(){ return 0.43 * iconK() * AIR_K; }                    // world, nautical miles
+// Aircraft (the designer's choice, 7 December): the closer you zoom, the nearer their true scale, so a formation can be
+// told apart. Out to twice the opening zoom they keep their size on the screen; past that they shrink with the square root
+// of the zoom, every aircraft alike, so the biggest stay the biggest.
+function airIconK(){ const f = Math.max(fitK(), 0.9), k = cam.k; return k <= 2*f ? f : f*Math.sqrt(2*f/k); }
+function airSc(){ return 0.43 * airIconK() * AIR_K; }                 // world, nautical miles
 const SIM_PER_REAL = 15;                   // sim seconds per real second at 1x
 const SAFETY_CAP = 1440;                   // a day of game time: a backstop, so a true stalemate cannot run forever
 const DAY_END = 300;                       // a single battle's daylight, in minutes from dawn
