@@ -158,6 +158,7 @@
   - Test `t20-grey-levels`: each level builds from the order of battle and, left alone and with a simple scripted player, ends with a result. The scripted player wins G3; **G1, G2 and G4 are left hard until Phase 7's balance work** (the designer, 6 December), so t20 reports their scripted result without requiring a win (`HARD_UNTIL_P7`).
   - Fixed after the step: a comment placed mid-condition cut short every jet's return-to-base check and moved the war's traces (t07); the status strip called the K-278 "Flying" and the CL-1201 "Afloat" before her wave arrived (now "Safe" for a submarine, and the wave's type decides).
 - **Step 8, gate 3 (passed 7 December 2026, tag `gate-3`):**
+  - The tag is in the local repository only: the remote refuses tag pushes from this session (403), and no `gate-*` tag is on GitHub. To tag it there, tag commit "Gate 3: full suite passes" on `claude/jolly-ride-042p8z` by hand.
   - The full suite (`node tests/run-all.mjs`, 150-minute war soaks, 120-minute three-way soaks): all 26 test files pass, t01–t27.
   - `t24`'s three-way soaks now accept a level that ends early because the player's side has nothing left (Blue and Red are wiped out at 93 and 95 minutes; the Grey run goes the full 120). Step 7 added that loss.
   - New `t27-grey-screens` (48): each Grey level through the real screens at 1366×1024 and 1920×1080: the Grey page, the objectives card, play as the Grey Team, the status strip. Screenshots: `tests/shots/t27-*`.
