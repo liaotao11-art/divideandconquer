@@ -181,7 +181,7 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 4 (the outline's build plan): write `docs/plans/phase-4.md` for the designer's OK.
+- Phase 4: `docs/plans/phase-4.md` is written and waits for the designer's OK and answers to its six questions (rank thresholds, ranks now vs Phase 6, carry-over by type, Red 4's supply ships, Red 3's Tomahawks, sites).
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
