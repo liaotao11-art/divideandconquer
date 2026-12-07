@@ -155,7 +155,13 @@
     - They turned home at a fixed 44 units of fuel (half the tanks of most Grey jets) or Red's war bases' distance: in a level they now turn home with the gas to reach their own level home plus 15%.
     - Red's unarmed GJ-11s went home the moment a level started; in a level a drone that never carried missiles stays out.
     - A submarine slipping away after it fires was sent to a point clamped to the war's map; in a level, to the level's.
-  - Test `t20-grey-levels`: each level builds from the order of battle and, left alone, ends with a result. **With a simple scripted player, only G3 is won so far** (G1, G2, G4 are lost): see the open question below.
+  - Test `t20-grey-levels`: each level builds from the order of battle and, left alone and with a simple scripted player, ends with a result. The scripted player wins G3; **G1, G2 and G4 are left hard until Phase 7's balance work** (the designer, 6 December), so t20 reports their scripted result without requiring a win (`HARD_UNTIL_P7`).
+  - Fixed after the step: a comment placed mid-condition cut short every jet's return-to-base check and moved the war's traces (t07); the status strip called the K-278 "Flying" and the CL-1201 "Afloat" before her wave arrived (now "Safe" for a submarine, and the wave's type decides).
+- **Step 8, gate 3 (passed 7 December 2026, tag `gate-3`):**
+  - The full suite (`node tests/run-all.mjs`, 150-minute war soaks, 120-minute three-way soaks): all 26 test files pass, t01–t27.
+  - `t24`'s three-way soaks now accept a level that ends early because the player's side has nothing left (Blue and Red are wiped out at 93 and 95 minutes; the Grey run goes the full 120). Step 7 added that loss.
+  - New `t27-grey-screens` (48): each Grey level through the real screens at 1366×1024 and 1920×1080: the Grey page, the objectives card, play as the Grey Team, the status strip. Screenshots: `tests/shots/t27-*`.
+  - **The gate's "the Grey Team can win each one" holds for G3 only**; the designer moved G1, G2 and G4 to Phase 7.
 - **The three flying carriers are the game's largest aircraft, biggest first: CL-1201, An-225, A380** (the designer's rule). The CL-1201 keeps her own shape (171 m long, 341 m across) and is drawn 20% longer than the An-225: 101 m long and 201 m across, against 84 by 88 m and the A380's 73 by 80 m Then, so they leave the map room, all three are drawn at 80% of that (designer, 6 December): the CL-1201 81 by 161 m, the An-225 67 by 71 m, the A380 58 by 64 m (`drawK` 0.472, 0.8, 0.8). `docs/flying-carriers-on-map.png` shows them at the default zoom.
 - Fixed: drawing the map as a Grey viewer with no Red in the level crashed in `pl17Threats` (no `S.airOf.red`); Blue's PL-17 rings are no longer drawn for a Grey viewer. Stealthy attackers delaying a flying carrier's launch is fine (the designer).
 - **Aircraft chart:** `node tools/aircraft-chart.mjs` draws every aircraft with the game's own drawing, to one scale, in team colours, into `docs/aircraft-chart.png`.
@@ -172,7 +178,8 @@
 
 ## Next
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- The designer's call on the Grey levels' difficulty (open question below), then gate 3: the full suite, screenshots of each Grey level at both viewports, tag `gate-3`.
+- Phase 4 (the outline's build plan): write `docs/plans/phase-4.md` for the designer's OK.
+- Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
@@ -184,7 +191,7 @@
 - (answered) Ships' anti-air: the designer keeps the fix in the war as well as in levels.
 - (answered: Phase 7) **Balance:** both levels are easy. Blue 1 is won every run, though Red always shoots down 8 Blue fighters; Red 1 is won every run, Taiwan's jets getting 0–3 kills. The waves' timings and counts are PLACEHOLDERS in `LEVELS`.
 - (answered, done) The banner carries the game's name; the arsenal ships drop "USS".
-- **Grey levels 1, 2 and 4 are not yet won by the scripted player** (G3 is, at about 1:10). What stops each:
+- (answered: leave them hard until Phase 7) **Grey levels 1, 2 and 4 are not yet won by the scripted player** (G3 is, at about 1:10). What stops each:
   - G1: Grey shoots down 3–5 of the 8 before the enemy fighters arrive at 1:30, then loses a jet to them, and "lose none" fails.
   - G2: Grey downs both tankers (or one) but loses jets to the F-22 and J-16 escorts and runs dry before the KJ-500; too few are left to get 6 off the map.
   - G4: the Komsomolets sinks a ship or a submarine, then is caught by the hunt in the 4 minutes she is shallow after firing (`SUB_UP`, my placeholder from step 4).

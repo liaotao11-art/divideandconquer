@@ -3,6 +3,8 @@
 **Gate:** Grey Team levels 1 to 4 are playable: each runs from start to finish with a result, hands-off and with scripted orders,
 and the Grey Team can win each one.
 
+**Gate 3 passed 7 December 2026**, with one change the designer made: Grey levels 1, 2 and 4 are left hard until Phase 7's balance work, so the scripted player's win is required in level 3 only (see `docs/progress.md`).
+
 Before this phase (done in the session that wrote this plan):
 - One colour a side: every unit, ship, battery, drone and weapon is drawn in `FORCES.TEAMS[side].color`.
 - `forces-railguns.js` is inlined as the sixth pack block.

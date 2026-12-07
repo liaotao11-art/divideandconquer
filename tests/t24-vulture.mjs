@@ -69,11 +69,13 @@ for (const me of ['blue', 'red', 'grey']) {
     const bad = S.units.filter(u => u.alive && (!Number.isFinite(u.x) || !Number.isFinite(u.y))).map(u => u.type);
     let drawErr = null; try { draw(); hud(); } catch (e) { drawErr = String(e); }
     const lost = Object.assign({}, S.lv.lost), alive = {}; for (const u of S.units) if (u.alive) alive[u.side] = (alive[u.side] || 0) + 1;
-    return { t: Math.round(S.t), bad, drawErr, lost, alive, vult: S.stat.vult };
+    // (a level whose player has nothing left ends there, lost: that is a full run too)
+    const gone = !!(S.lv.result && !S.lv.result.won && !alive[S.lv.player || LEVELS.X.player]);
+    return { t: Math.round(S.t), bad, drawErr, lost, alive, vult: S.stat.vult, gone };
   });
   const se = await stepErrors(page);
   console.log('  soak', me, JSON.stringify({ lost: s.lost, alive: s.alive, vult: s.vult }));
-  T.ok(s.t >= SOAK - 1 && !s.bad.length && !s.drawErr && !se.length, `three-way level as ${me}: ${SOAK} minutes, no errors`, Object.assign(s, { se: se.slice(0, 3) }));
+  T.ok((s.t >= SOAK - 1 || s.gone) && !s.bad.length && !s.drawErr && !se.length, `three-way level as ${me}: ${SOAK} minutes (or until the player has nothing left: ${s.t}), no errors`, Object.assign(s, { se: se.slice(0, 3) }));
 }
 await page.evaluate(() => { delete LEVELS.X; });
 T.ok(!errors.length, 'no page errors', errors.slice(0, 3));
