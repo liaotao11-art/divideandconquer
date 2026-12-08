@@ -98,6 +98,18 @@ Battles stay real-time and are fought by flights and groups. You choose a flight
 - **Strict fog of war.** Every side sees only what its own radars, radar planes, ships, submarines and fighters see, and jamming shrinks that. A contact you lose leaves a fading last-seen marker, and Blue no longer sees Red's command decisions.
 - **The minimap is your radar picture.** Lose your radar planes and radars and it shrinks to what your own units can see. This stands in for C&C's radar going dark when the radar building dies.
 
+### Seeing aircraft at every zoom
+
+A group of a hundred aircraft stays readable from the whole theatre down to a single jet. The rules below were tried in the [zoom demo](https://claude.ai/artifact/PaJ5ptkNtBcWYAnBDYFR4R), and the numbers are the settings the designer picked there.
+
+- **Three levels.** Close in, every aircraft is its own drawing. Further out, each flight is one icon of fixed size on screen, with its type's silhouette and a count ("4 × YF-23"). Across the theatre, each group is one marker with its size and main types ("Air group 1 · 99" over "40 X-47B · 24 F-20 · +35"). All of them are in the side's colour.
+- **Drawing size ×2.8.** A drawing's longest side on the map is 2.1 km × √(the aircraft's longest dimension in metres ÷ 18): about 2.2 km for a fighter, 4.4 km for an A380 and 9.1 km for the CL-1201. Big aircraft stay bigger than fighters without covering the map.
+- **Icons below 10 px.** A flight turns into an icon when its drawings would be smaller than 10 pixels on screen, so the flying carriers keep their drawings long after the fighters have become icons.
+- **Merging.** A side's icons merge into one marker before they touch: within 10 px of each other, or 44 px within one group. A group becomes a single marker once its flights span less than 45% of the screen's shorter side. Markers of different sides never merge.
+- **Tapping.** A marker of up to 8 flights fans out where it is, with a line from each icon to where its flight really is; a bigger one zooms in until its flights come apart. Tapping a marker, an icon or an aircraft selects its group.
+- **Labels.** One label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
+- **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
+
 ### Orders
 
 - **Groups, not single jets.** You command a flight of 2–4 jets, a squadron, a ship group (the carrier group still moves as one) or a battery.
@@ -105,6 +117,23 @@ Battles stay real-time and are fought by flights and groups. You choose a flight
 - **Fighters stay weapons free** and defend themselves, as now. They go home to rearm on their own: to base, carrier or tanker, or, for the Grey Team, to a ship or a flying carrier.
 - **Control groups.** Keys 1–9 on a computer and a row of group buttons on a tablet, plus box select, a hotkey for every order, "select all of this type" and "next idle unit".
 - **Tactical pause.** You can pause, look and give orders, which helps anyone running three-way battles. Speeds are 1×, 2× and 4×.
+
+### The Grey Team air group's formation
+
+A CL-1201 strike group (1 CL-1201, 4 An-225s and 8 A380s, 99 aircraft with their wings) flies as one formation. It moves and turns as one group, and every aircraft keeps its slot. Slots are in nautical miles from the CL-1201: across (+ is right of the heading) and ahead (+ is forward). On the map they are spread 1.4 times wider (see above).
+
+| Element | Aircraft | Slots (across, ahead) |
+|---|---|---|
+| Main V | CL-1201 and 4 An-225 | CL-1201 at (0, 0); An-225s at (±4, −4) and (±8, −8) |
+| A380 Vs | 3 A380 on each side | (±18, −6), (±22, −10), (±14, −10) |
+| A380 pair | 2 A380 | (±4, −16) |
+| Drone screen | 40 X-47B, 10 flights of 4 in a V | Flight leads at (±(2.5 + 4.5k), 17 − 3k) for k = 0 to 4; each flight a finger-four: the lead, then (−1, −1), (+1, −1), (+2, −2) from it, mirrored on the left arm |
+| High cover | 11 YF-23 | Finger-fours at (±7, 6); a vic of 3 at (0, 9): the lead, then (±1, −1) |
+| Flank barrier | 8 Su-47 | Finger-fours at (±30, −5) |
+| Rear guard | 3 Su-47 | A vic of 3 at (0, −23) |
+| Close escort | 24 F-20, 2 with each An-225 and A380 | On the carrier's outboard side: (2.2, −0.6) and (3.1, −1.6) from it, mirrored on the left |
+
+The drones fly first because they are stealthy and expendable: they find the enemy and draw the first shots before anything crewed is seen. The YF-23s sit just behind them, ready to push out at whatever the drones find. The Su-47s hold the open sides and the tail, where the slow carriers are easiest to reach, and every An-225 and A380 keeps its own two F-20s. The CL-1201 has no F-20s of its own: its wing is the YF-23s and Su-47s. The other two CL-1201 strike groups have the same make-up, so they fly the same formation unless the designer decides otherwise.
 
 ### Sorties replace the factory
 
