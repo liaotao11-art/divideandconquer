@@ -43,6 +43,7 @@ Stand-ins that are **not** game rules:
 
 - Fog of war is off, so every aircraft and missile shows, every card is complete, and the unknown shape appears only in
   the key. In the game, what your sensors haven't identified shows as unknown (the outline says how).
+- Every ship shows one plain hull, and there are no land units or sites. The outline's "Ship, land and site markers" gives each ship type, land unit and site its own marker.
 - `KIND_OF` and `DRONE` are written out by hand for the demo's types. In the game, take each type's kind from its role
   in `TYPE` and the pack, as the outline's shape table says.
 - Ships shoot down missiles within 90 km and lasers within 20 km, and missiles fly straight: placeholders for the game's
