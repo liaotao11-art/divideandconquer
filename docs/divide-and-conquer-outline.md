@@ -102,17 +102,38 @@ Battles stay real-time and are fought by flights and groups. You choose a flight
 
 A group of a hundred aircraft stays readable from the whole theatre down to a single jet. The rules below were tried in the [zoom demo](https://claude.ai/artifact/PaJ5ptkNtBcWYAnBDYFR4R), and the numbers are the settings the designer picked there.
 
-- **Three levels.** Close in, every aircraft is its own drawing. Further out, each flight is one icon of fixed size on screen, with its type's silhouette and a count ("4 × YF-23"). Across the theatre, each group is one marker with its size and main types ("Air group 1 · 99" over "40 X-47B · 24 F-20 · +35"). All of them are in the side's colour.
+- **Two levels.** Close in, every aircraft is its own drawing. Further out, each flight is one shape that says what kind of aircraft it is. Aircraft never merge into group markers. Drawings and shapes are in the side's colour.
 - **Drawing size ×2.8.** A drawing's longest side on the map is 2.1 km × √(the aircraft's longest dimension in metres ÷ 18): about 2.2 km for a fighter, 4.4 km for an A380 and 9.1 km for the CL-1201. Big aircraft stay bigger than fighters without covering the map.
-- **Icons below 10 px.** A flight turns into an icon when its drawings would be smaller than 10 pixels on screen, so the flying carriers keep their drawings long after the fighters have become icons.
-- **Merging.** A side's icons merge into one marker before they touch: within 10 px of each other, or 44 px within one group. A group becomes a single marker once its flights span less than 45% of the screen's shorter side. Markers of different sides never merge.
-- **Tapping.** A marker of up to 8 flights fans out where it is, with a line from each icon to where its flight really is; a bigger one zooms in until its flights come apart. Tapping a marker, an icon or an aircraft selects its group.
-- **Labels.** One label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
+- **Shapes below 10 px.** A flight turns into its shape when its drawings would be smaller than 10 pixels on screen, so the flying carriers keep their drawings long after the fighters have become shapes.
+- **One shape for each kind of aircraft,** the same for every side. Where a type fits two kinds, the narrower one wins: the J-16D and EA-18G are jammers, not fighters.
+
+  | Shape | Kind | For example |
+  | --- | --- | --- |
+  | Triangle | Fighter | YF-23, J-20, F-35C, F-20 |
+  | Square | Strike aircraft | JH-7A, X-32, F-16XL |
+  | Wide bar | Bomber | H-6J, B-1B |
+  | Hexagon | Flying carrier | CL-1201, An-225, A380 |
+  | Disc with a bar through it | Radar plane | E-2D, KJ-500, KJ-600, E-767 |
+  | Bow tie | Jammer | EA-18G, J-16D, EA-6B |
+  | Drop | Tanker | KC-135, the F/A-18F tanker |
+  | Pentagon | Maritime patrol | P-8A, KQ-200 |
+  | Eye | Reconnaissance | WZ-7 |
+  | Cross | Helicopter | MH-60R, Ka-29 |
+  | Hull | Ship | Every surface ship |
+  | Dashed ring with a question mark | Unknown | Any enemy not yet identified (see below) |
+
+- **Hollow means a drone.** A drone has its kind's shape, drawn hollow: the X-47B is a hollow square, the GJ-11, FQ-42A and FQ-44A are hollow triangles, and the WZ-7 is a hollow eye.
+- **What a shape shows.** A small number beside it gives how many aircraft are in the flight, and a short line out of it shows which way it is heading. The selected flight gets a white ring and its name.
+- **Nothing merges.** Shapes that would overlap step apart, each with a thin line back to a dot where its flight really is, and ease back once there is room.
+- **Intel cards.** Tapping a shape, or an aircraft drawn close in, opens its intel card: its drawing in the side's colour, its full name, country and status, its speed, combat radius, ceiling, radar range and radar return, its weapons, what it carries and what it does, and its flight's task and group. For your own units the card also holds the orders, and tapping the sea then sends its group there. An enemy's card has no orders.
+- **Shape key.** A key in a corner of the map lists every shape, and can be hidden.
+- **Unknown contacts.** An enemy that your sensors have found but not yet identified is a dashed ring with a question mark, in a neutral off-white rather than any side's colour, because you know neither what it is nor whose it is. Its card shows only where it is, its heading and its speed. Once identified, it takes its own shape and its side's colour. What identifies a contact is under "Assumptions to confirm".
+- **Labels.** Among the drawings, one label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
 - **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
 
 ### Seeing missiles at every zoom
 
-Missiles follow the same idea as aircraft: a true drawing close in, a fixed-size mark further out, and one mark for a whole salvo across the theatre.
+Missiles work like aircraft, a true drawing close in and a fixed-size mark further out, except that the missiles of one salvo do merge into one mark.
 
 - **Close in.** A missile is drawn at true size from Falcon Sweep's missile drawings while it is at least 6 px long, in its side's colour.
 - **Further out.** Below 6 px it becomes a fixed-size mark, still in its side's colour, whose shape says what it is: a dart for air-to-air and surface-to-air missiles, a broad arrow for anti-ship and land-attack missiles, and a diamond with a dot for ballistic missiles.
@@ -152,7 +173,7 @@ The drones fly first because they are stealthy and expendable: they find the ene
 Each flying carrier carries its own wing, the way a carrier strike group's carrier does, as the pack already sets out: the CL-1201 carries 11 YF-23s and 11 Su-47s on its hooks; each An-225 carries 2 F-20s in its hold and 6 X-47Bs on its back; each A380 carries 2 F-20s and 2 X-47Bs.
 
 - **Aboard at the start.** A CL-1201 strike group starts a level with its fighters and drones aboard, so only the 13 flying carriers show.
-- **Fly in formation.** Selecting the group shows a Fly in formation button. Pressing it launches every wing into its slot in the formation above: drones first, then fighters, one aircraft every 10 seconds from each mothership. Each aircraft flies to its slot and keeps it from then on, through every turn the group makes.
+- **Fly in formation.** The intel card of any aircraft in the group shows a Fly in formation button. Pressing it launches every wing into its slot in the formation above: drones first, then fighters, one aircraft every 10 seconds from each mothership. Each aircraft flies to its slot and keeps it from then on, through every turn the group makes.
 - **Who flies where.** The CL-1201's YF-23s fly the high cover, and its Su-47s fly the flank barriers and the rear guard. Each An-225 and A380 keeps its own two F-20s as its close escort. The left arm of the drone V is flown by the drones of the left-hand motherships, from the inside out: the inner An-225's six, the outer An-225's six, two from each A380 of the left A380 V, and two from the left A380 of the pair behind. The right arm is flown the same way from the right.
 - **Recover wings.** A second button sends every fighter and drone back to its own mothership to go aboard, and cancels any launches not yet made.
 - **Losses.** A mothership shot down takes whatever is aboard with it, and the announcer says how many. An aircraft heading home to a mothership that has been lost goes aboard another flying carrier of the group.
@@ -640,6 +661,7 @@ Your answers of 2 and 3 December 2026, all now worked into this outline.
 - **Two levels move to the East China Sea.** With the final battle gone from it, Red's Carrier Killer and the Grey Team's Lights Out move there from Southern Japan. That keeps today's Kadena theatre in the campaigns.
 - **Railguns on two ship types.** I read "the ships" as Habakkuk (4 railguns) and the arsenal ships, whose two mounts I had read as 155 mm guns (2 each). The Ulyanovsks and Anchars could get them too.
 - **Strength ratings unchanged.** Habakkuk (20) and the arsenal ship (12) already rate as the strongest ships. If the Phase 7 runs show the railguns tip the balance, Blue and Red scale up, as you decided for the Grey Team.
+- **Identifying contacts.** Falcon Sweep shows a contact's type as soon as it is seen, so identifying is new. I've assumed a contact is identified once any of your sensors holds it within half that sensor's detection range. Until then it shows the unknown shape.
 
 ## Sources
 

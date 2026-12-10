@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air clutter zoom demo</title>
-<meta name="claude:search" content="An interactive map demo for a real-time strategy game that shows how a large air wing can stay readable at every zoom. Pan and zoom a dark sea map near Guam where a 99-aircraft air group flies a V formation with drones ahead and fighters on its flanks, and you send groups to new positions by tapping the map, launch an air group's fighters and drones from their flying carriers into formation, and fire missile salvos that show as marks with fading trails at any zoom; aircraft switch from full drawings to fixed-size flight icons to one group marker as you zoom out, and tapping a marker fans it out or zooms in. A toggle shows the old cluttered way for comparison, like the strategic zoom in Supreme Commander.">
+<meta name="claude:search" content="An interactive map demo for a real-time strategy game that shows how a large air wing can stay readable at every zoom. Pan and zoom a dark sea map near Guam where a 99-aircraft air group flies a V formation with drones ahead and fighters on its flanks, and you send groups to new positions by tapping the map, launch an air group's fighters and drones from their flying carriers into formation, and fire missile salvos that show as marks with fading trails at any zoom; aircraft switch from full drawings to small shapes as you zoom out, one shape for each kind of aircraft and hollow for drones, and tapping any aircraft or shape opens an intel card on it. A toggle shows the old cluttered way for comparison, like the strategic zoom in Supreme Commander.">
 <style>
 /* VOICE: a game's operations screen, calm and exact
    IDEA: the strategic zoom of an RTS map, team-coloured markers on a dark sea
@@ -36,7 +36,16 @@ button[aria-pressed=true]{background:#3A2E55;border-color:var(--acc)}
 input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
 #count{font:13px 'IBM Plex Mono',monospace;color:var(--mute);margin-top:2px}
 .seg{display:flex;align-items:center;gap:6px;margin:4px 0 6px}.seg span{font-size:13px;color:var(--mute);flex:1}.seg button{min-width:52px;padding:0 8px}
-#card{bottom:12px;left:12px;width:min(330px,calc(100vw - 24px))}
+#card{top:76px;right:12px;width:min(340px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain}
+#card .ihead{display:flex;gap:10px;align-items:center;margin-bottom:4px}#card .ihead h2{margin:0}#card .ihead .sub{margin:0}
+#card .art{width:100%;height:92px;display:block;margin:6px 0;background:#0D1623;border-radius:6px}
+#card .full{margin:0 0 2px;font-size:13px}#card .task{font-size:13px;margin:6px 0}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font:13px 'IBM Plex Mono',monospace}#card dt{color:var(--mute)}#card dd{margin:0}
+#card .lbl{font-size:11px;color:var(--mute);margin:8px 0 2px;text-transform:uppercase;letter-spacing:.07em}#card .mono{font:13px 'IBM Plex Mono',monospace;margin:0}
+#card ul.abil{max-height:none}#card ul.abil li{display:block;font:13px/1.4 'IBM Plex Sans',sans-serif}
+#key{bottom:12px;left:12px;width:min(300px,calc(100vw - 24px))}
+#key h2{font-size:13px;font-weight:500;color:var(--mute);margin:0 0 4px;display:flex;justify-content:space-between;align-items:center}#key h2 button{height:32px;font-size:13px}
+#keyGrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}#keyGrid[hidden]{display:none}.k{display:flex;align-items:center;gap:8px;font-size:13px;height:24px}
 #fire{top:178px;left:12px;width:min(300px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px}
 #fire button{text-align:left;height:40px;font-size:13px}#fire .seg button{text-align:center}
 #log{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);width:min(460px,44vw);text-align:center;pointer-events:none}
@@ -53,9 +62,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
 </style>
 <canvas id="map" aria-label="Map of the Mariana Islands with three sides' aircraft"></canvas>
 <div class="pane" id="head">
-  <h1>Air clutter demo: zoom levels</h1>
-  <p>Tap a group to select it, then tap the sea to send it there. The Grey air group's fighters and drones start aboard their motherships: select it and press Fly in formation. Drag to pan, scroll or pinch to zoom. Up close every aircraft flies its slot; further out each flight is one icon; across the theatre each group is one marker.</p>
-  <div class="sample">Sample forces: CL-1201 strike group 1 (99 aircraft) south of Guam, a Grey ship group east of it, and small Blue and Red patrols. Speeds are real; time runs 30 times faster by default. Fog of war is off, so every missile shows.</div>
+  <h1>Aircraft shapes and intel cards</h1>
+  <p>Up close every aircraft is drawn and flies its slot. Zoom out and each flight becomes a shape that says what kind of aircraft it is, hollow for drones. Shapes never merge: crowded ones step aside. Tap any shape or drawing for its intel card; tap one of yours, then the sea, to send its group there. The Grey air group's fighters and drones start aboard: open a flying carrier's card and press Fly in formation.</p>
+  <div class="sample">Sample forces: CL-1201 strike group 1 (99 aircraft) south of Guam, a Grey ship group and jammer pair east of it, and small Blue and Red patrols. Time runs 30 times faster by default. Fog of war is off, so every aircraft and missile shows.</div>
 </div>
 <div class="pane" id="ctl" role="toolbar" aria-label="Map controls">
   <button id="zOut" aria-label="Zoom out">−</button>
@@ -65,7 +74,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
   <button id="old" aria-pressed="false">Old way</button>
 </div>
 <div class="pane" id="tune">
-  <label for="thr"><span>Switch to icons below</span><b id="thrOut">10 px</b></label>
+  <label for="thr"><span>Switch to shapes below</span><b id="thrOut">10 px</b></label>
   <input id="thr" type="range" min="6" max="60" step="1" value="10">
   <label for="size"><span>Drawing size</span><b id="sizeOut">×2.8</b></label>
   <input id="size" type="range" min="1" max="4" step="0.1" value="2.8">
@@ -74,6 +83,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
   <div id="count">—</div>
 </div>
 <div class="pane" id="card" hidden></div>
+<div class="pane" id="key" aria-label="Shape key"><h2><span>Shape key</span><button id="keyBtn" aria-expanded="true">Hide</button></h2><div id="keyGrid"></div></div>
 <div class="pane" id="fire" role="group" aria-label="Fire a salvo">
   <div class="seg"><span>You are</span><button data-you="grey" aria-pressed="true">Grey</button><button data-you="blue">Blue</button><button data-you="red">Red</button></div>
   <button data-f="df21">Red: 4 DF-21D at Ship group 1</button>
@@ -1369,6 +1379,54 @@ Object.assign(ROLE, {anchar: 'Nuclear escort', as01: 'Missile ship'});
 const HITS = {anchar: 5, as01: 6};                       // hits a ship takes before it sinks
 const SAM = {as01: ['SM6', 96], anchar: ['HHQ9', 32]};   // its interceptors and how many
 const LASERS = {cl1201: 6, an225: 4, a380: 2};           // the flying carriers' laser turrets
+Object.assign(SHORT, {ea6b: 'EA-6B'}); Object.assign(ROLE, {ea6b: 'Jammer'});
+// ---- one shape for each kind of aircraft, the same for every side; hollow when it flies without a crew
+const KINDS = {fighter: 'Fighter', strike: 'Strike aircraft', bomber: 'Bomber', carrier: 'Flying carrier', radar: 'Radar plane',
+  jammer: 'Jammer', tanker: 'Tanker', patrol: 'Maritime patrol', recon: 'Reconnaissance', helo: 'Helicopter', ship: 'Ship'};
+const KIND_OF = {cl1201: 'carrier', an225: 'carrier', a380: 'carrier', yf23: 'fighter', su47: 'fighter', f20: 'fighter', x47b: 'strike',
+  p8a: 'patrol', e767: 'radar', e2d_jasdf: 'radar', kj600: 'radar', mh60r: 'helo', wz7: 'recon', ea6b: 'jammer', anchar: 'ship', as01: 'ship'};
+const DRONE = new Set(['x47b', 'wz7']);
+const UNKNOWN = '#D5DEE8';
+const shapeR = t => KIND_OF[t] === 'carrier' ? 10 : KIND_OF[t] === 'ship' ? 9.5 : 8;
+function shapePath(g, kind, r) {
+  const poly = pts => { pts.forEach(([x, y], i) => i ? g.lineTo(x * r, y * r) : g.moveTo(x * r, y * r)); g.closePath(); };
+  g.beginPath();
+  if (kind === 'fighter') poly([[0, -1.08], [1.02, 0.82], [-1.02, 0.82]]);                         // a triangle
+  else if (kind === 'strike') g.rect(-0.82 * r, -0.82 * r, 1.64 * r, 1.64 * r);                   // a square
+  else if (kind === 'bomber') g.rect(-1.3 * r, -0.56 * r, 2.6 * r, 1.12 * r);                     // a wide bar
+  else if (kind === 'carrier') poly([0, 1, 2, 3, 4, 5].map(i => [1.1 * Math.cos(Math.PI / 3 * i - Math.PI / 2), 1.1 * Math.sin(Math.PI / 3 * i - Math.PI / 2)]));
+  else if (kind === 'radar') { g.arc(0, 0, 0.8 * r, 0, Math.PI * 2); g.rect(-1.42 * r, -0.24 * r, 2.84 * r, 0.48 * r); }  // a rotodome
+  else if (kind === 'jammer') { poly([[-1.15, -0.85], [0, 0], [-1.15, 0.85]]); poly([[1.15, -0.85], [0, 0], [1.15, 0.85]]); }  // a bow tie
+  else if (kind === 'tanker') { g.moveTo(0, -1.15 * r); g.bezierCurveTo(0.95 * r, -0.1 * r, 0.9 * r, 0.95 * r, 0, 0.95 * r);  // a drop
+    g.bezierCurveTo(-0.9 * r, 0.95 * r, -0.95 * r, -0.1 * r, 0, -1.15 * r); g.closePath(); }
+  else if (kind === 'patrol') poly([0, 1, 2, 3, 4].map(i => [1.05 * Math.cos(Math.PI * 2 / 5 * i - Math.PI / 2), 1.05 * Math.sin(Math.PI * 2 / 5 * i - Math.PI / 2) + 0.08]));
+  else if (kind === 'recon') { g.moveTo(-1.25 * r, 0); g.quadraticCurveTo(0, -1.15 * r, 1.25 * r, 0); g.quadraticCurveTo(0, 1.15 * r, -1.25 * r, 0); g.closePath(); }  // an eye
+  else if (kind === 'helo') { const w = 0.34, L = 1.08; poly([[-w, -L], [w, -L], [w, -w], [L, -w], [L, w], [w, w], [w, L], [-w, L], [-w, w], [-L, w], [-L, -w], [-w, -w]]); }  // a rotor cross
+  else if (kind === 'unknown') g.arc(0, 0, 0.95 * r, 0, Math.PI * 2);                         // found but not yet identified
+  else if (kind === 'ship') poly([[-1.3, -0.15], [-0.35, -0.15], [-0.35, -0.75], [0.35, -0.75], [0.35, -0.15], [1.3, -0.15], [0.82, 0.72], [-0.82, 0.72]]);  // a hull
+}
+function drawShape(g, kind, x, y, r, col, hollow, hdg) {
+  g.save(); g.translate(x, y); g.lineJoin = 'round';
+  if (hdg !== undefined) {                       // a short line out along its heading, like a radar plot's speed leader
+    const c = Math.cos(hdg), s = Math.sin(hdg);
+    g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.moveTo(c * r * 0.8, s * r * 0.8); g.lineTo(c * (r * 1.35 + 8), s * (r * 1.35 + 8)); g.stroke();
+  }
+  shapePath(g, kind, r);
+  if (kind === 'unknown') {                      // a dashed ring with a question mark, in no side's colour: you don't yet know what it is or whose
+    g.fillStyle = 'rgba(10,17,27,.92)'; g.fill(); g.setLineDash([3, 2.5]); g.strokeStyle = UNKNOWN; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]);
+    g.fillStyle = UNKNOWN; g.font = `600 ${Math.round(r * 1.25)}px "IBM Plex Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('?', 0, r * 0.08); g.textBaseline = 'alphabetic'; g.restore(); return;
+  }
+  if (hollow) { g.fillStyle = 'rgba(10,17,27,.92)'; g.fill(); g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); }
+  else { g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 1.5; g.stroke(); }
+  if (kind === 'recon') { g.beginPath(); g.arc(0, 0, r * 0.32, 0, Math.PI * 2); g.fillStyle = hollow ? col : 'rgba(6,10,16,.95)'; g.fill(); }
+  g.restore();
+}
+function shapeCanvas(kind, col, hollow, w, h, r) {       // a shape on its own little canvas, for the key and the cards
+  const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
+  c.width = w * d; c.height = h * d; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.scale(d, d); drawShape(g, kind, w / 2, h / 2, r, col, hollow); return c;
+}
 const PLACES = [['Guam', -45, 49], ['Rota', 1, -28], ['Tinian', 47, -123], ['Saipan', 61, -143], ['Philippine Sea', -165, -75], ['Mariana Trench', 170, 125]];
 
 // how big each type is drawn on the map: grows with the square root of its real size, so a giant
@@ -1414,6 +1472,8 @@ const GROUPS = [
     flights: [['e767', 1], ['p8a', 2], ['mh60r', 2], ['e2d_jasdf', 1]]},
   {id: 'r1', side: 'red', name: 'Recon group', sub: 'Red reconnaissance west of Guam', cx: -160, cy: 35, v: 0.17, kt: 330, hdg: 0,
     flights: [['wz7', 1], ['wz7', 1], ['kj600', 1]]},
+  {id: 'j1', side: 'grey', name: 'Jammer pair', sub: 'Two EA-6Bs from Habakkuk', cx: 150, cy: 70, v: 0.12, kt: 420, hdg: 0,
+    flights: [['ea6b', 2]]},
   {id: 's1', side: 'grey', name: 'Ship group 1', sub: 'An arsenal ship and two Anchars east of Guam', cx: 100, cy: 10, v: 0.015, kt: 30, hdg: 0, ships: true,
     flights: [['as01', 1], ['anchar', 1], ['anchar', 1]]}
 ];
@@ -1530,6 +1590,8 @@ function resize() {
   const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
   zFit = Math.min(W / bw, H / bh) * 0.9; zMin = zFit * 0.6;
   document.getElementById('fire').style.top = (document.getElementById('head').getBoundingClientRect().bottom + 10) + 'px';
+  const ct = document.getElementById('ctl').getBoundingClientRect().bottom + 8, tt = document.getElementById('tune').getBoundingClientRect().top - 8;
+  card.style.top = ct + 'px'; card.style.maxHeight = Math.max(200, tt - ct) + 'px';
   fitC = [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2];
 }
 function fitAll(now) {
@@ -1747,7 +1809,7 @@ function say(t, hot) {
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const hex2rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const flightName = f => f.n > 1 ? f.n + ' × ' + SHORT[f.type] : SHORT[f.type];
-let hits = [], drawn = [], counts = {groups: 0, icons: 0, art: 0, msl: 0};
+let hits = [], drawn = [], counts = {shapes: 0, art: 0, msl: 0};
 // a missile far out: a fixed-size mark, one shape for each kind, so its kind reads at any zoom
 function glyph(kind, x, y, hdg, col, big) {
   const g = cx2, s = big ? 1.25 : 1;
@@ -1868,50 +1930,45 @@ function drawAir(a, px) {
   hits.push({kind: 'air', x, y, r: Math.max(12, px / 2), ref: a.flight});
 }
 
-function chipSize(f) {
-  cx2.font = '500 13px "IBM Plex Mono", monospace';
-  return {w: 8 + 22 + 6 + cx2.measureText(flightName(f)).width + 10, h: 28};
+// a flight far out: its shape, a count if there is more than one, and a line back to where it really is if it had to step aside
+function drawMark(m) {
+  const g = cx2, f = m.f, c = COL[f.side], sel = st.sel && st.sel.ref === f;
+  if (Math.hypot(m.px - m.x, m.py - m.y) > m.r * 1.4) {
+    g.strokeStyle = hex2rgba(c, .45); g.lineWidth = 1; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.px, m.py); g.stroke();
+    g.fillStyle = hex2rgba(c, .8); g.beginPath(); g.arc(m.x, m.y, 1.7, 0, Math.PI * 2); g.fill();
+  }
+  if (sel) { g.strokeStyle = '#F2F5F8'; g.lineWidth = 1.6; g.beginPath(); g.arc(m.px, m.py, m.r * 1.55 + 4, 0, Math.PI * 2); g.stroke(); }
+  drawShape(g, KIND_OF[f.type], m.px, m.py, m.r, c, DRONE.has(f.type), f.air[0].hdg);
+  if (f.n > 1) {
+    g.font = '600 11px "IBM Plex Mono", monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(f.n, m.px + m.r + 2, m.py + m.r * 0.75);
+    g.fillStyle = c; g.fillText(f.n, m.px + m.r + 2, m.py + m.r * 0.75); g.textBaseline = 'alphabetic';
+  }
+  if (sel) {                                     // the selected one says what it is
+    const t = flightName(f); g.font = '500 12px "IBM Plex Mono", monospace'; g.textAlign = 'center';
+    g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(t, m.px, m.py - m.r * 1.55 - 9); g.fillStyle = c; g.fillText(t, m.px, m.py - m.r * 1.55 - 9);
+  }
+  counts.shapes++;
+  hits.push({kind: 'air', x: m.px, y: m.py, r: m.r + 7, ref: f});
 }
-function drawChip(f, x, y, lead) {
-  const g = cx2, {w, h} = chipSize(f), c = COL[f.side], sel = st.sel && st.sel.kind === 'flight' && st.sel.ref === f;
-  if (lead) { const p = toS(f.cx, f.cy); g.strokeStyle = hex2rgba(c, .55); g.lineWidth = 1; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, y); g.stroke();
-    g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], 3, 0, 7); g.fill(); }
-  rr(g, x - w / 2, y - h / 2, w, h, 7); g.fillStyle = 'rgba(10,17,27,.9)'; g.fill();
-  g.fillStyle = hex2rgba(c, sel ? .32 : .14); g.fill(); g.lineWidth = sel ? 2 : 1; g.strokeStyle = c; g.stroke();
-  const s = sprite(f.type, f.side, 20);           // the type's own silhouette at a fixed size
-  g.save(); g.translate(x - w / 2 + 8 + 11, y); g.rotate(-Math.PI / 2); g.drawImage(s, -s.half, -s.half, s.half * 2, s.half * 2); g.restore();
-  g.fillStyle = c; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '500 13px "IBM Plex Mono", monospace';
-  g.fillText(flightName(f), x - w / 2 + 36, y + 1); g.textBaseline = 'alphabetic';
-  counts.icons++;
-  hits.push({kind: 'flight', x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2, ref: f});
-}
-function clusterText(cl) {
-  const n = cl.flights.reduce((s, f) => s + f.n, 0);
-  const groups = new Set(cl.flights.map(f => f.group)), grp = groups.size === 1 ? [...groups][0] : null;
-  const tally = {}; cl.flights.forEach(f => tally[f.type] = (tally[f.type] || 0) + f.n);
-  const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);
-  const line2 = top.slice(0, 2).map(([t, k]) => k + ' ' + SHORT[t]).join(' · ') +
-    (top.length > 2 ? ' · +' + top.slice(2).reduce((s, e) => s + e[1], 0) : '');
-  const title = (grp ? grp.name : SIDE[cl.side]) + ' · ' + n;
-  cx2.font = '600 14px "IBM Plex Sans", sans-serif'; const w1 = cx2.measureText(title).width;
-  cx2.font = '13px "IBM Plex Mono", monospace'; const w2 = cx2.measureText(line2).width;
-  return {title, line2, w: Math.max(w1, w2) + 26, h: 48};
-}
-const boxOf = cl => cl.flights.length === 1 ? chipSize(cl.flights[0]) : clusterText(cl);
-function drawCluster(cl) {
-  const g = cx2, c = COL[cl.side];
-  const {title, line2, w, h} = clusterText(cl), x = cl.x, y = cl.y, sel = st.sel && st.sel.kind === 'cluster' && st.sel.key === cl.key;
-  rr(g, x - w / 2, y - h / 2, w, h, 10); g.fillStyle = 'rgba(10,17,27,.92)'; g.fill();
-  g.fillStyle = hex2rgba(c, sel ? .34 : .2); g.fill(); g.lineWidth = 2; g.strokeStyle = c; g.stroke();
-  g.fillStyle = c; g.textAlign = 'center';
-  g.font = '600 14px "IBM Plex Sans", sans-serif'; g.fillText(title, x, y - 4);
-  g.font = '13px "IBM Plex Mono", monospace'; g.fillStyle = hex2rgba(c, .85); g.fillText(line2, x, y + 14);
-  counts.groups++;
-  hits.push({kind: 'cluster', x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2, ref: cl});
+// shapes never hide each other: any that overlap push apart, and each eases back toward where its flight really is
+function spread(ms) {
+  for (let it = 0; it < 6; it++) {
+    ms.forEach(m => { m.px += (m.x - m.px) * 0.12; m.py += (m.y - m.py) * 0.12; });
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+      const a = ms[i], b = ms[j], need = a.r + b.r + 6;
+      let dx = b.px - a.px, dy = b.py - a.py, d = Math.hypot(dx, dy);
+      if (d >= need) continue;
+      if (d < 0.01) { const t = (a.f.id * 7 + b.f.id) * 2.39996; dx = Math.cos(t); dy = Math.sin(t); d = 1; }   // exactly on top: part them at a fixed angle
+      const p = (need - d) / 2 / d;
+      a.px -= dx * p; a.py -= dy * p; b.px += dx * p; b.py += dy * p;
+    }
+  }
+  ms.forEach(m => m.f.off = [m.px - m.x, m.py - m.y]);
 }
 
 function render() {
-  hits = []; drawn = []; counts = {groups: 0, icons: 0, art: 0, msl: 0};
+  hits = []; drawn = []; counts = {shapes: 0, art: 0, msl: 0};
   cx2.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawMap();
   const g = cx2, labels = [], sg = selGroup();
@@ -1935,18 +1992,17 @@ function render() {
     AIR.forEach(a => { const [x, y] = toS(a.x, a.y); g.fillStyle = COL[a.flight.side]; g.fillText(SHORT[a.type], x + 6, y + 14); });
     drawMissiles(labels, free); hits.reverse(); return;
   }
-  // which flights are close enough to draw in full, which become icons
-  const chips = [];
-  const fanIds = st.fan ? new Set(st.fan.ids) : null;
+  // which flights are close enough to draw in full; the rest become shapes
+  const marks = [];
   FLIGHTS.forEach(f => {
     if (!f.n) return;
     const px = tinfo(f.type).disp * view.z, [x, y] = toS(f.cx, f.cy);
     if (px >= st.thr) {
-      f.air.forEach(a => drawAir(a, px));
+      f.air.forEach(a => drawAir(a, px)); f.off = null;
       f.lab = {x, y: y - (f.r * view.z + px * 0.6 + 6)};
-    } else if (!(fanIds && fanIds.has(f.id))) {
-      chips.push({f, x, y, n: 1});
-    }
+    } else if (x > -80 && y > -80 && x < W + 80 && y < H + 80) {
+      const o = f.off || [0, 0]; marks.push({f, x, y, r: shapeR(f.type), px: x + o[0], py: y + o[1]});
+    } else f.off = null;
   });
   // flight labels: one per flight, most important first, never on top of each other
   g.font = '500 12px "IBM Plex Mono", monospace'; g.textAlign = 'center';
@@ -1962,45 +2018,7 @@ function render() {
         g.beginPath(); g.arc(cx, cy, f.r * view.z + tinfo(f.type).disp * view.z * 0.7 + 6, 0, 7); g.stroke(); g.setLineDash([]);
       }
     });
-  // icons that crowd each other merge into one marker per side; sides never merge with each other
-  let cls = chips.map(c => ({side: c.f.side, x: c.x, y: c.y, flights: [c.f]}));
-  // a group small enough on screen becomes one marker outright
-  GROUPS.forEach(g => {
-    const mine = cls.filter(c => c.flights[0].group === g);
-    if (mine.length < 2) return;
-    const xs = mine.map(c => c.x), ys = mine.map(c => c.y);
-    const lim = 0.45 * Math.min(W, H);
-    if (Math.max(...xs) - Math.min(...xs) > lim || Math.max(...ys) - Math.min(...ys) > lim) return;
-    const one = {side: g.side, x: xs.reduce((a, b) => a + b) / xs.length, y: ys.reduce((a, b) => a + b) / ys.length, flights: mine.flatMap(c => c.flights)};
-    cls = cls.filter(c => !mine.includes(c)).concat(one);
-  });
-  for (let pass = 0; pass < 12; pass++) {
-    let merged = false;
-    for (let i = 0; i < cls.length; i++) for (let j = i + 1; j < cls.length; j++) {
-      const a = cls[i], b = cls[j];
-      if (!a || !b || a.side !== b.side) continue;
-      const ba = boxOf(a), bb = boxOf(b);
-      const one = a.flights.concat(b.flights).every(f => f.group === a.flights[0].group);
-      const gap = one ? 44 : 10;                     // markers of one group keep a wider berth, so a group closes up early
-      if (Math.abs(a.x - b.x) > (ba.w + bb.w) / 2 + gap || Math.abs(a.y - b.y) > (ba.h + bb.h) / 2 + gap) continue;
-      const na = a.flights.length, nb = b.flights.length;
-      a.x = (a.x * na + b.x * nb) / (na + nb); a.y = (a.y * na + b.y * nb) / (na + nb);
-      a.flights = a.flights.concat(b.flights); cls[j] = null; merged = true;
-    }
-    cls = cls.filter(Boolean); if (!merged) break;
-  }
-  cls.forEach(cl => {
-    cl.key = cl.flights.map(f => f.id).sort((p, q) => p - q).join(',');
-    if (cl.x < -150 || cl.y < -40 || cl.x > W + 150 || cl.y > H + 40) return;
-    if (cl.flights.length === 1) drawChip(cl.flights[0], cl.x, cl.y); else drawCluster(cl);
-  });
-  // a fanned-out marker: its flights spread round its centre, each joined to where it really is
-  if (st.fan) {
-    const fl = st.fan.ids.map(i => FLIGHTS[i]).filter(f => f.n && tinfo(f.type).disp * view.z < st.thr);
-    const [fx, fy] = fl.length ? toS(fl.reduce((a, f) => a + f.cx, 0) / fl.length, fl.reduce((a, f) => a + f.cy, 0) / fl.length) : toS(st.fan.wx, st.fan.wy);
-    const R = Math.max(70, fl.length * 24);
-    fl.forEach((f, i) => { const a = -Math.PI / 2 + i / fl.length * Math.PI * 2; drawChip(f, fx + R * Math.cos(a), fy + R * Math.sin(a), true); });
-  }
+  spread(marks); marks.forEach(drawMark);
   drawMissiles(labels, free);
   hits.reverse();
 }
@@ -2008,37 +2026,54 @@ function render() {
 // ---- the info card
 const card = document.getElementById('card');
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[m]);
+const RCS = {VLO: 'Very small (stealth)', LO: 'Small (stealthy)', small: 'Small', reduced: 'Reduced', normal: 'Normal', large: 'Large', huge: 'Huge'};
+const wname = w => (F.weapons[w] && F.weapons[w].name) || w;
 function showCard() {
   const s = st.sel;
   if (!s) { card.hidden = true; return; }
   card.hidden = false;
-  if (s.kind === 'flight') {
-    const f = s.ref;
-    card.innerHTML = `<h2 style="color:${COL[f.side]}">Flight ${f.num} · ${esc(flightName(f))}</h2>
-      <p class="sub">${esc(f.task || ROLE[f.type])} · ${esc(ROLE[f.type])} · ${esc(f.group.name)}${f.ship && f.air[0] ? ` · ${f.air[0].hits} hits left · ${f.air[0].sam} ${MDEF[SAM[f.type][0]].nm}` : ''}</p>
-      ${ordersHtml(f.group)}
-      <div class="row"><button id="goF">Zoom to flight</button>${followBtn(f.group)}<button id="clr">Close</button></div>`;
-    card.querySelector('#goF').onclick = () => { goal.cx = f.cx; goal.cy = f.cy; goal.z = Math.min(zMax, st.thr / tinfo(f.type).disp * 2.2); };
-  } else {
-    const cl = s.ref, [n, nf, list] = tallyHtml(cl);
-    card.innerHTML = `<h2 style="color:${COL[cl.side]}"><span id="cardHead">${esc(cl.flights[0].group.name)} · ${n} aircraft</span></h2>
-      <p class="sub"><span id="cardSub">${nf} flights</span> · ${esc(SIDE[cl.side])}</p>
-      <ul id="cardList">${list}</ul>
-      ${ordersHtml(cl.flights[0].group)}
-      <div class="row">${followBtn(cl.flights[0].group)}<button id="clr">Close</button></div>`;
-  }
+  const f = s.ref, g = f.group, u = F.byId(f.type) || {}, gm = u.game || {}, kind = KIND_OF[f.type], drone = DRONE.has(f.type), mine = f.side === st.you;
+  const rows = [];
+  if (gm.spd) rows.push(['Top speed', gm.spd + ' kt']);
+  if (gm.cruise) rows.push(['Cruise', gm.cruise + ' kt']);
+  if (gm.radius) rows.push(['Combat radius', gm.radius.toLocaleString() + ' nm']); else if (gm.endurance) rows.push(['Endurance', gm.endurance]); else if (gm.range) rows.push(['Range', gm.range]);
+  if (gm.ceil) rows.push(['Ceiling', gm.ceil.toLocaleString() + ' ft']);
+  if (gm.radar) rows.push(['Radar', gm.radar + ' nm']);
+  if (gm.sonar) rows.push(['Sonar', typeof gm.sonar === 'number' ? gm.sonar + ' nm' : gm.sonar]);
+  if (gm.rcs) rows.push(['Radar return', RCS[gm.rcs] || gm.rcs]);
+  if (gm.hits) rows.push(['Hits to kill', gm.hits]);
+  if (u.dims) rows.push(['Size', u.dims.len + ' m long, ' + (u.dims.span ? u.dims.span + ' m span' : u.dims.beam + ' m beam')]);
+  const load = (u.load || []).map(([w, n]) => n + ' × ' + wname(w)).concat(u.gun ? ['gun: ' + u.gun] : []).join(' · ');
+  const carry = u.carry ? [].concat(u.carry.fighters || [], u.carry.drones || []).map(([id, n, where]) => n + ' × ' + (SHORT[id] || id) + ', ' + where).join(' · ') : '';
+  const abil = (u.abil || []).map(([, name, what]) => `<li><b>${esc(name)}.</b> ${esc(what)}</li>`).join('');
+  const what = f.ship ? (f.n > 1 ? 'Group of ' + f.n : 'Single ship') : f.n > 1 ? 'Flight of ' + f.n : 'Single aircraft';
+  const keep = card.dataset.f === String(f.id) ? card.scrollTop : 0;   // the same card redrawn keeps its place
+  card.innerHTML = `<div class="ihead"><span id="cShape"></span><div><h2 style="color:${COL[f.side]}">${esc(u.name || SHORT[f.type])}</h2>
+      <p class="sub">${esc(KINDS[kind])}${drone ? ' · drone, no crew' : ''} · ${esc(SIDE[f.side])}</p></div></div>
+    <canvas id="cArt" class="art" aria-hidden="true"></canvas>
+    <p class="full">${esc(u.full || '')}</p>
+    <p class="hint">${esc([u.cls, u.nation].filter(Boolean).join(' · '))}${u.status ? '<br>' + esc(u.status) : ''}</p>
+    <p class="task"><b>${what}</b> · ${esc(f.task || ROLE[f.type])} · ${esc(g.name)}</p>
+    <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>
+    ${load ? `<p class="lbl">Weapons</p><p class="mono">${esc(load)}</p>` : ''}
+    ${carry ? `<p class="lbl">Carries</p><p class="mono">${esc(carry)}</p>` : ''}
+    ${abil ? `<p class="lbl">What it does</p><ul class="abil">${abil}</ul>` : ''}
+    ${mine ? ordersHtml(g) : `<p class="hint">Not yours: you can see it, but you can't give it orders.</p>`}
+    <div class="row" style="margin-top:8px"><button id="goF">Zoom in</button>${mine ? followBtn(g) : ''}<button id="clr">Close</button></div>`;
+  card.dataset.f = f.id; card.scrollTop = keep;
+  card.querySelector('#cShape').append(shapeCanvas(kind, COL[f.side], drone, 34, 30, shapeR(f.type) + 1));
+  const ac = card.querySelector('#cArt'), r = ac.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);   // its drawing, nose to the right
+  ac.width = r.width * d; ac.height = r.height * d;
+  const A = F.art[f.type], L = A.L || (u.dims && u.dims.len) || 20, Sp = A.span || (u.dims && (u.dims.span || u.dims.beam)) || L / 2;
+  const cg = ac.getContext('2d'); cg.setTransform(d, 0, 0, d, r.width / 2 * d, r.height / 2 * d);
+  F.draw(cg, f.type, {ppm: Math.min((r.width - 24) / L, (r.height - 14) / Sp), color: COL[f.side]});
+  card.querySelector('#goF').onclick = () => { goal.cx = f.cx; goal.cy = f.cy; goal.z = Math.min(zMax, st.thr / tinfo(f.type).disp * 2.2); };
   card.querySelector('#clr').onclick = () => { st.sel = null; st.fan = null; showCard(); };
   const fb = card.querySelector('#follow');
   if (fb) fb.onclick = () => { const g = selGroup(); st.follow = st.follow === g ? null : g; showCard(); };
   const fu = card.querySelector('#formUp'), rc = card.querySelector('#recover');
   if (fu) fu.onclick = () => { formUp(selGroup()); st.fan = null; showCard(); };
   if (rc) rc.onclick = () => { recoverWings(selGroup()); st.fan = null; showCard(); };
-}
-function tallyHtml(cl) {                    // an air group with wings counts everything flying in it, not just the marker
-  const g = cl.flights[0].group, fl = wingTotal(g) ? g.fl.filter(f => f.n) : cl.flights, tally = {};
-  fl.forEach(f => tally[f.type] = (tally[f.type] || 0) + f.n);
-  return [fl.reduce((a, f) => a + f.n, 0), fl.length,
-    Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([t, k]) => `<li><span>${esc(SHORT[t])}</span><span>${esc(ROLE[t])} · ${k}</span></li>`).join('')];
 }
 function wingHtml(g) {
   if (!wingTotal(g)) return '';
@@ -2060,23 +2095,10 @@ function tap(x, y) {
   const h = hits.find(h => h.kind === 'air' ? Math.hypot(h.x - x, h.y - y) <= h.r : x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
   if (!h) {
     const g = selGroup();
-    if (g) { const [wx, wy] = toW(x, y); order(g, wx, wy); return; }
-    st.sel = null; st.fan = null; showCard(); return;
+    if (g && g.side === st.you) { const [wx, wy] = toW(x, y); order(g, wx, wy); return; }
+    st.sel = null; showCard(); return;
   }
-  if (h.kind === 'cluster') {
-    const cl = h.ref;
-    st.sel = {kind: 'cluster', key: cl.key, ref: cl};
-    if (cl.flights.length <= 8) {                  // a small marker fans out where it is
-      const [wx, wy] = toW(cl.x, cl.y); st.fan = {ids: cl.flights.map(f => f.id), wx, wy, z: view.z};
-    } else {                                       // a big one zooms in until its flights come apart
-      const xs = cl.flights.map(f => f.cx), ys = cl.flights.map(f => f.cy);
-      const bw = Math.max(...xs) - Math.min(...xs) + 20, bh = Math.max(...ys) - Math.min(...ys) + 20;
-      goal.cx = (Math.max(...xs) + Math.min(...xs)) / 2; goal.cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-      goal.z = Math.min(zMax, Math.min(W / bw, H / bh) * 0.75); st.fan = null;
-    }
-  } else {
-    st.sel = {kind: 'flight', ref: h.ref};
-  }
+  st.sel = {kind: 'flight', ref: h.ref};
   showCard();
 }
 const ptrs = new Map(); let drag = null, lastTap = 0, lastTapXY = [0, 0], pinch = null;
@@ -2111,7 +2133,7 @@ const up = e => {
   if (ptrs.size === 0) drag = null;
 };
 cv.addEventListener('contextmenu', e => {
-  e.preventDefault(); const g = selGroup(); if (g) { const [wx, wy] = toW(e.clientX, e.clientY); order(g, wx, wy); }
+  e.preventDefault(); const g = selGroup(); if (g && g.side === st.you) { const [wx, wy] = toW(e.clientX, e.clientY); order(g, wx, wy); }
 });
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY, true); }, {passive: false});
@@ -2133,9 +2155,18 @@ document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => FIRE[b.dataset.f]());
 document.querySelectorAll('[data-you]').forEach(b => b.onclick = () => {
-  st.you = b.dataset.you; document.querySelectorAll('[data-you]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  st.you = b.dataset.you; document.querySelectorAll('[data-you]').forEach(x => x.setAttribute('aria-pressed', x === b)); showCard();
 });
 document.getElementById('reset').onclick = () => location.reload();
+{
+  const kg = document.getElementById('keyGrid'), kb = document.getElementById('keyBtn');
+  Object.keys(KINDS).concat(['drone', 'unknown']).forEach(k => {
+    const row = document.createElement('div'); row.className = 'k';
+    row.append(k === 'drone' ? shapeCanvas('fighter', '#DDE6F0', true, 28, 22, 7) : shapeCanvas(k, '#DDE6F0', false, 28, 22, k === 'carrier' ? 8.5 : k === 'unknown' ? 8 : 7));
+    row.append(k === 'drone' ? 'Hollow: a drone' : k === 'unknown' ? 'Unknown' : KINDS[k]); kg.append(row);
+  });
+  kb.onclick = () => { kg.hidden = !kg.hidden; kb.textContent = kg.hidden ? 'Show' : 'Hide'; kb.setAttribute('aria-expanded', !kg.hidden); };
+}
 const sz = document.getElementById('size'), szOut = document.getElementById('sizeOut');
 sz.oninput = () => { st.size = +sz.value; szOut.textContent = '×' + st.size.toFixed(1); layout(); st.fan = null; resize(); };
 
@@ -2150,13 +2181,8 @@ function frame(now) {
   if (st.follow) { goal.cx = st.follow.cx; goal.cy = st.follow.cy; }
   step(dt); stepMissiles(st.paused ? 0 : dt * st.speed); render();
   const ws = document.getElementById('wingState'); if (ws && selGroup()) ws.textContent = wingState(selGroup());
-  if (ws && st.sel && st.sel.kind !== 'flight') {
-    const [n, nf, list] = tallyHtml(st.sel.ref), h = document.getElementById('cardHead');
-    if (h) { h.textContent = `${st.sel.ref.flights[0].group.name} · ${n} aircraft`; document.getElementById('cardSub').textContent = `${nf} flights`;
-      const ul = document.getElementById('cardList'); if (ul.innerHTML !== list) ul.innerHTML = list; }
-  }
   cnt.textContent = st.old ? 'Old way: ' + counts.art + ' drawings, every one labelled'
-    : `×${(view.z / zFit).toFixed(1)} · ${counts.groups} group · ${counts.icons} icons · ${counts.art} drawings · ${counts.msl} missiles`;
+    : `×${(view.z / zFit).toFixed(1)} · ${counts.shapes} shapes · ${counts.art} drawings · ${counts.msl} missiles`;
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { resize(); });

@@ -8,34 +8,43 @@ stand-in values into the game (see below).
 
 ## `air-and-missile-zoom-demo.html`
 
-One self-contained page: open it in a browser. A Grey CL-1201 strike group south of Guam, a Grey ship group, and small
-Blue and Red groups, on a Marianas map.
+One self-contained page: open it in a browser. A Grey CL-1201 strike group south of Guam, a Grey ship group and a Grey
+EA-6B pair, and small Blue and Red groups, on a Marianas map.
 
 What it shows:
 
-- **Three zoom levels:** true-size drawings close in (×2.8 bigger than life), fixed-size flight icons with a
-  silhouette and count below 10 px, and one marker per group when the group is small on screen. Sides never merge.
+- **Two zoom levels:** true-size drawings close in (×2.8 bigger than life), and below 10 px one shape per flight for
+  its kind of aircraft, hollow for drones, with a count and a heading line. Nothing merges: crowded shapes step apart,
+  with a line back to where each flight really is.
+- **Intel cards:** tap any shape or drawing for its card, built from the pack's record for that type. Your own units'
+  cards hold their orders; an enemy's card has none.
+- **The shape key,** bottom left, including the unknown shape.
 - **The air group's formation:** every slot from the outline's table, kept through turns, with the 1.4× spread.
-- **Wings aboard their motherships:** the fighters and drones start aboard; the group's card has **Fly in formation**
-  and **Recover wings**.
+- **Wings aboard their motherships:** the fighters and drones start aboard; any of the group's cards has
+  **Fly in formation** and **Recover wings**.
 - **Missiles at every zoom:** true-size drawings, marks by type, 30-second trails, merged salvos with counts, dashed
   lines with time to impact for your own salvos, and the inbound ring and announcer line for salvos at you.
-- **Orders:** tap a group, then tap the sea to send it there; Follow; time at ×1 to ×60.
+- **Orders:** tap one of your units, then tap the sea to send its group there; Follow; time at ×1 to ×60.
 
 Where to look (search for the names; the page's own script is the one after the pack's):
 
 | What | Names |
 | --- | --- |
-| Zoom levels, icon threshold and drawing size | `st.thr`, `tinfo`, `sprite`, `drawAir`, `drawChip`, `drawCluster`, `render` |
-| Merging icons and collapsing a group | `boxOf`, `clusterText`, the clustering in `render` |
+| Zoom level, threshold and drawing size | `st.thr`, `st.size`, `tinfo`, `sprite`, `drawAir`, `render` |
+| Shapes | `KINDS`, `KIND_OF`, `DRONE`, `UNKNOWN`, `shapeR`, `shapePath`, `drawShape`, `shapeCanvas` |
+| Shapes stepping apart, counts and heading lines | `spread`, `drawMark` |
+| Intel cards and the shape key | `showCard`, `RCS`, `wname`, the `keyGrid` block |
 | Formation slots | `FINGER`, `VIC`, `at`, `flip`, `FORM`, `layout`, and the slot loop in `step` |
 | Wings and their motherships | `DRONES`, `CL`, `stow`, `unstow`, `QUEUE`, `formUp`, `recoverWings`, `newHome`, `wingState` |
 | Missiles | `MSLS`, `MDEF`, `launch`, `stepMissiles`, `drawMissiles`, `glyph`, `salvo`; Falcon Sweep's `MSL` and `drawMsl`, copied in |
-| Orders and the card | `order`, `steer`, `fly`, `showCard`, `ordersHtml`, `tap` |
+| Orders | `order`, `steer`, `fly`, `ordersHtml`, `tap` |
 
 Stand-ins that are **not** game rules:
 
-- Fog of war is off, so every missile shows. In the game a side sees an enemy missile only while its sensors hold it.
+- Fog of war is off, so every aircraft and missile shows, every card is complete, and the unknown shape appears only in
+  the key. In the game, what your sensors haven't identified shows as unknown (the outline says how).
+- `KIND_OF` and `DRONE` are written out by hand for the demo's types. In the game, take each type's kind from its role
+  in `TYPE` and the pack, as the outline's shape table says.
 - Ships shoot down missiles within 90 km and lasers within 20 km, and missiles fly straight: placeholders for the game's
   own `SHIP_AD`, `WPN` and missile flight.
 - Joining speeds (`WING_V`), hit counts (`HITS`) and the 450-knot group speed: use the game's `TYPE` and pack values.
