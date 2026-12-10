@@ -105,7 +105,7 @@ A group of a hundred aircraft stays readable from the whole theatre down to a si
 - **Two levels.** Close in, every aircraft is its own drawing. Further out, each flight is one shape that says what kind of aircraft it is. Aircraft never merge into group markers. Drawings and shapes are in the side's colour.
 - **Drawing size ×2.8.** A drawing's longest side on the map is 2.1 km × √(the aircraft's longest dimension in metres ÷ 18): about 2.2 km for a fighter, 4.4 km for an A380 and 9.1 km for the CL-1201. Big aircraft stay bigger than fighters without covering the map.
 - **Shapes below 10 px.** A flight turns into its shape when its drawings would be smaller than 10 pixels on screen, so the flying carriers keep their drawings long after the fighters have become shapes.
-- **One shape for each kind of aircraft,** the same for every side. Where a type fits two kinds, the narrower one wins: the J-16D and EA-18G are jammers, not fighters.
+- **One shape for each kind of aircraft,** the same for every side. Ships, land units and sites have their own markers (see below). Where a type fits two kinds, the narrower one wins: the J-16D and EA-18G are jammers, not fighters.
 
   | Shape | Kind | For example |
   | --- | --- | --- |
@@ -119,7 +119,6 @@ A group of a hundred aircraft stays readable from the whole theatre down to a si
   | Pentagon | Maritime patrol | P-8A, KQ-200 |
   | Eye | Reconnaissance | WZ-7 |
   | Cross | Helicopter | MH-60R, Ka-29 |
-  | Hull | Ship | Every surface ship |
   | Dashed ring with a question mark | Unknown | Any enemy not yet identified (see below) |
 
 - **Hollow means a drone.** A drone has its kind's shape, drawn hollow: the X-47B is a hollow square, the GJ-11, FQ-42A and FQ-44A are hollow triangles, and the WZ-7 is a hollow eye.
@@ -133,9 +132,45 @@ A group of a hundred aircraft stays readable from the whole theatre down to a si
   - a fighter identifies every contact within its own radar range (every type with the fighter shape, drones included);
   - any other sensor, such as a ship's or a ground radar, identifies a contact once it holds it within half its detection range.
 
-  A contact stays identified while any of your sensors holds it. If you lose it, it leaves a last-seen marker, and once found again it must be identified again.
+  A contact keeps its identity while any of your sensors holds it, and for 4 game minutes after you lose it, the life of its last-seen marker: found again in that time, it is still identified. Found later, it is unknown and must be identified again. This is how real air-defence tracks work: the identity belongs to the track, and a contact that comes back after its track was dropped is a new, unknown one.
+- **Last-seen markers.** A contact you lose leaves its own shape, dashed and fading over those 4 minutes, or the unknown ring if it was never identified. Falcon Sweep's old marker, a dashed ring, would look too much like the unknown shape.
 - **Labels.** Among the drawings, one label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
 - **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
+
+### Ship, land and site markers
+
+Ships, submarines, land units and sites follow the aircraft rules: drawn close in where they have a drawing, a marker below 10 px, in their side's colour, never merged, an intel card on a tap, and the unknown ring until identified. Markers stay upright. Ships and submarines get a heading line, as aircraft do; land units and sites get none, since only troops move.
+
+**Ships and submarines** share one hull, seen side-on with the bow to the right. Its length and what stands on its deck say the type, and bigger ships have longer markers. Hollow means uncrewed, as it does for drones.
+
+| Marker | Type | For example |
+| --- | --- | --- |
+| Long hull under a flight deck that overhangs both ends, with an island | Aircraft carrier | Nimitz class, Fujian, Shandong, Liaoning, the Ulyanovsks, Habakkuk, Izumo, Kaga |
+| Hull with two deckhouses and a mast | Cruiser | Ticonderoga, Type 055, Anchar |
+| Shorter hull with one deckhouse and a mast | Destroyer | Burke class, Type 052D, Japan's Aegis destroyers, Kee Lung |
+| Short hull with a small deckhouse | Frigate | Type 054A, Cheng Kung |
+| Small wedge of a hull | Fast attack craft | Taiwan's fast attack missile boats |
+| Boxy hull with a full-length superstructure and a stern ramp | Amphibious ship | Type 075, the LPDs and LSTs, the RO-RO ferries |
+| Low hull with a row of missile cells | Arsenal ship | The Grey Team's arsenal ships |
+| Hull carrying the tanker's drop | Supply ship | The John Lewis-class oiler |
+| Hull with a snowflake | Icebreaker | Arktika, Sibir |
+| Hull below a dashed waterline, only the sail above it | Submarine | Virginia, Type 093, Type 039A, K-278 |
+
+**Land units** sit in a rectangle frame, as land units do on NATO map symbols, so they never look like aircraft. A missile battery shows the mark of the missiles it fires (see "Seeing missiles at every zoom").
+
+| Mark in the frame | Unit | For example |
+| --- | --- | --- |
+| Dart | Air defence battery | Patriot, Sky Bow, HQ-9B |
+| Broad arrow | Anti-ship missile battery | Taiwan's HF-2 and HF-3 coastal batteries |
+| Diamond with a dot | Ballistic missile battery | DF-21D, DF-26 |
+| Three slanted rockets | Rocket artillery | HIMARS |
+| Hollow triangle | Drone launch team | Taiwan's one-way attack drone teams |
+| Dot with radar waves | Radar site | The Leshan radar, Taiwan's coastal radars |
+| Ring with a dot | Point defence | Land-based Phalanx, Sea Oryx |
+| Cross from corner to corner | Troops ashore | The landing force's marines |
+| Flag | Headquarters | The Rocket Force forward headquarters at Anadyr |
+
+**Sites** sit in a round frame, in the colour of the side that holds them, or off-white while nobody does: a runway for an airfield, an anchor for a port or anchorage, a crate for a depot, and radar waves for a radar station.
 
 ### Seeing missiles at every zoom
 
