@@ -110,6 +110,18 @@ A group of a hundred aircraft stays readable from the whole theatre down to a si
 - **Labels.** One label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
 - **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
 
+### Seeing missiles at every zoom
+
+Missiles follow the same idea as aircraft: a true drawing close in, a fixed-size mark further out, and one mark for a whole salvo across the theatre.
+
+- **Close in.** A missile is drawn at true size from Falcon Sweep's missile drawings while it is at least 6 px long, in its side's colour.
+- **Further out.** Below 6 px it becomes a fixed-size mark, still in its side's colour, whose shape says what it is: a dart for air-to-air and surface-to-air missiles, a broad arrow for anti-ship and land-attack missiles, and a diamond with a dot for ballistic missiles.
+- **Trails.** Every missile leaves a trail of its last 30 seconds that fades behind it, so a salvo shows where it came from at any zoom.
+- **Salvos.** Missiles of one salvo within 18 px of each other merge into one mark with a count, such as "8 × Harpoon".
+- **Your own salvos.** A dashed line runs from each of your salvos to its target, labelled with the time to impact.
+- **Missiles coming at you.** The target gets a pulsing white ring, and the announcer says what is coming and when: "Inbound: 6 × YJ-21 · 2:40".
+- **Fog of war.** You see an enemy missile only while your own sensors hold it. The demo turns fog off, so every missile shows there.
+
 ### Orders
 
 - **Groups, not single jets.** You command a flight of 2–4 jets, a squadron, a ship group (the carrier group still moves as one) or a battery.
@@ -134,6 +146,17 @@ A CL-1201 strike group (1 CL-1201, 4 An-225s and 8 A380s, 99 aircraft with their
 | Close escort | 24 F-20, 2 with each An-225 and A380 | On the carrier's outboard side: (2.2, −0.6) and (3.1, −1.6) from it, mirrored on the left |
 
 The drones fly first because they are stealthy and expendable: they find the enemy and draw the first shots before anything crewed is seen. The YF-23s sit just behind them, ready to push out at whatever the drones find. The Su-47s hold the open sides and the tail, where the slow carriers are easiest to reach, and every An-225 and A380 keeps its own two F-20s. The CL-1201 has no F-20s of its own: its wing is the YF-23s and Su-47s. The other two CL-1201 strike groups have the same make-up, so they fly the same formation unless the designer decides otherwise.
+
+#### The wings, and flying in formation
+
+Each flying carrier carries its own wing, the way a carrier strike group's carrier does, as the pack already sets out: the CL-1201 carries 11 YF-23s and 11 Su-47s on its hooks; each An-225 carries 2 F-20s in its hold and 6 X-47Bs on its back; each A380 carries 2 F-20s and 2 X-47Bs.
+
+- **Aboard at the start.** A CL-1201 strike group starts a level with its fighters and drones aboard, so only the 13 flying carriers show.
+- **Fly in formation.** Selecting the group shows a Fly in formation button. Pressing it launches every wing into its slot in the formation above: drones first, then fighters, one aircraft every 10 seconds from each mothership. Each aircraft flies to its slot and keeps it from then on, through every turn the group makes.
+- **Who flies where.** The CL-1201's YF-23s fly the high cover, and its Su-47s fly the flank barriers and the rear guard. Each An-225 and A380 keeps its own two F-20s as its close escort. The left arm of the drone V is flown by the drones of the left-hand motherships, from the inside out: the inner An-225's six, the outer An-225's six, two from each A380 of the left A380 V, and two from the left A380 of the pair behind. The right arm is flown the same way from the right.
+- **Recover wings.** A second button sends every fighter and drone back to its own mothership to go aboard, and cancels any launches not yet made.
+- **Losses.** A mothership shot down takes whatever is aboard with it, and the announcer says how many. An aircraft heading home to a mothership that has been lost goes aboard another flying carrier of the group.
+- **Firing.** Fighters and drones aboard cannot fire. Ordering a salvo from them tells you to launch them first.
 
 ### Sorties replace the factory
 
