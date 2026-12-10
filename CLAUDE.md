@@ -14,6 +14,7 @@ in it looks unworkable, stop and ask the designer (the user), proposing a fix, r
 | `src/pack/*.js` | The unit pack: units, drawings, weapons, orders of battle and strength ratings, on the global `FORCES` | The designer's data. Inline it; don't hand-edit it (see "The unit pack") |
 | `src/drawings/falcon-sweep-island-drawings.js` | Drawings of Taiwan's radars and point defences (Leshan, the Sky Bow radar, land-based Phalanx and Sea Oryx), written against the game's own drawing helpers | Paste into the game script when Taiwan's ground units are built |
 | `docs/divide-and-conquer-outline.md` | The whole design: sides, forces, 36 levels, objectives, rules, code changes, build plan | Source of truth |
+| `docs/demos/` | Approved prototypes: aircraft shapes and missiles at every zoom, intel cards, and the Grey air group's formation with its wings launching and recovering. Its README says where things are | Reference for how to build those outline rules; the outline still decides. Don't edit |
 | `docs/falcon-sweep-handoff.md` | How the original game is built, its working rules and known weaknesses | Read §3, §6, §7 and §9 before Phase 0 |
 | `docs/plans/phase-N.md` | Your plan for each phase | Write it before editing; the designer approves it |
 | `docs/progress.md` | What is done, what is next, open questions, gotchas | Update it at the end of every session |
@@ -91,8 +92,9 @@ Load order; each file layers onto the global `FORCES`:
 7. `forces-alaska.js`: the `b-alaska` group (Elmendorf, Eielson, the 168th Wing). It is marked `offBudget`, and the file wraps `FORCES.oobStrength` so off-budget groups stay out of the budget and are reported separately as `.offBudget`
 8. `forces-wz7.js`: the WZ-7 Xianglong, Red's high-altitude reconnaissance drone, its drawing and the roster row it fills in
 9. `forces-icebreaker.js`: the Arktika class (Project 22220), the two unarmed Russian icebreakers of the final battle, their drawing, and the off-budget `r-icebreakers` group (Arktika and Sibir). Its `game.iceSpd` is the speed while cutting a lane
+10. `forces-oiler.js`: the John Lewis-class fleet oiler, Blue's supply ship, one in each carrier strike group with `pts: 0`, so the budgets don't change. Its drawing is a constructed placeholder until there is a plan view to trace
 
-- **Inlining.** Put the nine files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
+- **Inlining.** Put the ten files into `divide-and-conquer.html` between marker comments, one block per file, with a script you write (`tools/inline-pack.mjs`) that refills each block from its file. Never hand-edit inside the markers; re-run the script whenever a pack file changes.
 - **Useful API:**
   - lookups: `FORCES.byId(id)`, `.units`, `.weapons`, `.art`;
   - drawing: `.draw()`, `.drawGame()`, `.drawCarrier()`, `.drawPlan()`;

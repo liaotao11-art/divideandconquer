@@ -1,6 +1,6 @@
 # Divide & Conquer: Indo-Pacific: Unit Reference
 
-Updated Dec 6, 2026. Every unit in the "Forces That Never Were" pack, who flies it in Divide & Conquer: Indo-Pacific, what it was in real life, and what it carries in the game. The data lives in the nine pack files, loaded in this order: `forces-units.js`, `forces-flying-carriers.js`, `forces-new-units.js`, `forces-grey-team.js`, `forces-balance.js`, `forces-railguns.js`, `forces-alaska.js`, `forces-wz7.js`, `forces-icebreaker.js`.
+Updated Dec 6, 2026. Every unit in the "Forces That Never Were" pack, who flies it in Divide & Conquer: Indo-Pacific, what it was in real life, and what it carries in the game. The data lives in the ten pack files, loaded in this order: `forces-units.js`, `forces-flying-carriers.js`, `forces-new-units.js`, `forces-grey-team.js`, `forces-balance.js`, `forces-railguns.js`, `forces-alaska.js`, `forces-wz7.js`, `forces-icebreaker.js`, `forces-oiler.js`.
 
 ## The three sides
 
@@ -55,6 +55,7 @@ Updated Dec 6, 2026. Every unit in the "Forces That Never Were" pack, who flies 
 | E-767 | Blue (Japan) | AWACS | none |
 | E-2D | Blue (Japan) | Radar plane | none |
 | WZ-7 Xianglong | Red | High-altitude reconnaissance drone: finds ships for the Rocket Force and the bombers | none |
+| John Lewis-class oiler | Blue | Fleet oiler, one in each carrier strike group; adds no strength points | crew-served guns only |
 | Arktika class (Project 22220) | Red (lent by Russia) | Nuclear icebreaker: cuts lanes through the Bering Strait's pack ice in the final battle | none; unarmed |
 
 The Ka-27PL is drawn but belongs to no side.

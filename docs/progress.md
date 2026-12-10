@@ -242,6 +242,7 @@
 - Saves keep a theatre's box, but `THEATRE_LAND` is in the file, not the save: rebuilding a theatre with `tools/theatre.mjs` changes its land for old saves too.
 - `levelStart` alone leaves the briefing up and the keyboard off; tests that press keys start a level with `levelGo(id)` and close its card with `objGateClose()`.
 - `foeList` returns the old single array when a side has only one foe, which is what keeps two-sided play bit-for-bit.
+- `forces-oiler.js` adds a John Lewis-class oiler to each `b-csg*` group with `pts: 0`. Its drawing is a constructed placeholder (marked in `traced`).
 - `forces-alaska.js` wraps `FORCES.oobStrength`. Groups marked `offBudget` stay out of fighters/support/ships/total and
   come back separately as `.offBudget`. The budgets are still Blue 1447, Red 1443, Grey 1447. `oobTotals` and
   `oobRoster` are rosters, not budgets, so they do count Alaska: ask them what a side owns, ask `oobStrength` what it spends.

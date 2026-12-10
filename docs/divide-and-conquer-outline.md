@@ -98,6 +98,92 @@ Battles stay real-time and are fought by flights and groups. You choose a flight
 - **Strict fog of war.** Every side sees only what its own radars, radar planes, ships, submarines and fighters see, and jamming shrinks that. A contact you lose leaves a fading last-seen marker, and Blue no longer sees Red's command decisions.
 - **The minimap is your radar picture.** Lose your radar planes and radars and it shrinks to what your own units can see. This stands in for C&C's radar going dark when the radar building dies.
 
+### Seeing aircraft at every zoom
+
+A group of a hundred aircraft stays readable from the whole theatre down to a single jet. The rules below were tried in the [zoom demo](https://claude.ai/artifact/PaJ5ptkNtBcWYAnBDYFR4R), and the numbers are the settings the designer picked there.
+
+- **Two levels.** Close in, every aircraft is its own drawing. Further out, each flight is one shape that says what kind of aircraft it is. Aircraft never merge into group markers. Drawings and shapes are in the side's colour.
+- **Drawing size ×2.8.** A drawing's longest side on the map is 2.1 km × √(the aircraft's longest dimension in metres ÷ 18): about 2.2 km for a fighter, 4.4 km for an A380 and 9.1 km for the CL-1201. Big aircraft stay bigger than fighters without covering the map.
+- **Shapes below 10 px.** A flight turns into its shape when its drawings would be smaller than 10 pixels on screen, so the flying carriers keep their drawings long after the fighters have become shapes.
+- **One shape for each kind of aircraft,** the same for every side. Ships, land units and sites have their own markers (see below). Where a type fits two kinds, the narrower one wins: the J-16D and EA-18G are jammers, not fighters.
+
+  | Shape | Kind | For example |
+  | --- | --- | --- |
+  | Triangle | Fighter | YF-23, J-20, F-35C, F-20 |
+  | Square | Strike aircraft | JH-7A, X-32, F-16XL |
+  | Wide bar | Bomber | H-6J, B-1B |
+  | Hexagon | Flying carrier | CL-1201, An-225, A380 |
+  | Disc with a bar through it | Radar plane | E-2D, KJ-500, KJ-600, E-767 |
+  | Bow tie | Jammer | EA-18G, J-16D, EA-6B |
+  | Drop | Tanker | KC-135, the F/A-18F tanker |
+  | Pentagon | Maritime patrol | P-8A, KQ-200 |
+  | Eye | Reconnaissance | WZ-7 |
+  | Cross | Helicopter | MH-60R, Ka-29 |
+  | Dashed ring with a question mark | Unknown | Any enemy not yet identified (see below) |
+
+- **Hollow means a drone.** A drone has its kind's shape, drawn hollow: the X-47B is a hollow square, the GJ-11, FQ-42A and FQ-44A are hollow triangles, and the WZ-7 is a hollow eye.
+- **What a shape shows.** A small number beside it gives how many aircraft are in the flight, and a short line out of it shows which way it is heading. The selected flight gets a white ring and its name.
+- **Nothing merges.** Shapes that would overlap step apart, each with a thin line back to a dot where its flight really is, and ease back once there is room.
+- **Intel cards.** Tapping a shape, or an aircraft drawn close in, opens its intel card: its drawing in the side's colour, its full name, country and status, its speed, combat radius, ceiling, radar range and radar return, its weapons, what it carries and what it does, and its flight's task and group. For your own units the card also holds the orders, and tapping the sea then sends its group there. An enemy's card has no orders.
+- **Shape key.** A key in a corner of the map lists every shape, and can be hidden.
+- **Unknown contacts.** An enemy that your sensors have found but not yet identified is a dashed ring with a question mark, in a neutral off-white rather than any side's colour, because you know neither what it is nor whose it is. Its card shows only where it is, its heading and its speed. Once identified, it takes its own shape and its side's colour.
+- **What identifies a contact.** Three things do, whichever comes first:
+  - a radar plane identifies every contact it holds, out to its full detection range;
+  - a fighter identifies every contact within its own radar range (every type with the fighter shape, drones included);
+  - any other sensor, such as a ship's or a ground radar, identifies a contact once it holds it within half its detection range.
+
+  A contact keeps its identity while any of your sensors holds it, and for 4 game minutes after you lose it, the life of its last-seen marker: found again in that time, it is still identified. Found later, it is unknown and must be identified again. This is how real air-defence tracks work: the identity belongs to the track, and a contact that comes back after its track was dropped is a new, unknown one.
+- **Last-seen markers.** A contact you lose leaves its own shape, dashed and fading over those 4 minutes, or the unknown ring if it was never identified. Falcon Sweep's old marker, a dashed ring, would look too much like the unknown shape.
+- **Labels.** Among the drawings, one label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
+- **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
+
+### Ship, land and site markers
+
+Ships, submarines, land units and sites follow the aircraft rules: drawn close in where they have a drawing, a marker below 10 px, in their side's colour, never merged, an intel card on a tap, and the unknown ring until identified. Markers stay upright. Ships and submarines get a heading line, as aircraft do; land units and sites get none, since only troops move.
+
+**Ships and submarines** share one hull, seen side-on with the bow to the right. Its length and what stands on its deck say the type, and bigger ships have longer markers. Hollow means uncrewed, as it does for drones.
+
+| Marker | Type | For example |
+| --- | --- | --- |
+| Long hull under a flight deck that overhangs both ends, with an island | Aircraft carrier | Nimitz class, Fujian, Shandong, Liaoning, the Ulyanovsks, Habakkuk, Izumo, Kaga |
+| Hull with two deckhouses and a mast | Cruiser | Ticonderoga, Type 055, Anchar |
+| Shorter hull with one deckhouse and a mast | Destroyer | Burke class, Type 052D, Japan's Aegis destroyers, Kee Lung |
+| Short hull with a small deckhouse | Frigate | Type 054A, Cheng Kung |
+| Small wedge of a hull | Fast attack craft | Taiwan's fast attack missile boats |
+| Boxy hull with a full-length superstructure and a stern ramp | Amphibious ship | Type 075, the LPDs and LSTs, the RO-RO ferries |
+| Low hull with a row of missile cells | Arsenal ship | The Grey Team's arsenal ships |
+| Hull carrying the tanker's drop | Supply ship | The John Lewis-class oiler |
+| Hull with a snowflake | Icebreaker | Arktika, Sibir |
+| Hull below a dashed waterline, only the sail above it | Submarine | Virginia, Type 093, Type 039A, K-278 |
+
+**Land units** sit in a rectangle frame, as land units do on NATO map symbols, so they never look like aircraft. A missile battery shows the mark of the missiles it fires (see "Seeing missiles at every zoom").
+
+| Mark in the frame | Unit | For example |
+| --- | --- | --- |
+| Dart | Air defence battery | Patriot, Sky Bow, HQ-9B |
+| Broad arrow | Anti-ship missile battery | Taiwan's HF-2 and HF-3 coastal batteries |
+| Diamond with a dot | Ballistic missile battery | DF-21D, DF-26 |
+| Three slanted rockets | Rocket artillery | HIMARS |
+| Hollow triangle | Drone launch team | Taiwan's one-way attack drone teams |
+| Dot with radar waves | Radar site | The Leshan radar, Taiwan's coastal radars |
+| Ring with a dot | Point defence | Land-based Phalanx, Sea Oryx |
+| Cross from corner to corner | Troops ashore | The landing force's marines |
+| Flag | Headquarters | The Rocket Force forward headquarters at Anadyr |
+
+**Sites** sit in a round frame, in the colour of the side that holds them, or off-white while nobody does: a runway for an airfield, an anchor for a port or anchorage, a crate for a depot, and radar waves for a radar station.
+
+### Seeing missiles at every zoom
+
+Missiles work like aircraft, a true drawing close in and a fixed-size mark further out, except that the missiles of one salvo do merge into one mark.
+
+- **Close in.** A missile is drawn at true size from Falcon Sweep's missile drawings while it is at least 6 px long, in its side's colour.
+- **Further out.** Below 6 px it becomes a fixed-size mark, still in its side's colour, whose shape says what it is: a dart for air-to-air and surface-to-air missiles, a broad arrow for anti-ship and land-attack missiles, and a diamond with a dot for ballistic missiles.
+- **Trails.** Every missile leaves a trail of its last 30 seconds that fades behind it, so a salvo shows where it came from at any zoom.
+- **Salvos.** Missiles of one salvo within 18 px of each other merge into one mark with a count, such as "8 × Harpoon".
+- **Your own salvos.** A dashed line runs from each of your salvos to its target, labelled with the time to impact.
+- **Missiles coming at you.** The target gets a pulsing white ring, and the announcer says what is coming and when: "Inbound: 6 × YJ-21 · 2:40".
+- **Fog of war.** You see an enemy missile only while your own sensors hold it. The demo turns fog off, so every missile shows there.
+
 ### Orders
 
 - **Groups, not single jets.** You command a flight of 2–4 jets, a squadron, a ship group (the carrier group still moves as one) or a battery.
@@ -105,6 +191,34 @@ Battles stay real-time and are fought by flights and groups. You choose a flight
 - **Fighters stay weapons free** and defend themselves, as now. They go home to rearm on their own: to base, carrier or tanker, or, for the Grey Team, to a ship or a flying carrier.
 - **Control groups.** Keys 1–9 on a computer and a row of group buttons on a tablet, plus box select, a hotkey for every order, "select all of this type" and "next idle unit".
 - **Tactical pause.** You can pause, look and give orders, which helps anyone running three-way battles. Speeds are 1×, 2× and 4×.
+
+### The Grey Team air group's formation
+
+A CL-1201 strike group (1 CL-1201, 4 An-225s and 8 A380s, 99 aircraft with their wings) flies as one formation. It moves and turns as one group, and every aircraft keeps its slot. Slots are in nautical miles from the CL-1201: across (+ is right of the heading) and ahead (+ is forward). On the map they are spread 1.4 times wider (see above).
+
+| Element | Aircraft | Slots (across, ahead) |
+|---|---|---|
+| Main V | CL-1201 and 4 An-225 | CL-1201 at (0, 0); An-225s at (±4, −4) and (±8, −8) |
+| A380 Vs | 3 A380 on each side | (±18, −6), (±22, −10), (±14, −10) |
+| A380 pair | 2 A380 | (±4, −16) |
+| Drone screen | 40 X-47B, 10 flights of 4 in a V | Flight leads at (±(2.5 + 4.5k), 17 − 3k) for k = 0 to 4; each flight a finger-four: the lead, then (−1, −1), (+1, −1), (+2, −2) from it, mirrored on the left arm |
+| High cover | 11 YF-23 | Finger-fours at (±7, 6); a vic of 3 at (0, 9): the lead, then (±1, −1) |
+| Flank barrier | 8 Su-47 | Finger-fours at (±30, −5) |
+| Rear guard | 3 Su-47 | A vic of 3 at (0, −23) |
+| Close escort | 24 F-20, 2 with each An-225 and A380 | On the carrier's outboard side: (2.2, −0.6) and (3.1, −1.6) from it, mirrored on the left |
+
+The drones fly first because they are stealthy and expendable: they find the enemy and draw the first shots before anything crewed is seen. The YF-23s sit just behind them, ready to push out at whatever the drones find. The Su-47s hold the open sides and the tail, where the slow carriers are easiest to reach, and every An-225 and A380 keeps its own two F-20s. The CL-1201 has no F-20s of its own: its wing is the YF-23s and Su-47s. The other two CL-1201 strike groups have the same make-up, so they fly the same formation unless the designer decides otherwise.
+
+#### The wings, and flying in formation
+
+Each flying carrier carries its own wing, the way a carrier strike group's carrier does, as the pack already sets out: the CL-1201 carries 11 YF-23s and 11 Su-47s on its hooks; each An-225 carries 2 F-20s in its hold and 6 X-47Bs on its back; each A380 carries 2 F-20s and 2 X-47Bs.
+
+- **Aboard at the start.** A CL-1201 strike group starts a level with its fighters and drones aboard, so only the 13 flying carriers show.
+- **Fly in formation.** The intel card of any aircraft in the group shows a Fly in formation button. Pressing it launches every wing into its slot in the formation above: drones first, then fighters, one aircraft every 10 seconds from each mothership. Each aircraft flies to its slot and keeps it from then on, through every turn the group makes.
+- **Who flies where.** The CL-1201's YF-23s fly the high cover, and its Su-47s fly the flank barriers and the rear guard. Each An-225 and A380 keeps its own two F-20s as its close escort. The left arm of the drone V is flown by the drones of the left-hand motherships, from the inside out: the inner An-225's six, the outer An-225's six, two from each A380 of the left A380 V, and two from the left A380 of the pair behind. The right arm is flown the same way from the right.
+- **Recover wings.** A second button sends every fighter and drone back to its own mothership to go aboard, and cancels any launches not yet made.
+- **Losses.** A mothership shot down takes whatever is aboard with it, and the announcer says how many. An aircraft heading home to a mothership that has been lost goes aboard another flying carrier of the group.
+- **Firing.** Fighters and drones aboard cannot fire. Ordering a salvo from them tells you to launch them first.
 
 ### Sorties replace the factory
 

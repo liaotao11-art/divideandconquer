@@ -11,5 +11,6 @@ All six files are here. They load in this order, each layering onto the global `
 7. `forces-alaska.js`
 8. `forces-wz7.js`
 9. `forces-icebreaker.js`
+10. `forces-oiler.js`
 
 `CLAUDE.md` says how they go into the game. The first four also live in the claude.ai Project "vibe coded games", in its `claude/` folder.
