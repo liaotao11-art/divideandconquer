@@ -127,7 +127,13 @@ A group of a hundred aircraft stays readable from the whole theatre down to a si
 - **Nothing merges.** Shapes that would overlap step apart, each with a thin line back to a dot where its flight really is, and ease back once there is room.
 - **Intel cards.** Tapping a shape, or an aircraft drawn close in, opens its intel card: its drawing in the side's colour, its full name, country and status, its speed, combat radius, ceiling, radar range and radar return, its weapons, what it carries and what it does, and its flight's task and group. For your own units the card also holds the orders, and tapping the sea then sends its group there. An enemy's card has no orders.
 - **Shape key.** A key in a corner of the map lists every shape, and can be hidden.
-- **Unknown contacts.** An enemy that your sensors have found but not yet identified is a dashed ring with a question mark, in a neutral off-white rather than any side's colour, because you know neither what it is nor whose it is. Its card shows only where it is, its heading and its speed. Once identified, it takes its own shape and its side's colour. What identifies a contact is under "Assumptions to confirm".
+- **Unknown contacts.** An enemy that your sensors have found but not yet identified is a dashed ring with a question mark, in a neutral off-white rather than any side's colour, because you know neither what it is nor whose it is. Its card shows only where it is, its heading and its speed. Once identified, it takes its own shape and its side's colour.
+- **What identifies a contact.** Three things do, whichever comes first:
+  - a radar plane identifies every contact it holds, out to its full detection range;
+  - a fighter identifies every contact within its own radar range (every type with the fighter shape, drones included);
+  - any other sensor, such as a ship's or a ground radar, identifies a contact once it holds it within half its detection range.
+
+  A contact stays identified while any of your sensors holds it. If you lose it, it leaves a last-seen marker, and once found again it must be identified again.
 - **Labels.** Among the drawings, one label per flight, never one per aircraft. A label never covers another label or a drawing; the selected flight is labelled first, then the biggest aircraft.
 - **Room for the drawings.** Because the drawings are bigger than life, formation slots are spread 1.4 times wider than their real spacing, and groups holding in orbits keep their flights about 29 km apart, in orbits 7–10 km in radius.
 
@@ -661,7 +667,6 @@ Your answers of 2 and 3 December 2026, all now worked into this outline.
 - **Two levels move to the East China Sea.** With the final battle gone from it, Red's Carrier Killer and the Grey Team's Lights Out move there from Southern Japan. That keeps today's Kadena theatre in the campaigns.
 - **Railguns on two ship types.** I read "the ships" as Habakkuk (4 railguns) and the arsenal ships, whose two mounts I had read as 155 mm guns (2 each). The Ulyanovsks and Anchars could get them too.
 - **Strength ratings unchanged.** Habakkuk (20) and the arsenal ship (12) already rate as the strongest ships. If the Phase 7 runs show the railguns tip the balance, Blue and Red scale up, as you decided for the Grey Team.
-- **Identifying contacts.** Falcon Sweep shows a contact's type as soon as it is seen, so identifying is new. I've assumed a contact is identified once any of your sensors holds it within half that sensor's detection range. Until then it shows the unknown shape.
 
 ## Sources
 
