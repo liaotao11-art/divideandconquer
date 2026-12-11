@@ -198,7 +198,7 @@
   Red's two icebreakers for the final battle, off-budget). Nine pack files now; inline the new one last.
 
 ## Next
-- **Paused by the designer on 8 December; development resumes Sunday 13 December at 09:00.** Waiting on the designer's pick of how aircraft are sized on the map (`docs/air-icons-*.png`, made by `tools/air-icon-options.mjs`: today, options 1–4, and option 5, one marker with a count for aircraft of a type that would overlap; Claude recommended 5). Then Phase 4 step 4 (veterans and ranks).
+- **Aircraft sizing is settled by the outline** ("Seeing aircraft at every zoom", "Ship, land and site markers", "Seeing missiles at every zoom"; the demo is `docs/demos/`, guide in its README). The sizing mock-ups (`tools/air-icon-options.mjs`, `docs/air-icons-*.png`) are retired, and so is `airIconK` once the ×2.8 drawings go in. The pause is over (the designer resumed on 11 December). Each new rule's phase is to be agreed with the designer before it is planned.
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
 - Phase 4 step 4: veterans and ranks; then step 5 (B3, B4, R2, R3, R4) and gate 4.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
