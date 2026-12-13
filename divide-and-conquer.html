@@ -20009,6 +20009,7 @@ function drawUnit(u, dim){
     let tag = u.T.sub ? (u.hunt ? 'HUNTED · ' : '')+u.cs.replace(/^USS /,'')+' '+u.torps+' Mk 48'
       : u.T.ship && !u.alive ? 'OUT OF ACTION '+u.cs
       : u.T.rocn ? u.cs+(u.asm > 0 ? ' '+u.asm+' '+(u.T.asmW==='HPN' ? 'Hpn' : u.T.asmW) : ' empty')+(u.ad && u.ad.sm2 ? ' · '+u.ad.sm2+' SM-2' : '')+(u.hide ? ' · in harbour' : '')
+      : u.T.ship && !u.ad ? (u.dmg ? (shipHurt(u) || 'hit').toUpperCase()+' ' : '') + u.cs                 // a supply ship or icebreaker, with no missiles to count
       : u.T.ship ? (u.dmg ? (shipHurt(u) || 'hit').toUpperCase()+' ' : '') + (u.type==='IZUMO' ? u.cs+' '+u.ad.ram+' RAM'   // SeaRAM only
                                         : u.T.carrier ? u.cs+' '+u.ad.essm+'/'+u.ad.ram            // ESSM / RAM left
                                         : u.cs+' '+u.ad.sm6+'/'+u.ad.sm2+'/'+u.ad.essm   // SM-6 / SM-2 / ESSM

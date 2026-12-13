@@ -26,7 +26,7 @@ const reg = await page.evaluate(() => {
     kinds: { flycv: PACK_TYPES.filter(t => TYPE[t].flycv), sub: PACK_TYPES.filter(t => TYPE[t].sub), carrier: PACK_TYPES.filter(t => TYPE[t].carrier),
       fighter: PACK_TYPES.filter(t => TYPE[t].fighter).length, helo: PACK_TYPES.filter(t => TYPE[t].helo) } };
 });
-T.ok(reg.n === 30 && !reg.missing.length, `all ${reg.n} new pack units are game types`, reg.types);
+T.ok(reg.n === 31 && !reg.missing.length, `all ${reg.n} new pack units are game types`, reg.types);
 T.ok(!reg.bad.length, 'every new type has a speed, a side, a placeholder mark and weapons that resolve', reg.bad);
 T.ok(reg.shared.yf23 === 'AMRAAM' && reg.shared.yf23w === 'AIM9' && reg.shared.su47 === 'PL15' && reg.shared.x47b === 'JSM' && reg.shared.t093 === 'YJ18' && reg.shared.anchar === 'YJ18',
   "the pack's AIM-120D, AIM-9X, PL-15, JSM and YJ-18 are Falcon Sweep's own entries", reg.shared);
