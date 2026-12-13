@@ -193,6 +193,14 @@
   - The CL-1201 group flies the outline's slots at 1.4× (`SHIELD_V`, `FORM_STEP`); the leader turns in an arc her outermost aircraft can follow (`formHalf`). The drone screen, high cover, flank barrier, rear guard, close escort and orbit spacing wait for Phase 5's wings-aboard step.
   - `t29-air-zoom` (24, both viewports); `t26` rewritten for the slots. The air-group screenshot tool is retired.
 
+- **Step 4b, identifying contacts** (`identNow`, `identStep`, `identified`, `identifiedBy`, `S.ident`, `S.seenMark`, `IDENT_MEM`; `drawUnknowns`, `unknownFlights`, `drawSeenMarks`; `unknownContact`, `intelHeader`):
+  - In a campaign level only, a held hostile contact is identified or unknown. Three things identify it (`identNow`, the `computeSeen` loop with the range halved unless the sensor is a radar plane or a fighter): a radar plane out to its full range, a fighter within its own radar range, any other sensor (ship, ground radar, jammer) within half its range. Identity is kept while held and for `IDENT_MEM` (= `TRACK_MEM` = 4) minutes after; found later it is unknown again. `S.ident[side]` (id → time), rebuilt in `buildCaches`. The war, the tutorial and the range keep Falcon Sweep's picture (`identified` returns true when `!S.lv`).
+  - Until identified a contact is a dashed off-white ring with a "?", a count and a heading line (`drawUnknowns`), grouped by distance alone so neither its type nor its side leaks; never its drawing or hull. A lost contact leaves its own shape (or the ring), dashed and fading over 4 minutes (`drawSeenMarks`); the war keeps Falcon Sweep's amber ring (`drawTracks`, now gated `!S.lv`).
+  - The inspector names an unknown "Unknown contact" and shows only heading and speed (`inspName`, `inspType`, `inspFoe`, `blueInfo` all guard on `unknownContact`); an identified enemy gets an intel header (`intelHeader`): the drawing in its side's colour, country and status, and the pack's combat radius, ceiling, radar return and radar range. **Falcon Sweep's own aircraft (J-10C, J-20, F/A-18E, …) have no pack record, so those figures are left out — open question below.** `intelTick`'s first-sighting pop-up now fires on identification.
+  - The shape key moved to the top-left (clear of the bottom-left inspector); the first-sighting pop-up sits at the bottom beside the inspector (Option A). **Known cosmetic gap:** in docked mode (rail off) the inspector still shares the bottom-left; low priority.
+  - `t30-identify` (20, both viewports, save/reload, Red and Grey): the three rules, the 4-minute memory, the unknown ring, the no-leak text capture, last-seen marks. `t29` gained a real air-kind check and a shapes-step-apart check (26); its screenshots moved to `tests/shots`.
+  - **Formation turn, measured for the designer:** the Grey air group takes about **36 game minutes to reverse 180°** (`formHalf` makes the leader turn in an arc its outermost aircraft can follow). That is slow for a 108-minute level; the turn factor (`0.4*spd/formHalf` in `moveTo`) can be loosened if the designer wants a tighter turn.
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
@@ -224,6 +232,8 @@
   - G2: Grey downs both tankers (or one) but loses jets to the F-22 and J-16 escorts and runs dry before the KJ-500; too few are left to get 6 off the map.
   - G4: the Komsomolets sinks a ship or a submarine, then is caught by the hunt in the 4 minutes she is shallow after firing (`SUB_UP`, my placeholder from step 4).
   - Proposed: soften the placeholders, not the outline's numbers — in G1, enemy fighters at 2:00 instead of 1:30, or 2 a side instead of 4; in G2, one F-22 and two J-16s as escorts; in G4, the Komsomolets shallow for 2 minutes after firing instead of 4. Or leave them hard and tune in Phase 7.
+- **(13 Dec, open) Intel figures for Falcon Sweep's own aircraft.** The pack units carry combat radius, ceiling and radar return; Falcon Sweep's own (J-10C, J-20, F/A-18E, …) do not, so their intel cards omit those rows. Add PLACEHOLDER public figures for them, or leave the rows out until the designer supplies numbers?
+- **(13 Dec, open) The Grey air group's 180° turn takes ~36 game minutes.** Realistic for a 99-aircraft formation but slow in a 108-minute level. Tighten the turn, or leave it?
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 
