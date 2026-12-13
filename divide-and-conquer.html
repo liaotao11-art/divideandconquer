@@ -300,7 +300,7 @@
   #shapekey .sk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;} #shapekey .sk-h button{background:none;border:0;color:var(--ink-dim);font-size:15px;cursor:pointer;}
   #shapekey .sk-row{display:flex;align-items:center;gap:8px;height:22px;}
   #sk-open{position:fixed;left:10px;bottom:10px;z-index:12;background:rgba(8,13,20,.92);border:1px solid var(--rule);color:var(--ink-dim);font-size:11px;padding:4px 8px;border-radius:3px;cursor:pointer;}
-  #intel{position:fixed;left:12px;bottom:64px;width:300px;z-index:15;}
+  #intel{position:fixed;left:172px;bottom:64px;width:300px;z-index:15;}
   #intel .arm-card{box-shadow:0 6px 24px rgba(0,0,0,.5);}
   h1{font-size:27px;line-height:1.04;margin:14px 0 2px;font-weight:600;letter-spacing:-.015em;}
   h1 em{font-style:normal;display:block;font-size:12.5px;letter-spacing:.14em;
@@ -18146,6 +18146,7 @@ function shipPxPerFt(u){
   return 0.5 * iconK() * SHIP_SCALE;
 }
 function shipBox(u){
+  if(shipMarked(u)){ const m = shipMarkSize(u); return {hl:m[0]/2, hw:m[1]/2, cy:0, up:1}; }       // a marker is upright
   const P = shipPlan(u), s = shipPxPerFt(u);
   return {hl:P.len/2*s, hw:(P.y1-P.y0)/2*s, cy:(P.y1+P.y0)/2*s};
 }
@@ -18503,6 +18504,42 @@ function drawAux(u, c, s){
     ctx.beginPath(); ctx.arc(P.spot[0], P.spot[1], P.spot[2], 0, Math.PI*2); ctx.stroke();
   }
   if(lenPx >= 64){ ctx.strokeStyle = '#0A1117'; ctx.lineWidth = 1.3*px; ctx.beginPath(); ctx.moveTo(P.mast,-26); ctx.lineTo(P.mast,26); ctx.stroke(); }
+}
+// A ship or submarine too small to draw is a marker (the outline's "Ship, land and site markers"): one hull seen side-on, bow
+// to the right, upright whatever her heading, its length and what stands on its deck saying the type; a hollow one is uncrewed.
+// A heading line shows which way she steams.
+const SHIP_MARK_PX = 10;
+const SHIP_MARKS = {carrier:[26, 'Aircraft carrier'], amph:[19, 'Amphibious ship'], cruiser:[18, 'Cruiser'], destroyer:[15, 'Destroyer'], arsenal:[17, 'Arsenal ship'],
+  supply:[17, 'Supply ship'], icebreaker:[17, 'Icebreaker'], frigate:[12, 'Frigate'], fast:[9, 'Fast attack craft'], sub:[13, 'Submarine']};
+const SHIP_KIND_OF = {CG:'cruiser', T55:'cruiser', ANCHAR:'cruiser', DDG:'destroyer', T52:'destroyer', DDGJ:'destroyer', KDD:'destroyer', T54A:'frigate', FFGR:'frigate',
+  TCC:'fast', KH6:'fast', AS01:'arsenal', T901:'supply', OILER:'supply', ARKTIKA:'icebreaker'};
+function shipKind(u){ const T = u.T; return T.sub ? 'sub' : T.carrier ? 'carrier' : T.amph ? 'amph' : SHIP_KIND_OF[u.type] || 'destroyer'; }
+function shipMarked(u){ return shipLen(u)*cam.k < SHIP_MARK_PX; }
+function shipMarkSize(u){ const L = SHIP_MARKS[shipKind(u)][0]; return [L, Math.max(5, L*0.3)]; }
+function drawShipMark(u, c){
+  const k = shipKind(u), L = SHIP_MARKS[k][0], hh = L*0.1, hollow = !!u.T.uncrewed, x0 = -L/2, x1 = L/2;
+  ctx.save(); ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 1.2;
+  const fill = () => { if(hollow) ctx.stroke(); else ctx.fill(); };
+  const box = (x, w, h, y) => { ctx.beginPath(); ctx.rect(x, (y == null ? -hh : y) - h, w, h); fill(); };
+  if(k === 'sub'){
+    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x1 - 3, 0); ctx.lineTo(x1, 1.6); ctx.lineTo(x1 - 3, 3.2); ctx.lineTo(x0 + 2, 3.2); ctx.closePath(); ctx.globalAlpha *= 0.45; ctx.fill(); ctx.globalAlpha /= 0.45;
+    ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x0 - 2, 0); ctx.lineTo(x1 + 2, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.rect(-L*0.1, -3.4, L*0.2, 3.4); fill();                                  // only the sail above the waterline
+  } else {
+    ctx.beginPath(); ctx.moveTo(x0, -hh); ctx.lineTo(x1 - hh*1.6, -hh); ctx.lineTo(x1, -hh*2.2); ctx.lineTo(x1 - hh*1.6, hh); ctx.lineTo(x0 + 1, hh); ctx.closePath();
+    if(k === 'fast'){ ctx.beginPath(); ctx.moveTo(x0, 2); ctx.lineTo(x1, 2); ctx.lineTo(x0 + 2, -3); ctx.closePath(); }
+    fill();
+    if(k === 'carrier'){ box(x0 - 2, L + 4, 1.6, -hh*2.2 + 1.6 + 1); box(L*0.14, L*0.1, 3.4, -hh*2.2 + 1.6 + 1.6); }                // a deck overhanging both ends, and the island
+    else if(k === 'cruiser'){ box(-L*0.28, L*0.2, 3, -hh); box(L*0.06, L*0.2, 3, -hh); ctx.beginPath(); ctx.moveTo(L*0.02, -hh - 3); ctx.lineTo(L*0.02, -hh - 7); ctx.stroke(); }
+    else if(k === 'destroyer'){ box(-L*0.12, L*0.24, 3, -hh); ctx.beginPath(); ctx.moveTo(L*0.0, -hh - 3); ctx.lineTo(L*0.0, -hh - 6.5); ctx.stroke(); }
+    else if(k === 'frigate') box(-L*0.1, L*0.22, 2.4, -hh);
+    else if(k === 'amph'){ box(x0 + 3, L - 6, 3.6, -hh); ctx.beginPath(); ctx.moveTo(x0, -hh); ctx.lineTo(x0 - 2, hh); ctx.stroke(); }          // a full-length superstructure and a stern ramp
+    else if(k === 'arsenal'){ for(let i = 0; i < 4; i++) box(x0 + 3 + i*(L - 8)/4, 2.4, 2.2, -hh); }                                       // a row of missile cells
+    else if(k === 'supply'){ ctx.beginPath(); ctx.moveTo(0, -hh - 6); ctx.lineTo(2.6, -hh - 2.2); ctx.arc(0, -hh - 2.2, 2.6, 0, Math.PI); ctx.closePath(); fill(); }   // the tanker's drop
+    else if(k === 'icebreaker'){ ctx.beginPath(); for(let a = 0; a < 3; a++){ const t = a*Math.PI/3; ctx.moveTo(Math.cos(t)*4, -hh - 5 + Math.sin(t)*4); ctx.lineTo(-Math.cos(t)*4, -hh - 5 - Math.sin(t)*4); } ctx.stroke(); }     // a snowflake
+  }
+  ctx.restore();
+  ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.rotate(u.hdg); ctx.beginPath(); ctx.moveTo(L*0.5 + 3, 0); ctx.lineTo(L*0.5 + 9, 0); ctx.stroke(); ctx.restore();       // which way she steams
 }
 function drawShip(u, c){
   const s = shipPxPerFt(u);
@@ -19804,7 +19841,9 @@ function drawUnit(u, dim){
   const box = (u.T.ship || u.T.sub) ? shipBox(u) : null;     // ships: half-length / half-beam on screen
   ctx.save();
   ctx.translate(x,y); ctx.rotate(u.hdg);
-  if(box){
+  if(box && box.up){
+    ctx.rotate(-u.hdg); drawShipMark(u, c); ctx.rotate(u.hdg);
+  } else if(box){
     drawShip(u, c);
   } else if(!sprAir(u, c, sc)){
   ctx.scale(sc, sc);
@@ -19890,7 +19929,7 @@ function drawUnit(u, dim){
   if(sel && box){
     // corner brackets hugging the hull
     const hl = box.hl + 4, hw = box.hw + 4, arm = Math.min(9, hl*0.45, hw);
-    ctx.save(); ctx.translate(x,y); ctx.rotate(u.hdg); ctx.translate(0, box.cy);
+    ctx.save(); ctx.translate(x,y); ctx.rotate(box.up ? 0 : u.hdg); ctx.translate(0, box.cy);
     ctx.strokeStyle='#CBD8E0'; ctx.lineWidth=1.3;
     ctx.beginPath();
     for(const i of [-1,1]) for(const j of [-1,1]){
@@ -19992,7 +20031,7 @@ function drawUnit(u, dim){
       // clear of the hull whichever way she is heading; and clear of the other ships' tags: one that
       // would sit on another's (a strike group's escorts close round her, zoomed out) is left off until
       // you zoom in or select her, the carriers' first
-      const ey = box.hl*Math.abs(Math.sin(u.hdg)) + box.hw*Math.abs(Math.cos(u.hdg));
+      const ey = box.up ? box.hw + 2 : box.hl*Math.abs(Math.sin(u.hdg)) + box.hw*Math.abs(Math.cos(u.hdg));
       const tw = ctx.measureText(tag).width, tx = Math.max(4, Math.min(x - 10, cw - 6 - tw)), ty = y - ey - 6;
       const T = draw.shipTags, r = [tx - 2, ty - 9*txtK(), tx + tw + 2, ty + 3];
       const hit = q=>r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
@@ -22005,7 +22044,7 @@ function pickAt(sx, sy, tight){
     let d;
     if(u.T.ship || u.T.sub){
       // test against the hull itself, not a circle round it
-      const b = shipBox(u), c = Math.cos(u.hdg), s = Math.sin(u.hdg), m = tight === 2 ? 0 : tight ? 3 : 7;
+      const b = shipBox(u), ha = b.up ? 0 : u.hdg, c = Math.cos(ha), s = Math.sin(ha), m = tight === 2 ? 0 : tight ? 3 : 7;
       const lx = dx*c + dy*s, ly = -dx*s + dy*c - b.cy;
       if(Math.abs(lx) > b.hl + m || Math.abs(ly) > b.hw + m) continue;
       d = Math.hypot(lx*0.35, ly);

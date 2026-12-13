@@ -65,11 +65,12 @@ outline decides the numbers.
   biggest. The per-aircraft tags go. The shape key sits in a corner and can be hidden.
 - **Ships and submarines.** The hull marker below 10 px, in the side's colour, upright, with a heading line, a different
   hull for each type in the outline's table (hollow for uncrewed). Land-unit and site markers come in step 5.
-- **Formations.** `SHIELD_V` and `FORM_STEP` give way to the outline's slot table (main V, A380 Vs and pair, the drone
-  screen in finger-fours, high cover, flank barrier, rear guard, close escort), spread 1.4× on the map; holding orbits
-  about 29 km apart, 7–10 km in radius. The wings stay as they launch today (the wings-aboard rules are Phase 5).
-- **Retired:** `airIconK`, `SHIELD_V`, `tools/air-group-screen.mjs` (with its screenshots). `t26` is rewritten for the new
-  slots.
+- **Formations.** Done for the 13 flying carriers: `FORM_STEP` is 1.4 and `SHIELD_V` now holds the outline's main V (CL-1201 at
+  (0, 0), An-225s at (±4, −4) and (±8, −8)), A380 Vs at (±18, −6), (±22, −10), (±14, −10) and the pair at (±4, −16). A
+  formation's leader turns no tighter than her outermost aircraft can follow (`formHalf`). **Left for Phase 5**, with the
+  wings-aboard rules they belong to: the drone screen, high cover, flank barrier, rear guard and close escort slots, and the
+  holding-orbit spacing (about 29 km apart, 7–10 km in radius), which only matters once a level holds several flights in orbit.
+- **Retired:** `airIconK`, `tools/air-group-screen.mjs` (with its screenshots). `t26` is rewritten for the new slots.
 - **Tests:** a new `t29-air-zoom`: sizes against the outline's values; the 10 px threshold by zoom; a kind for every air
   type; hollow drones; shapes step apart; one label per flight; tapping a shape selects its flight; both viewports with
   screenshots. Re-run t01–t03, t05–t07, t12, t14, t15, t18, t20, t25–t28.
