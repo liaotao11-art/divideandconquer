@@ -16313,14 +16313,16 @@ function draw(){
   for(const u of S.units){ if(u.alive && u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
   for(const u of S.units){ if(u.alive && (u.T.ship || u.T.sub) && !u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
   draw.shipTags = null;
-  const shaped = [];
+  const shaped = [], drawnAir = [];
   for(const u of S.units){
     if(!u.alive || u.T.ship || u.T.sub) continue;
     if(!plotted(u)) continue;                                        // not on your picture: not on the plot
     if(!onScr(u)) continue;
     if(airShaped(u)){ shaped.push(u); continue; }                    // too small to draw: its flight is drawn as a shape
-    drawUnitF(u);
+    drawnAir.push(u);
   }
+  airFlightLabels(drawnAir);                                         // one label to a flight: the others' tags are left off
+  for(const u of drawnAir) drawUnitF(u);
   drawAirMarks(shaped);
   drawPl17Rings();
   drawTracks();
@@ -19761,6 +19763,16 @@ function drawAirMarks(list){
     AIR_MARKS.push(m); for(const u of m.us) AIR_MARK_OF.set(u.id, m);
   }
 }
+// one label for each flight among the drawings: the selected aircraft's if any, else the one nearest the flight's middle
+function airFlightLabels(list){
+  for(const u of list) u.tagOff = 0;
+  for(const g of airFlights(list)){
+    if(g.length < 2) continue;
+    let cx = 0, cy = 0; for(const u of g){ cx += u.x; cy += u.y; } cx /= g.length; cy /= g.length;
+    const keep = g.find(u=>S.sel.includes(u.id)) || g.reduce((a, u)=>Math.hypot(u.x - cx, u.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? u : a);
+    for(const u of g) if(u !== keep) u.tagOff = 1;
+  }
+}
 // a tap on a shape: the flight it stands for, by the aircraft nearest its middle
 function markAt(sx, sy){
   let best = null, bd = 1e9;
@@ -19939,7 +19951,7 @@ function drawUnit(u, dim){
     ctx.fillText(String(u.flight), x - (8 + 7*sc), y - (2 + 5*sc));
   }
   const mine = (S.sel||[]).includes(u.id);
-  const crowd = u.inSq && cam.k <= SQ_TAGS_K && !(mine && S.sel.length <= 2);   // her squadron's label speaks for her
+  const crowd = (u.inSq && cam.k <= SQ_TAGS_K && !(mine && S.sel.length <= 2)) || (u.tagOff && !mine);   // her squadron's, or her flight's, label speaks for her
   if(redPlay() && u.side==='red' && !u.T.ship && !u.fake && (tagZoom() || mine) && !crowd && !S.range){
     // commanding their side, a tag on each of your aircraft: what it is and what it has left
     ctx.font = mf(9);
@@ -22018,6 +22030,10 @@ function tap(sx, sy){
     msamTap(ms); hud(); return;
   }
   S.samPick = null;
+  const fm = markAt(sx, sy);                          // your own flight drawn as a shape: a tap takes all of it, unless ships are selected (then it is where they go)
+  if(fm && fm.us[0].side === S.cfg.side && !fm.us[0].T.jp && !fm.us[0].T.roc && !S.sel.some(id=>{ const z = byId(id); return z && (z.T.ship || z.T.sub); })){
+    S.sel = fm.us.map(u=>u.id); S.insp = null; hud(); return;
+  }
   if(redPlay()) return tapRed(sx, sy);
   if(greyPlay()) return tapGrey(sx, sy);
   S.deckFocus = null;
@@ -22035,10 +22051,6 @@ function tap(sx, sy){
     if(tg.length >= 3){ S.sel = tg.map(u=>u.id); S.insp = null; say(tg.length+' of your aircraft there: all selected. Pick one out in the panel, or send them together.', ''); hud(); return; }
   }
   let hit = pickAt(sx, sy, hasSel);
-  const flightMark = hit && AIR_MARK_OF.get(hit.id);
-  if(flightMark && hit.side === S.cfg.side && !sels.some(u=>u.T.ship || u.T.sub) && !hit.T.jp && !hit.T.roc){    // your own flight drawn as a shape: all of it
-    S.sel = flightMark.us.map(u=>u.id); S.insp = null; hud(); return;
-  }
   // With ships selected, only another hull changes the selection. A tap anywhere else, even
   // on top of an aircraft working near the group, is where they are to go.
   if(hit && hit.side==='blue' && !hit.T.ship && !hit.T.sub && sels.some(u=>u.T.ship || u.T.sub)) hit = null;
