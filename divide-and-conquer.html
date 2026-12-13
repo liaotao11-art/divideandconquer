@@ -10617,9 +10617,12 @@ function vetEva(u){ return VET_EVA[rankOf(u)]; }               // a veteran is h
 function vetTurn(u){ return VET_TURN[rankOf(u)]; }             // a veteran is turned round faster
 // whose shot it was: the live unit if it is still up, else its lasting identity (it may have trapped and gone back aboard)
 function shooterInfo(id){ if(id == null) return null; const u = S.byId.get(id); if(u) return {vid:u.vid, side:u.side, type:u.type}; return (S.vmap && S.vmap.get(id)) || null; }
-// the campaign's veterans, handed to this level's aircraft of their type, the most-decorated first
+// the campaign's veterans, handed to this level's aircraft of their type, the most-decorated first. They come from the level
+// before this one in the campaign, so replaying an early level does not overwrite the pilots a later one carries.
 function vetSeed(L){
-  const t = teamOf(L.id), pv = (t && PROG[t] && PROG[t].vets) || null; if(!pv) return;
+  const t = teamOf(L.id); if(!t || !CAMPAIGN_MENU[t]) return;
+  const list = CAMPAIGN_MENU[t], i = list.findIndex(r=>r[0] === L.id), prev = i > 0 ? list[i - 1][0] : null;
+  const pv = prev && PROG[t] && PROG[t].vets ? PROG[t].vets[prev] : null; if(!pv) return;
   const pool = {}; for(const ty in pv) pool[ty] = pv[ty].slice().sort((a, b)=>b - a);
   for(const u of S.units){ if(!u.alive || u.side !== L.player || !vetType(u.type)) continue;
     const q = pool[u.type]; if(q && q.length) S.lv.kc[u.vid] = q.shift(); }
@@ -10855,7 +10858,8 @@ function progWin(V){
   for(const u of S.units) if(u.alive && u.side === t && vetType(u.type)) add(u.type, vetKills(u));
   for(const g of (V.turn || [])) if(g.side === t && g.vid != null && vetType(g.type)) add(g.type, (V.kc && V.kc[g.vid]) || 0);
   for(const ty in vets) vets[ty].sort((a, b)=>b - a);
-  P.vets = vets;                                              // the campaign's core force, carried to the next level
+  if(typeof P.vets !== 'object' || !P.vets) P.vets = {};
+  P.vets[V.id] = vets;                                        // this level's survivors, carried into the one after it (a replay overwrites only its own)
   progSave();
   levelMenu(); freePlaySync();                               // the Grey Team or free play may have opened
 }
@@ -15684,7 +15688,7 @@ function stepMissiles(dt){
         if(t.T.sam){
           t.hits = (t.hits||0) + 1;
           S.booms.push({x:t.x,y:t.y,a:1,miss:0});
-          if(t.hits >= 2) kill(t, 'missile');
+          if(t.hits >= 2){ t.killW = m.w; t.killFrom = m.from; kill(t, 'missile'); }
           else if(t.ad){
             for(const k of ['sm6','sm2','essm','ram']) t.ad[k] = Math.round(t.ad[k]*0.6);
             syncMag(t);
@@ -15786,10 +15790,11 @@ function resolveMerges(dt){
         // missiles, a fighter with a gun and rounds left fights on with the gun, at a lower chance; one with
         // neither (a J-20, an F-35B or C without the pod, a radar plane) cannot kill at all, only survive
         const bg = b.wvr > 0 ? 0 : gunLeft(b), rg = r.wvr > 0 ? 0 : gunLeft(r);
-        const p = b.T.wvrSkill * (b.wvr>0 ? 1 : bg > 0 ? 0.28 : 0) * dt * 1.6;
-        const q = r.T.wvrSkill * (r.wvr>0 ? 1 : rg > 0 ? 0.4 : 0) * dt * 1.6;
-        if(rnd() < p){ if(b.wvr>0){b.wvr--;S.stat.aim9++;} else { b.gunB = bg - 1; gunFx(b, -1, r, true); } kill(r,'wvr'); continue; }
-        if(rnd() < q){ if(r.wvr>0) r.wvr--; else { r.gunB = rg - 1; gunFx(r, -1, b, true); } kill(b,'wvr'); break; }
+        let p = b.T.wvrSkill * (b.wvr>0 ? 1 : bg > 0 ? 0.28 : 0) * dt * 1.6;
+        let q = r.T.wvrSkill * (r.wvr>0 ? 1 : rg > 0 ? 0.4 : 0) * dt * 1.6;
+        if(S.lv){ p *= vetHit(b)*vetEva(r); q *= vetHit(r)*vetEva(b); }   // in a level a veteran turns and shoots better in the merge too
+        if(rnd() < p){ if(b.wvr>0){b.wvr--;S.stat.aim9++;} else { b.gunB = bg - 1; gunFx(b, -1, r, true); } r.killFrom = b.id; kill(r,'wvr'); continue; }
+        if(rnd() < q){ if(r.wvr>0) r.wvr--; else { r.gunB = rg - 1; gunFx(r, -1, b, true); } b.killFrom = r.id; kill(b,'wvr'); break; }
       }
     }
   }
