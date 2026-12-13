@@ -168,3 +168,33 @@ Each from the outline's table, forces from `FORCES.oob` where the pack has them,
 ## New question for the designer (13 December)
 7. RESOLVED (13 Dec): Option A — the first-sighting pop-up stays beside the tap-to-open intel card.
    log line), or drop it and let the log line and the Armory's list do that job? I'd keep it.
+
+## Step 4: veterans and ranks (design, approved via phase table "Veterans next")
+
+Outline §Veterancy: ranks Veteran/Elite/Heroic (1/2/3 chevrons) by kills; each adds hit chance,
+evasion, shorter turnaround; survivors carry over to the next level of the campaign.
+
+- **Stable identity.** `u.vid = u.id` at creation (addUnit), threaded through every record that
+  recreates a unit (S.lv.turn deck/field + flycv, relaunch). Kill tally lives in `S.lv.kc[vid]`,
+  not on the unit, so it survives a turnaround, the shooter dying, and save/reload.
+  `S.vmap` (id -> {vid,side,type}), never pruned in a level, credits a missile that lands after
+  its shooter trapped.
+- **Kill credit** in `levelLoss` (the chokepoint, gated S.lv): a hostile aircraft shooter that is
+  not the victim's side, not a flameout, gets `S.lv.kc[shooterVid]++`.
+- **Ranks** for aircraft only (`vetType` = TYPE.cruise && !flycv). `VET_KILLS=[2,5,9]` PLACEHOLDER.
+- **Combat effects**, one site, after `let pk` (~15637), gated S.lv so the war (t07) is untouched:
+  `pk *= vetHit(shooter) * vetEva(target)`. Multiplier only — no new rnd() call.
+  `VET_HIT=[1,1.08,1.16,1.25]`, `VET_EVA=[1,.93,.86,.78]` PLACEHOLDER.
+- **Turnaround**: scale the 15/30-min deck/field eta and FLYCV_TURN by `VET_TURN=[1,.9,.8,.7]`.
+- **Carry-over**: on `progWin`, store `PROG[t].vets = {type:[kills desc]}` from the player's
+  survivors (alive units + S.lv.turn records). In `levelStart`, after placement+techFilter, seed
+  `S.lv.kc` highest-first to same-type aircraft.
+- **Chevrons** on the shape flights (own side only, under fog), single-aircraft label, and the
+  inspector/intel card. Never on unknown contacts.
+- **Scope decisions** (outline silent): rank every side within a level (symmetric bonus); carry
+  over only the player's. Enemy chevrons hidden under strict fog (own side only). PLACEHOLDERS:
+  thresholds, effect magnitudes, and spare veterans whose type is absent next level are dropped
+  (not banked) — logged in progress.md as open questions.
+- **Tests**: new `tests/t31-veterans.mjs` (credit, no friendly-fire/flameout credit, rankOf steps,
+  effects=1 when S.lv null, trap+relaunch keeps rank, late missile credited, shorter turnaround,
+  carry-over store+seed, save/reload, no chevrons on unknowns). Rerun t07, t26, t29, t30.

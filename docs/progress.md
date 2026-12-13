@@ -201,6 +201,15 @@
   - `t30-identify` (20, both viewports, save/reload, Red and Grey): the three rules, the 4-minute memory, the unknown ring, the no-leak text capture, last-seen marks. `t29` gained a real air-kind check and a shapes-step-apart check (26); its screenshots moved to `tests/shots`.
   - **Formation turn, measured for the designer:** the Grey air group takes about **36 game minutes to reverse 180°** (`formHalf` makes the leader turn in an arc its outermost aircraft can follow). That is slow for a 108-minute level; the turn factor (`0.4*spd/formHalf` in `moveTo`) can be loosened if the designer wants a tighter turn.
 
+- **Step 4, veterans and ranks** (`VET_KILLS`, `VET_HIT`, `VET_EVA`, `VET_TURN`, `RANK_NAME`, `vetType`, `vetKills`, `rankOf`, `vetHit`, `vetEva`, `vetTurn`, `shooterInfo`, `vetSeed`, `drawChevrons`, `flightRank`; `u.vid`, `S.vmap`, `S.lv.kc`, `PROG[t].vets`):
+  - Aircraft earn ranks by kills — **Veteran, Elite, Heroic** at 2, 5 and 9 kills (one, two and three chevrons). Each rank adds hit chance (×1.08/1.16/1.25), evasion (×0.93/0.86/0.78 on an incoming shot) and a shorter turnaround (×0.9/0.8/0.7 on the 15-/30-minute deck/field and flying-carrier turn). **All the kill thresholds and effect sizes are PLACEHOLDERS.**
+  - The kill is credited in `levelLoss` (the one chokepoint, gated on `S.lv`) to the aircraft that fired the shot — not a flameout, not its own side. The tally lives in `S.lv.kc`, keyed by each unit's lasting `u.vid` (set in `addUnit`), so it survives a turnaround (the unit is destroyed and remade), the pilot dying with a missile still in the air (`S.vmap`, id → identity, never pruned in a level), and a save and reload (`S.lv` and `S.vmap` are in `saveRoots`).
+  - The combat effect is one line after `let pk` at the missile hit, `pk *= vetHit(shooter) * vetEva(target)` — a multiplier only, no new `rnd()`, gated on `S.lv`, so the war's golden traces are untouched (`t07` passes).
+  - **Carry-over:** on `progWin` the player's survivors (aircraft still up, and those turned round on a deck or field in `S.lv.turn`) are stored in `PROG[t].vets` as `{type:[kills, high-to-low]}`. In `levelStart`, after placement and the tech filter, `vetSeed` hands them to this level's aircraft of the same type, the most-decorated first.
+  - **Chevrons** show on your own side only (strict fog hides the enemy's): stacked carets under a shape flight (`drawAirMarks`, highest rank in the flight via `flightRank`), above a drawn aircraft (`drawUnit`), and the rank name on the inspector card's sub-line. Never on an unknown contact.
+  - Scope decisions (the outline is silent): every side earns ranks within a level (symmetric bonus); only the player's carry over.
+  - `t31-veterans` (32, both viewports): credit and the two no-credits, the rank thresholds and effect sizes, no ranks in the war, a late missile credited via `vmap`, a veteran turned round keeps her rank and turns faster, the carry-over store and seed, save/reload, and no enemy chevrons. Screenshot `tests/shots/t31-chevrons.png`.
+
 ## Gate 0 results
 - See the run recorded in the commit tagged `gate-0`. The full suite (`run-all`, full 150-minute soaks) and the 120-minute three-way soak (`t11`, as Blue and as Red) pass.
 - Probe at seed 17: under strict fog, Blue's picture holds 34–38 of Red's 55–60 ships, against all of them before.
@@ -214,12 +223,16 @@
 ## Next
 - **Aircraft sizing is settled by the outline** ("Seeing aircraft at every zoom", "Ship, land and site markers", "Seeing missiles at every zoom"; the demo is `docs/demos/`, guide in its README). The sizing mock-ups (`tools/air-icon-options.mjs`, `docs/air-icons-*.png`) are retired, and so is `airIconK` once the ×2.8 drawings go in. The pause is over (the designer resumed on 11 December). Each new rule's phase is to be agreed with the designer before it is planned.
 - The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 4 step 4: veterans and ranks; then step 5 (B3, B4, R2, R3, R4) and gate 4.
+- Phase 4 step 4 (veterans and ranks) is **done**; next is step 5 (B3, B4, R2, R3, R4) and gate 4.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
 
 ## Open questions for the designer
+- **(13 Dec) Veteran numbers are placeholders.** Ranks are earned at **2 / 5 / 9** kills (Veteran / Elite / Heroic), and each rank gives **+8 / +16 / +25 %** hit chance, **−7 / −14 / −22 %** on an incoming shot, and a **×0.9 / 0.8 / 0.7** turnaround. All of these are my placeholders; tune them in Phase 7 balance. A single air-to-air kill is one credit (a shared or assisted kill is not split).
+- **(13 Dec) A veteran whose type the next level does not field is dropped, not banked.** Carry-over hands veterans to same-type aircraft, most-decorated first; if a campaign level has fewer of that type than there are veterans, the surplus are lost. A lasting "core-force" bank that survives a gap in a type is not built — flag if you want one.
+- **(13 Dec) A flying-carrier jet that docks loses its individual rank** (it melts back into the carrier's aboard count); only aircraft that land on a deck, a field, or stay up keep their tally. Minor, since flying carriers are a Grey/Phase-5 concern.
+- **(13 Dec) Ranks are shown only on your own side** (strict fog): no enemy chevrons, and the enemy's own veterancy never reaches the player. Every side still earns ranks and the combat bonus; only yours carry between levels.
 - (answered, done in Phase 2) Blue's AI picks Red ships from Blue's picture; rebalance in Phase 7.
 - (answered) Alaska: the pack's `b-alaska` is used; the placeholder is gone.
 - (answered) The air-share display is removed from Blue's view: done, above.

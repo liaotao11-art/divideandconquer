@@ -7496,8 +7496,10 @@ function addUnit(type, x, y, o){
   if(T.ship && SHIP_AD[type]){ u.ad = Object.assign({cool:0}, SHIP_AD[type]); syncMag(u); u.mag0 = u.mag; }
   if(T.sam && !T.ship){ S.smn=(S.smn||0)+1; u.cs = (u.sys==='TK3'?'LR-SAM-':'PAC-3-')+S.smn; }
   if(S.stock) campLoad(u);                // in a war, her missiles come out of what the theatre has
+  u.vid = (o && o.vid != null) ? o.vid : u.id;   // a veteran's lasting identity: kept through turnarounds, so its rank survives
   S.units.push(u);
   if(S.byId) S.byId.set(u.id, u);         // found by id at once, not from the next step on: a card drawn while paused just after take-off
+  if(S.lv) (S.vmap || (S.vmap = new Map())).set(u.id, {vid:u.vid, side:u.side, type:u.type});   // so a missile still in flight credits the right pilot
   return u;
 }
 
@@ -9799,11 +9801,13 @@ function levelStart(id){
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
-  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}};
+  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}, kc:{}};
+  S.vmap = new Map();                                          // every unit's lasting identity this level, for veteran kill credit
   S.lv.waves = wavePlan(L);
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
   for(const u of S.units) if(u.side === L.player) techFilter(u, L.id);   // the campaign's unlocks so far (carrier groups are placed apart)
+  vetSeed(L);                                                 // the campaign's veterans, handed to this level's aircraft of their type
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
     .concat((L.bonus || []).map(o=>Object.assign({role:'bonus', state:'open', held:0}, o)))
     .concat(L.lose.map(o=>Object.assign({role:'lose', state:'open'}, o)));
@@ -9998,8 +10002,8 @@ function levelHome(u, dt){
     u.alive = false; u.landed = 1; S.sel = S.sel.filter(i=>i !== u.id);
     if(H.kind === 'edge'){ u.departed = 1; if(u.T.fighter) S.lv.escaped[u.side] = (S.lv.escaped[u.side] || 0) + 1; }
     else if(H.kind === 'flycv') flyDock(u, H.cv);
-    else S.lv.turn.push({type:u.type, side:u.side, cs:u.cs, grp:u.lvGrp, order:u.lvOrder || null, deck:H.kind === 'deck' ? 1 : 0, field:H.f || null,
-                         eta:S.t + (H.kind === 'deck' ? 15 : 30)});    // turned round: 15 minutes on a deck, 30 at a field
+    else S.lv.turn.push({type:u.type, side:u.side, cs:u.cs, grp:u.lvGrp, order:u.lvOrder || null, deck:H.kind === 'deck' ? 1 : 0, field:H.f || null, vid:u.vid,
+                         eta:S.t + (H.kind === 'deck' ? 15 : 30)*vetTurn(u)});    // turned round: 15 minutes on a deck, 30 at a field, shorter for a veteran
   }
   return true;
 }
@@ -10043,7 +10047,7 @@ function flyLaunchOne(u, t, i){
 }
 // a jet back aboard her flying carrier: rearmed and refuelled over a deck's turnaround, then ready to go out again
 function flyDock(j, cv){
-  S.lv.turn.push({type:j.type, side:j.side, cs:j.cs, grp:j.lvGrp, fly:cv.id, eta:S.t + FLYCV_TURN});
+  S.lv.turn.push({type:j.type, side:j.side, cs:j.cs, grp:j.lvGrp, fly:cv.id, vid:j.vid, eta:S.t + FLYCV_TURN*vetTurn(j)});
 }
 function flyStranded(u, dt){
   if(!u.stranded){ u.stranded = 1; if(u.side === S.cfg.side) say(u.cs+' has lost her carrier and has nowhere to land.', 'bad'); }
@@ -10424,7 +10428,7 @@ function stepLevel(dtMin){
     if(g.deck){ const cv = carriersOf(g.side).find(c=>c.alive); if(cv) at = [cv.x - 4, cv.y - 4]; }
     else if(g.field) at = [g.field.x, g.field.y];
     if(!at) continue;                                            // her deck is gone, and she with it
-    const u = levelAdd(g.type, at[0], at[1], {side:g.side, cs:g.cs, grp:g.grp, hdg:g.side === 'blue' ? Math.PI : 0});
+    const u = levelAdd(g.type, at[0], at[1], {side:g.side, cs:g.cs, grp:g.grp, vid:g.vid, hdg:g.side === 'blue' ? Math.PI : 0});
     if(g.deck) u.lvDeck = 1;
     if(g.order) levelOrder(u, g.order, L);
   }
@@ -10596,11 +10600,41 @@ function waveTableHtml(){
 }
 // the next of your waves on the clock, for the status strip
 function waveNext(){ const me = S.cfg.side; return S.lv.waves.find(w=>w.side === me && (w.state === 'warned' || w.state === 'queued')); }
+/* ---- Veterancy (the outline's §Veterancy). Aircraft earn ranks by kills: Veteran, Elite, Heroic (one, two and three
+   chevrons). Each rank adds hit chance and evasion and shortens turnaround. Survivors carry over to the next level of the
+   campaign. The kill tally lives in S.lv.kc, keyed by each unit's lasting vid, so it survives a turnaround, the pilot dying
+   mid-flight and save/reload. PLACEHOLDERS: the kill thresholds and the effect sizes below. Ranks work only in a level
+   (S.lv), so the war is untouched; every side earns them, but only the player's carry over, and under strict fog chevrons
+   show on your own aircraft alone. */
+const VET_KILLS = [2, 5, 9];                                   // kills for Veteran, Elite, Heroic (PLACEHOLDER)
+const VET_HIT = [1, 1.08, 1.16, 1.25], VET_EVA = [1, 0.93, 0.86, 0.78], VET_TURN = [1, 0.9, 0.8, 0.7];   // by rank (PLACEHOLDER)
+const RANK_NAME = ['', 'Veteran', 'Elite', 'Heroic'];
+function vetType(ty){ const T = TYPE[ty]; return !!(T && T.cruise && !T.flycv); }   // a crewed or unmanned aircraft, not a flying carrier
+function vetKills(u){ return (S.lv && u && u.vid != null && S.lv.kc) ? (S.lv.kc[u.vid] || 0) : 0; }
+function rankOf(u){ if(!S.lv || !u || !vetType(u.type)) return 0; const k = vetKills(u); return k >= VET_KILLS[2] ? 3 : k >= VET_KILLS[1] ? 2 : k >= VET_KILLS[0] ? 1 : 0; }
+function vetHit(u){ return VET_HIT[rankOf(u)]; }               // a veteran's shot is likelier to connect
+function vetEva(u){ return VET_EVA[rankOf(u)]; }               // a veteran is harder to hit
+function vetTurn(u){ return VET_TURN[rankOf(u)]; }             // a veteran is turned round faster
+// whose shot it was: the live unit if it is still up, else its lasting identity (it may have trapped and gone back aboard)
+function shooterInfo(id){ if(id == null) return null; const u = S.byId.get(id); if(u) return {vid:u.vid, side:u.side, type:u.type}; return (S.vmap && S.vmap.get(id)) || null; }
+// the campaign's veterans, handed to this level's aircraft of their type, the most-decorated first
+function vetSeed(L){
+  const t = teamOf(L.id), pv = (t && PROG[t] && PROG[t].vets) || null; if(!pv) return;
+  const pool = {}; for(const ty in pv) pool[ty] = pv[ty].slice().sort((a, b)=>b - a);
+  for(const u of S.units){ if(!u.alive || u.side !== L.player || !vetType(u.type)) continue;
+    const q = pool[u.type]; if(q && q.length) S.lv.kc[u.vid] = q.shift(); }
+  // PLACEHOLDER: veterans whose type this level does not field are dropped, not banked (logged in progress.md)
+}
 // a unit lost in a level, for the objectives: who lost it, and whether the other side shot it down
 function levelLoss(u, how){
   const V = S.lv; if(!V) return;
   // whose it was, by the shot that did it: the count of aircraft each side has shot down and ships it has sunk
   const by0 = u.killFrom != null ? S.byId.get(u.killFrom) : null, bs0 = by0 && by0.side !== u.side ? by0.side : null;
+  // the kill to the pilot who fired it, for their rank: a hostile aircraft shooter, not a flameout, not their own side
+  if(how !== 'flameout' && u.killFrom != null){
+    const sh = shooterInfo(u.killFrom);
+    if(sh && sh.side !== u.side && hostile(sh.side, u.side) && vetType(sh.type)) V.kc[sh.vid] = (V.kc[sh.vid] || 0) + 1;
+  }
   if(u.T.ship || u.T.sub){
     V.sunk[u.side] = (V.sunk[u.side] || 0) + 1;
     if(bs0){ V.sunkBy[bs0] = (V.sunkBy[bs0] || 0) + 1; if(u.T.sub) (V.subBy[bs0] || (V.subBy[bs0] = {}))[u.side] = 1; }
@@ -10816,6 +10850,12 @@ function progWin(V){
   const b = V.obj.filter(o=>o.role === 'bonus'), got = P.bonus[V.id] || [];
   b.forEach((o, i)=>{ if(o.state === 'met' && !got.includes(i)) got.push(i); });
   if(b.length) P.bonus[V.id] = got;
+  // the veterans who came through: the player's aircraft still up, and those turned round on a deck or field (alive, but off the map)
+  const vets = {}, add = (ty, k)=>{ if(k >= VET_KILLS[0]) (vets[ty] || (vets[ty] = [])).push(k); };
+  for(const u of S.units) if(u.alive && u.side === t && vetType(u.type)) add(u.type, vetKills(u));
+  for(const g of (V.turn || [])) if(g.side === t && g.vid != null && vetType(g.type)) add(g.type, (V.kc && V.kc[g.vid]) || 0);
+  for(const ty in vets) vets[ty].sort((a, b)=>b - a);
+  P.vets = vets;                                              // the campaign's core force, carried to the next level
   progSave();
   levelMenu(); freePlaySync();                               // the Grey Team or free play may have opened
 }
@@ -15634,6 +15674,7 @@ function stepMissiles(dt){
       if(!t.T.ship && !t.T.sam && !agile(t) && (t.T.hva || t.T.aew || t.T.asw || t.type === 'WZ7')) pk *= cmShot(m, t);   // chaff, flares, decoys, turning away
       if(t.T.fighter || t.T.hva || t.T.aew || t.T.asw) pk *= shotGeom(m, t);   // how far it came, and from which side
       if(t.defend) pk *= WPN[m.w].ir ? PK_GEOM.defIR : PK_GEOM.defend;
+      if(S.lv){ pk *= vetHit(byId(m.from)); pk *= vetEva(t); }   // in a level: the shooter's rank sharpens the shot, the target's helps it dodge
       const hit = rnd() < pk;
       if(m.aa){ const R = aaRec(m.side, m.w); if(hit){ R.h++; R.b[m.bi][1]++; } }
       if(hit){
@@ -19851,6 +19892,15 @@ function spreadMarks(ms){
   }
   for(const m of ms) AIR_OFF.set(m.key, [m.px - m.x, m.py - m.y]);
 }
+// a rank's chevrons, stacked above a point: thin carets pointing up, one per rank (Veteran, Elite, Heroic)
+function drawChevrons(g, x, y, rank, col){
+  if(!rank) return;
+  g.save(); g.strokeStyle = col; g.lineWidth = 1.4; g.lineJoin = 'round'; g.lineCap = 'round';
+  for(let i=0;i<rank;i++){ const yy = y - i*3; g.beginPath(); g.moveTo(x - 3.2, yy); g.lineTo(x, yy - 2.4); g.lineTo(x + 3.2, yy); g.stroke(); }
+  g.restore();
+}
+// the rank shown for a flight: the highest among its aircraft, and only on your own (strict fog hides the enemy's)
+function flightRank(us){ if(!us.length || us[0].side !== S.cfg.side) return 0; let r = 0; for(const u of us) r = Math.max(r, rankOf(u)); return r; }
 function drawAirMarks(list){
   AIR_MARKS = []; AIR_MARK_OF = new Map();
   if(!list.length) return;
@@ -19872,6 +19922,7 @@ function drawAirMarks(list){
     }
     if(sel){ g.strokeStyle = '#F2F5F8'; g.lineWidth = 1.6; g.beginPath(); g.arc(m.px, m.py, m.r*1.55 + 4, 0, Math.PI*2); g.stroke(); }
     drawShape(g, m.kind, m.px, m.py, m.r, m.col, m.hollow, m.hdg);
+    drawChevrons(g, m.px, m.py + m.r*1.55 + 10, flightRank(m.us), m.col);   // a veteran flight's chevrons, below the shape
     if(m.us.length > 1){
       g.font = '600 11px "IBM Plex Mono", monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(m.us.length, m.px + m.r + 2, m.py + m.r*0.75);
@@ -20124,6 +20175,7 @@ function drawUnit(u, dim){
     ctx.fillText(String(u.flight), x - (8 + 7*sc), y - (2 + 5*sc));
   }
   const mine = (S.sel||[]).includes(u.id);
+  if(u.side === S.cfg.side && S.lv && rankOf(u)) drawChevrons(ctx, x, y - (9 + 7*sc), rankOf(u), teamColor(u.side));   // this veteran's chevrons, above her
   const crowd = (u.inSq && cam.k <= SQ_TAGS_K && !(mine && S.sel.length <= 2)) || (u.tagOff && !mine);   // her squadron's, or her flight's, label speaks for her
   if(redPlay() && u.side==='red' && !u.T.ship && !u.fake && (tagZoom() || mine) && !crowd && !S.range){
     // commanding their side, a tag on each of your aircraft: what it is and what it has left
@@ -20657,7 +20709,7 @@ function inspTick(force){
     name = inspName(u);
     const unit = inspUnit(u);
     if(u.T.ship || u.T.sub || groundUnit(u) || u.T.hva) sub = [inspType(u), unit].filter(Boolean).join(' · ');
-    else if(f){ const fq = Math.round(100*clamp(u.fuel/u.T.fuel, 0, 1)); sub = [u.T.n, unit, fq+'%'].filter(Boolean).join(' · '); }
+    else if(f){ const fq = Math.round(100*clamp(u.fuel/u.T.fuel, 0, 1)), rk = rankOf(u); sub = [u.T.n, unit, rk ? RANK_NAME[rk] : '', fq+'%'].filter(Boolean).join(' · '); }
     else sub = [inspType(u), 'hostile'].join(' · ');
     if(!UI.imin) body = f || u.T.jp || u.T.roc ? inspOne(u) : inspFoe(u);
     cls = f ? '' : 'foe';
