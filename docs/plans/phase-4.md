@@ -88,8 +88,8 @@ outline decides the numbers.
 - **Cards.** A tap on a shape or drawing opens its intel card (drawing, name, country, status, speed, radius, ceiling,
   radar range and return, weapons, what it carries, its flight's task and group). Your own cards hold the orders, and a tap
   on the sea then sends the group; an enemy's card has none. The Armory's card code (`armoryArt`, `armoryStats`) is reused.
-- **My step-3 pop-up** (`intelTick`) is re-keyed to identification, so it never names an unknown contact. Whether it stays
-  beside the tap-to-open card is a question below.
+- **My step-3 pop-up** (`intelTick`) is re-keyed to identification, so it never names an unknown contact. **The designer chose
+  Option A (13 December): the first-sighting pop-up stays beside the tap-to-open card.**
 - **Tests:** the three identification rules, the 4-minute memory, unknown and last-seen drawing, card content for own and
   enemy, orders from the card, saves.
 
@@ -166,5 +166,5 @@ Each from the outline's table, forces from `FORCES.oob` where the pack has them,
 - **Phase 7:** the frame-rate check of shapes with 150 aircraft a side.
 
 ## New question for the designer (13 December)
-7. **The step-3 pop-up:** keep it beside the tap-to-open card (it announces a first sighting of an identified type, with the
+7. RESOLVED (13 Dec): Option A — the first-sighting pop-up stays beside the tap-to-open intel card.
    log line), or drop it and let the log line and the Armory's list do that job? I'd keep it.
