@@ -9826,21 +9826,21 @@ function levelPlaceGroup(L, side, e){
   }
   return out;
 }
-// The air group's formation, the shield V (the designer's choice, 7 December): the four An-225s fly the front pair and the
-// arms of the V, the CL-1201 inside it behind the front pair, a V of three A380s off each side and two A380s behind her.
-// Slots are in steps of FORM_STEP nm, across (left negative) and back from the CL-1201; neighbours sit inside each other's
-// laser reach. Any aircraft past the slots fly in rows behind.
-const FORM_STEP = 2.5;
-const SHIELD_V = {AN225:[[-1,-0.8], [1,-0.8], [-2,0.2], [2,0.2]],
-  A380:[[-3.2,0.8], [3.2,0.8], [-0.7,1.2], [0.7,1.2], [-2.2,1.6], [2.2,1.6], [-4.2,1.6], [4.2,1.6]]};
+// The air group's formation, from the outline's slot table. Slots are in nautical miles from the CL-1201, across (+ is
+// right of the heading) and back (the outline's ahead, turned about); on the map they are spread FORM_STEP = 1.4 times
+// wider, to leave room for the bigger drawings. The CL-1201 leads at (0, 0) in the main V with the four An-225s, an A380 V
+// off each side and a pair behind; her wings take their own slots when they fly (Phase 5). Any past the slots fly in rows behind.
+const FORM_STEP = 1.4;
+const SHIELD_V = {AN225:[[-4,4], [4,4], [-8,8], [8,8]],
+  A380:[[-18,6], [18,6], [-22,10], [22,10], [-14,10], [14,10], [-4,16], [4,16]]};
 function shieldV(T0, px, py, place, grp){
   const F = {ids:[], slots:{}, step:FORM_STEP}, h = 0, k = FORM_STEP;    // the group faces east as it is placed
   let extra = 0;
   const put = (t, sl)=>{ const u = place(t, px + (-sl[0]*Math.sin(h) - sl[1]*Math.cos(h))*k, py + (sl[0]*Math.cos(h) - sl[1]*Math.sin(h))*k);
     u.hdg = h; u.formG = grp; F.ids.push(u.id); F.slots[u.id] = sl; };
   put('CL1201', [0, 0]);                                                 // she leads; the front An-225s after her if she is lost
-  for(const t of ['AN225', 'A380']) for(let i=0;i<(T0[t] || 0);i++) put(t, (SHIELD_V[t] || [])[i] || [-1.5 + (extra % 4), 2.6 + Math.floor(extra++/4)]);
-  for(const t in T0) if(TYPE[t].flycv && !['CL1201', 'AN225', 'A380'].includes(t)) for(let i=0;i<T0[t];i++) put(t, [-1.5 + (extra % 4), 2.6 + Math.floor(extra++/4)]);
+  for(const t of ['AN225', 'A380']) for(let i=0;i<(T0[t] || 0);i++) put(t, (SHIELD_V[t] || [])[i] || [-6 + 4*(extra % 4), 22 + 4*Math.floor(extra++/4)]);
+  for(const t in T0) if(TYPE[t].flycv && !['CL1201', 'AN225', 'A380'].includes(t)) for(let i=0;i<T0[t];i++) put(t, [-6 + 4*(extra % 4), 22 + 4*Math.floor(extra++/4)]);
   (S.lv.form = S.lv.form || {})[grp] = F;
 }
 // the formation's leader: the first of the group still flying
@@ -9856,10 +9856,12 @@ function formKeep(u, dt){
   const F = u.formG != null && S.lv && S.lv.form ? S.lv.form[u.formG] : null; if(!F) return false;
   const L = formLead(F); if(!L) return false;
   if(L === u){
-    let out = 0, slow = u.T.cruise;
+    let out = 0, slow = u.T.cruise, half = 0;
     for(const id of F.ids){ const z = byId(id); if(!z || !z.alive || z === u) continue;
-      slow = Math.min(slow, z.T.cruise); const p = formSpot(F, z, u); if(Math.hypot(z.x - p[0], z.y - p[1]) > 1.5) out = 1; }
+      slow = Math.min(slow, z.T.cruise); const p = formSpot(F, z, u); if(Math.hypot(z.x - p[0], z.y - p[1]) > 1.5) out = 1;
+      half = Math.max(half, Math.hypot(F.slots[z.id][0] - F.slots[u.id][0], F.slots[z.id][1] - F.slots[u.id][1])*F.step); }
     u.formSlow = (out ? 0.8 : 1)*slow/u.T.cruise;
+    u.formHalf = half;                       // how far her outermost aircraft fly from her: she turns no tighter than they can follow
     return false;
   }
   u.formSlow = 0;
@@ -14787,7 +14789,8 @@ function moveTo(u, dt, away){
   let d = want - u.hdg;
   while(d>Math.PI) d-=Math.PI*2;
   while(d<-Math.PI) d+=Math.PI*2;
-  const turn = (u.T.ship || u.T.sub) ? 1.1 : 2.6;    // a carrier does not pivot like a fighter
+  let turn = (u.T.ship || u.T.sub) ? 1.1 : 2.6;    // a carrier does not pivot like a fighter
+  if(u.formHalf && u.formSlow) turn = Math.min(turn, 0.4*spd/u.formHalf);   // a formation's leader turns in a wide arc
   const nh = u.hdg + clamp(d, -turn*dt, turn*dt), nx = u.x + Math.cos(nh)*spd*dt, ny = u.y + Math.sin(nh)*spd*dt;
   // an escort keeping station does not close a coast with her hull as drawn already reaching it: she
   // lies stopped, turning, until her way opens or the carrier's track gives her another; after a couple
