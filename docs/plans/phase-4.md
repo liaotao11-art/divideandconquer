@@ -1,4 +1,4 @@
-# Phase 4: the campaign layer (plan, approved 7 December 2026)
+# Phase 4: the campaign layer (plan, approved 7 December 2026; amended 13 December: steps 4a and 4b added, phase table approved)
 
 **Gate (the outline's build plan):** Act I is complete for all three sides. Levels 1 to 4 of the Blue, Red and Grey Team
 campaigns are built and played in order: each must be won to open the next, unlocks and surviving veterans carry from one
@@ -49,7 +49,50 @@ session can push. Commit after each step that passes its tests; tag `gate-4` loc
 - **Intel cards**: the first time an enemy type appears on the player's picture in any level, a card shows its drawing and
   record. The game does not pause for it; a note in the message log opens it again. Types met are saved (step 1).
 
-### 4. Veterans
+### 4a. Seeing aircraft at every zoom (the outline's "Seeing aircraft at every zoom", added 13 December)
+**Done first:** the tenth pack file (the John Lewis oiler) is inlined and has its game type `OILER`.
+Reuse the zoom demo's ideas and code (`docs/demos/README.md`: `KINDS`, `shapePath`, `drawShape`, `spread`, `drawMark`); the
+outline decides the numbers.
+- **Size.** Replace `airIconK`/`airSc` with a size for each type: longest side on the map = 2.1 km × √(its longest
+  dimension in metres ÷ 18), checked against the outline's 2.2 km (fighter), 4.4 km (A380) and 9.1 km (CL-1201). The
+  icon no longer shrinks as you zoom in; it grows with the map.
+- **Two levels.** A flight is drawn as its aircraft while its drawings are 10 px or more on screen, and as one shape
+  below that. A flight is the squadron the game already groups (`sqGroups`) or a level group (`lvGrp`) of one type and side.
+- **Shapes.** `airKind(T)` gives each air type its kind from `TYPE` and the pack (the narrower kind wins: J-16D and
+  EA-18G are jammers); hollow for drones. A test fails if any air type has no kind. Shape, count, heading line, white ring
+  and name for the selected flight. Shapes that overlap step apart with a line back to a dot (`spread`).
+- **Labels and key.** One label per flight, never over another label or a drawing, the selected flight first, then the
+  biggest. The per-aircraft tags go. The shape key sits in a corner and can be hidden.
+- **Ships and submarines.** The hull marker below 10 px, in the side's colour, upright, with a heading line, a different
+  hull for each type in the outline's table (hollow for uncrewed). Land-unit and site markers come in step 5.
+- **Formations.** `SHIELD_V` and `FORM_STEP` give way to the outline's slot table (main V, A380 Vs and pair, the drone
+  screen in finger-fours, high cover, flank barrier, rear guard, close escort), spread 1.4× on the map; holding orbits
+  about 29 km apart, 7–10 km in radius. The wings stay as they launch today (the wings-aboard rules are Phase 5).
+- **Retired:** `airIconK`, `SHIELD_V`, `tools/air-group-screen.mjs` (with its screenshots). `t26` is rewritten for the new
+  slots.
+- **Tests:** a new `t29-air-zoom`: sizes against the outline's values; the 10 px threshold by zoom; a kind for every air
+  type; hollow drones; shapes step apart; one label per flight; tapping a shape selects its flight; both viewports with
+  screenshots. Re-run t01–t03, t05–t07, t12, t14, t15, t18, t20, t25–t28.
+- **Risks:** the draw loop is the hottest code (150 aircraft a side); shapes and the spread cost O(n²) on shapes only, and
+  the frame rate is checked in Phase 7. Existing screenshot tests change.
+
+### 4b. Intel cards and unknown contacts (the same sections, added 13 December)
+- **Identification.** A radar plane identifies every contact it holds out to its full range; a fighter (any type with the
+  fighter shape, drones included) identifies those inside its own radar range; any other sensor (a ship, a ground radar)
+  identifies one it holds within half its range. A contact stays identified while any sensor holds it and for 4 game
+  minutes after (`S.ident[side]`, in saves). Found later, it is unknown again.
+- **Unknown contacts** are a dashed ring with a question mark in off-white, with a card that shows only position, heading
+  and speed. **Last-seen markers** take the contact's own shape, dashed and fading over 4 minutes (the unknown ring if it
+  was never identified); Falcon Sweep's ring marker goes.
+- **Cards.** A tap on a shape or drawing opens its intel card (drawing, name, country, status, speed, radius, ceiling,
+  radar range and return, weapons, what it carries, its flight's task and group). Your own cards hold the orders, and a tap
+  on the sea then sends the group; an enemy's card has none. The Armory's card code (`armoryArt`, `armoryStats`) is reused.
+- **My step-3 pop-up** (`intelTick`) is re-keyed to identification, so it never names an unknown contact. Whether it stays
+  beside the tap-to-open card is a question below.
+- **Tests:** the three identification rules, the 4-minute memory, unknown and last-seen drawing, card content for own and
+  enemy, orders from the card, saves.
+
+### 4. Veterans (after 4a and 4b, so the chevrons are drawn once, on the new labels, cards and shapes)
 - Each unit counts its kills (from the kill credit added for the Grey levels).
 - **Ranks: Veteran, Elite, Heroic** (one, two, three chevrons). Each adds hit chance and evasion and shortens turnaround
   (the outline). The thresholds and effects below are my **PLACEHOLDERS**.
@@ -75,8 +118,11 @@ Each from the outline's table, forces from `FORCES.oob` where the pack has them,
   every hour a choice of 4 J-10C or another HQ-9B battery. Blue in three waves: B-1Bs with JASSM-ER, Tomahawks, F-35As
   with AARGM. Needs sites (airfields) and a way to deliver the Tomahawks (question 5).
 - **Red 4, Wolves in the Timor Sea (Australia and the Coral Sea).** 4 Type 039A, a Type 093, 2 KQ-200 against a convoy of
-  4 supply ships with 2 Burkes and a Virginia, and 2 P-8As from Darwin at 1:00. The theatre is built in Phase 5: it runs on
-  a stand-in (`theatre:'coral', standIn:'philsea'`), as CLAUDE.md says. Needs a supply ship (question 4).
+  4 supply ships (the John Lewis oiler, `OILER`, now in the pack) with 2 Burkes and a Virginia, and 2 P-8As from Darwin at 1:00. The theatre is built in Phase 5: it runs on
+  a stand-in (`theatre:'coral', standIn:'philsea'`), as CLAUDE.md says. The supply ships are the oiler, so question 4 is gone.
+- **Land-unit and site markers** (the outline's "Ship, land and site markers"): a rectangle frame with the unit's mark for
+  batteries and radars, a round frame for sites, in the holder's colour (off-white while nobody holds one); only the
+  types these five levels use are built now, the rest come with their levels in Phase 5.
 - **Sites**, new: a named ground target (an airstrip or airfield) placed by a level, struck by land-attack missiles and
   bombs (CJ-10, JASSM, Tomahawk, YJ-83K at a target ashore). It is "working" until it has taken enough hits, and then out
   of action for the rest of the level (PLACEHOLDER: 4 hits). A level's `protect` and `destroy` objectives can name a site.
@@ -105,8 +151,19 @@ Each from the outline's table, forces from `FORCES.oob` where the pack has them,
    promotion announcements and medals for Phase 6. OK?
 3. **Carry-over by type**, as in step 4 (a veteran takes the place of a unit of the same type in the next level, or waits
    for one). OK?
-4. **Red 4's supply ships:** the game has no supply ship. Proposed: a Blue "supply ship" with the RO-RO ferry's numbers and
-   drawing, marked PLACEHOLDER, until you add one to the pack.
+4. **Red 4's supply ships:** (changed 13 December) the pack now has the John Lewis oiler; the convoy uses it. No stand-in.
 5. **Red 3's Tomahawks:** proposed as a wave of 2 Burke destroyers that come in at the east edge and fire their Tomahawks
    at the airfields (the destroyers then fight on as ordinary units).
 6. **Sites:** out of action after 4 hits for the rest of the level, with no repairs inside a level. OK?
+
+## Moved to later phases (the designer's phase table, 13 December)
+- **Phase 5, first step:** the wings aboard at the start of a Grey level, **Fly in formation** and **Recover wings** on the
+  card, losses and "no firing while aboard". It changes Grey 1 to 4, which stay hard until Phase 7. The remaining land and
+  site markers come with the levels that use them.
+- **Phase 6:** missiles at every zoom (true drawings from 6 px, marks, 30-second trails, merged salvos, dashed lines with
+  time to impact) and the inbound ring and announcer line.
+- **Phase 7:** the frame-rate check of shapes with 150 aircraft a side.
+
+## New question for the designer (13 December)
+7. **The step-3 pop-up:** keep it beside the tap-to-open card (it announces a first sighting of an identified type, with the
+   log line), or drop it and let the log line and the Armory's list do that job? I'd keep it.
