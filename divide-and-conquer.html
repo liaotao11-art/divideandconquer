@@ -295,6 +295,11 @@
   .arm-card .arm-st{font-size:11.5px;color:var(--ink-dim);}
   .arm-card .arm-new{position:absolute;top:8px;right:10px;font-size:10.5px;letter-spacing:.12em;color:var(--sodium);}
   #lv-armory{float:right;}
+  /* the shape key: every shape for a kind of aircraft, in a corner of the map */
+  #shapekey{position:fixed;left:10px;bottom:10px;z-index:12;background:rgba(8,13,20,.92);border:1px solid var(--rule);border-radius:3px;padding:6px 10px 6px;font-size:11.5px;color:var(--ink);}
+  #shapekey .sk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;} #shapekey .sk-h button{background:none;border:0;color:var(--ink-dim);font-size:15px;cursor:pointer;}
+  #shapekey .sk-row{display:flex;align-items:center;gap:8px;height:22px;}
+  #sk-open{position:fixed;left:10px;bottom:10px;z-index:12;background:rgba(8,13,20,.92);border:1px solid var(--rule);color:var(--ink-dim);font-size:11px;padding:4px 8px;border-radius:3px;cursor:pointer;}
   #intel{position:fixed;left:12px;bottom:64px;width:300px;z-index:15;}
   #intel .arm-card{box-shadow:0 6px 24px rgba(0,0,0,.5);}
   h1{font-size:27px;line-height:1.04;margin:14px 0 2px;font-weight:600;letter-spacing:-.015em;}
@@ -1111,6 +1116,8 @@
   <div class="wrap" id="armorybody"></div>
 </div>
 <div id="intel" class="hidden" role="status" aria-live="polite"></div>
+<div id="shapekey" class="hidden"><div class="sk-h"><b>Shapes</b><button id="sk-close" title="Hide the key">×</button></div><div id="sk-list"></div></div>
+<button id="sk-open" class="hidden" title="Show the shape key">Shape key</button>
 
 <div class="screen hidden" id="night">
   <div class="wrap" id="nightbody"></div>
@@ -2625,11 +2632,41 @@ const SHIP_K = 0.6, AIR_K = 0.72;
 // screen there; zoomed in past it they grow with the plot, a ship drawn from there in at her hull's
 // size at sea.
 function iconK(){ return Math.max(cam.k, fitK(), 0.9); }
-// Aircraft (the designer's choice, 7 December): the closer you zoom, the nearer their true scale, so a formation can be
-// told apart. Out to twice the opening zoom they keep their size on the screen; past that they shrink with the square root
-// of the zoom, every aircraft alike, so the biggest stay the biggest.
-function airIconK(){ const f = Math.max(fitK(), 0.9), k = cam.k; return k <= 2*f ? f : f*Math.sqrt(2*f/k); }
-function airSc(){ return 0.43 * airIconK() * AIR_K; }                 // world, nautical miles
+/* ---------------- how big aircraft are drawn, and when they become shapes ----------------
+   The outline's "Seeing aircraft at every zoom": a drawing's longest side on the map is 2.1 km x the square root of the
+   aircraft's longest dimension in metres over 18 (2.2 km for a fighter, 4.4 km for an A380, 9.1 km for the CL-1201), so the big
+   ones stay bigger than the fighters without covering the map. It grows with the map as you zoom in. A flight whose drawings
+   come out under 10 px on the screen is drawn as one shape for its kind of aircraft instead (drawAirMarks). */
+// the longest side in metres of the types the pack has no record for: public figures, rounded. PLACEHOLDERS to check.
+const AIR_DIM = {F22:18.9, F35:15.7, F15EX:19.4, FLK:21.9, J20:20.3, J10:16.4, F16:15, FCK1:14.5, F18:18.3, EA18G:18.3, F35C:15.7, F18T:18.3,
+  J15:21.9, J15T:22, J35:17.3, J16D:21.9, GJ11:14, FQ42:11, FQ44:9, H6K:34.8, JH7:16.4, E2D:24.6, KJ500:38, B1B:44.8, AWACS:46.6, TKR:41,
+  KQ200:38, F15J:19.4, F35B:15.7, LMU:3};
+function airDimM(t){ const P = TYPE[t].pack && window.FORCES && FORCES.byId(TYPE[t].pack), d = P && P.dims; return d ? Math.max(d.len || 0, d.span || 0) : (AIR_DIM[t] || 18); }
+function airLenNm(t){ return 2.1/1.852*Math.sqrt(airDimM(t)/18); }          // world, nautical miles
+function airPx(t){ return airLenNm(t)*cam.k; }                                // its drawing's longest side on the screen
+const AIR_NAT = {};
+// an icon's longest side in its own drawing units at scale 1, measured once by drawing it off-screen
+function airNat(t){
+  if(AIR_NAT[t]) return AIR_NAT[t];
+  const N = 700, c = document.createElement('canvas'); c.width = c.height = N;
+  const keep = {ctx, airSc, spr:UI.spr, labels:UI.labels, cam:Object.assign({}, cam), S, sel:S && S.sel, range:S && S.range};
+  if(!S) S = {sel:[], units:[], t:0, cfg:{side:'blue'}};
+  ctx = c.getContext('2d'); UI.spr = 0; UI.labels = 'off'; S.range = 1; S.sel = []; cam.k = 1; cam.x = 0; cam.y = 0; airSc = ()=>1;
+  let w = 0;
+  try {
+    drawUnit({id:-1, type:t, T:TYPE[t], side:'grey', x:N/2, y:N/2, hdg:0, alive:true, hp:1, bvr:0, wvr:0, asm:0, load:'aam', aboard:{}});
+    const d = ctx.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = -1, y1 = -1;
+    for(let y=0;y<N;y++) for(let x=0;x<N;x++) if(d[(y*N + x)*4 + 3] > 40){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+    w = Math.max(x1 - x0, y1 - y0) + 1;
+  } catch(e){}
+  ctx = keep.ctx; airSc = keep.airSc; UI.spr = keep.spr; UI.labels = keep.labels; Object.assign(cam, keep.cam); S = keep.S; if(S){ S.sel = keep.sel; S.range = keep.range; }
+  return AIR_NAT[t] = Math.max(4, w);
+}
+// the scale an aircraft's drawing is made at (pixels to a drawing unit); with no aircraft given, a fighter's, for the labels' spacing
+function airSc(u){ const t = u && u.type || 'F22'; return airPx(t)/airNat(t); }
+// the old icon scale, kept for what is still sized by it: the missiles (until their own rules come in Phase 6) and the tags
+function oldIconK(){ const f = Math.max(fitK(), 0.9), k = cam.k; return k <= 2*f ? f : f*Math.sqrt(2*f/k); }
+function oldAirSc(){ return 0.43 * oldIconK() * AIR_K; }
 const SIM_PER_REAL = 15;                   // sim seconds per real second at 1x
 const SAFETY_CAP = 1440;                   // a day of game time: a backstop, so a true stalemate cannot run forever
 const DAY_END = 300;                       // a single battle's daylight, in minutes from dawn
@@ -4559,7 +4596,7 @@ function drawMsamPart(p, q, sc, c){
 }
 // Red's ASN-301 launch teams on the Fujian coast, a truck each, and the WZ-7 scout
 function drawAsnTeams(){
-  const sc = airSc(), lf = labelFade(), c = teamColor('red');
+  const sc = oldAirSc(), lf = labelFade(), c = teamColor('red');
   for(const T of (S.asnT || [])){
     const [x, y] = w2s(T.x, T.y);
     if(x < -60 || y < -60 || x > cw + 60 || y > ch + 60) continue;
@@ -4584,7 +4621,7 @@ function drawWZ7(c, sc){
   ctx.fillStyle = c; ctx.strokeStyle = c;
 }
 function drawMsams(){
-  const sc = airSc(), lf = labelFade(), c = teamColor('red');
+  const sc = oldAirSc(), lf = labelFade(), c = teamColor('red');
   for(const q of (S.msams || [])){
     const [x, y] = w2s(q.x, q.y);
     if(x < -90 || y < -90 || x > cw + 90 || y > ch + 90) continue;
@@ -15997,6 +16034,7 @@ function placeLabel(text, x, y, dir, force){
   return false;
 }
 function draw(){
+  shapeKeySync();
   RMF = reducedMotion();
   if(!S){ ctx.fillStyle = '#070B11'; ctx.fillRect(0,0,cw,ch); return; }
   GEN.n = 0; draw.lbl = [];
@@ -16275,12 +16313,15 @@ function draw(){
   for(const u of S.units){ if(u.alive && u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
   for(const u of S.units){ if(u.alive && (u.T.ship || u.T.sub) && !u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
   draw.shipTags = null;
+  const shaped = [];
   for(const u of S.units){
     if(!u.alive || u.T.ship || u.T.sub) continue;
     if(!plotted(u)) continue;                                        // not on your picture: not on the plot
     if(!onScr(u)) continue;
+    if(airShaped(u)){ shaped.push(u); continue; }                    // too small to draw: its flight is drawn as a shape
     drawUnitF(u);
   }
+  drawAirMarks(shaped);
   drawPl17Rings();
   drawTracks();
   // the labels, as many as the setting asks for: Fewest keeps what threatens you or decides the battle
@@ -16556,7 +16597,7 @@ function drawAewLabels(){
   for(const u of (S.aew || [])){
     if(!u.alive || !plotted(u)) continue;
     if(picked(u)) ring(u.x, u.y, u.T.aewR, 'rgba(230,176,122,.14)', [2,9]);
-    const [x,y] = w2s(u.x, u.y), dy = Math.max(14, 12*airSc()*2);
+    const [x,y] = w2s(u.x, u.y), dy = Math.max(14, 12*oldAirSc()*2);
     ctx.font = mf(9);
     ctx.fillStyle = 'rgba(230,176,122,.9)';
     placeLabel(u.T.n, x + 8, y - dy);
@@ -16593,7 +16634,7 @@ function drawAswLabels(){
   for(const u of S.units){
     if(!u.alive || !u.T.asw || !plotted(u)) continue;
     if(subsOn() && picked(u)) ring(u.x, u.y, SUB.sonar, 'rgba(230,176,122,.16)', [2,7]);
-    const [x,y] = w2s(u.x, u.y), dy = Math.max(14, 12*airSc()*2);
+    const [x,y] = w2s(u.x, u.y), dy = Math.max(14, 12*oldAirSc()*2);
     ctx.font = mf(9);
     ctx.fillStyle = 'rgba(230,176,122,.9)';
     placeLabel('KQ-200 sub-hunter', x + 8, y - dy);
@@ -16628,7 +16669,7 @@ function drawJ15Labels(){
     const txt = lead.T.n+(n > 1 ? ' ×'+n : '')+(g.role==='scout' ? scoutTxt
                                                   : ' · '+nm+' '+WPN[lead.T.asmW].name+' → '+nameOf(shipTarget(lead)).replace(/^the /,''));
     const [x,y] = w2s(lead.x, lead.y), tw = ctx.measureText(txt).width;
-    const dy = Math.max(12, 12*airSc() + 6);
+    const dy = Math.max(12, 12*oldAirSc() + 6);
     ctx.fillStyle = 'rgba(7,11,17,.75)'; ctx.fillRect(x - 3, y + dy, tw + 6, 12*txtK());
     ctx.fillStyle = 'rgba(234,196,106,.95)';
     ctx.fillText(txt, x, y + dy + 9*txtK());
@@ -16645,7 +16686,7 @@ function drawSweepLabels(){
     const lead = cv ? us.reduce((a,u)=>dist(u,cv) < dist(a,cv) ? u : a, us[0]) : us[0];
     const to = carriersOf('blue').length > 1 && cv ? nameOf(cv).replace(/^the /,'')+' group' : 'carrier group';
     const [x,y] = w2s(lead.x, lead.y), txt = typeCount(us)+' → '+to, tw = ctx.measureText(txt).width;
-    const dy = Math.max(12, 12*airSc() + 6);
+    const dy = Math.max(12, 12*oldAirSc() + 6);
     ctx.fillStyle = 'rgba(7,11,17,.75)'; ctx.fillRect(x - 3, y + dy, tw + 6, 12*txtK());
     ctx.fillStyle = 'rgba(224,161,56,.95)';
     ctx.fillText(txt, x, y + dy + 9*txtK());
@@ -16736,7 +16777,7 @@ function drawHuntLabels(){
   const txt = 'J-20 ×'+us.length+' · hunting '+(!live ? 'your support aircraft' : tgt.type==='AWACS' ? 'the E-3' : tgt.type==='TKR' ? 'your tankers' : 'the '+tgt.T.n);
   ctx.font = mf(9);
   const [x,y] = w2s(lead.x, lead.y), tw = ctx.measureText(txt).width;
-  const dy = Math.max(12, 12*airSc() + 6);
+  const dy = Math.max(12, 12*oldAirSc() + 6);
   ctx.fillStyle = 'rgba(7,11,17,.75)'; ctx.fillRect(x - 3, y + dy, tw + 6, 12*txtK());
   ctx.fillStyle = 'rgba(232,130,92,.95)';
   ctx.fillText(txt, x, y + dy + 9*txtK());
@@ -16768,7 +16809,7 @@ function drawRaidLabels(){
     if(!bs.length) continue;
     const nm = bs.reduce((a,b)=>a + (b.asm||0), 0), [x,y] = w2s(bs[0].x, bs[0].y);
     const txt = 'H-6J ×'+bs.length+(nm ? '  '+nm+' YJ-12' : '  empty, going home'), tw = ctx.measureText(txt).width;
-    const dy = Math.max(13, 21*airSc() + 3);      // below the bomber's wingtips, at her drawn size
+    const dy = Math.max(13, 21*oldAirSc() + 3);      // below the bomber's wingtips, at her drawn size
     ctx.fillStyle = 'rgba(7,11,17,.75)'; ctx.fillRect(x - 17, y + dy, tw + 6, 12*txtK());   // legible over its own escort
     ctx.fillStyle = 'rgba(217,140,95,.95)';
     ctx.fillText(txt, x - 14, y + dy + 9*txtK());
@@ -18614,7 +18655,7 @@ function drawRedSquadronLabels(groups){
     for(const u of g.us){ const [x,y] = w2s(u.x,u.y); lx = Math.min(lx, x); rx = Math.max(rx, x); top = Math.min(top, y); bvr += u.bvr||0; wvr += u.wvr||0; }
     const nm = g.red === 's' ? (RSQ[g.i] && RSQ[g.i].nm) : g.red === 'q' ? (NSQ[g.i] && NSQ[g.i].card) : (BSQ[g.i] && BSQ[g.i].nm);
     if(!nm) continue;
-    const sc = airSc(), lh = 10*txtK(), y1 = top - (8 + lh + 9*sc), y2 = y1 + lh, cx = (lx + rx)/2;
+    const sc = oldAirSc(), lh = 10*txtK(), y1 = top - (8 + lh + 9*sc), y2 = y1 + lh, cx = (lx + rx)/2;
     ctx.fillStyle = sel ? 'rgba(240,200,120,.98)' : 'rgba(224,161,56,.8)';
     ctx.fillText(nm+' ×'+g.us.length, cx, y1);
     ctx.fillStyle = sel ? 'rgba(224,161,56,.9)' : 'rgba(224,161,56,.55)';
@@ -18639,7 +18680,7 @@ function drawSquadronLabels(groups){
     const k = mid ? 0 : (VFA[g.i].k || 0);            // her place in her own wing's box
     const west = !mid && k % 2 === 0, cx = mid ? (lx + rx)/2 : west ? rx - 6 : lx + 6;
     ctx.textAlign = mid ? 'center' : west ? 'right' : 'left';
-    const sc = airSc(), up = mid || k < 2;
+    const sc = oldAirSc(), up = mid || k < 2;
     const lh = 10*txtK(), y1 = up ? top - (8 + lh + 9*sc) : bot + (4 + lh + 9*sc), y2 = y1 + lh;
     ctx.fillStyle = g.jp ? 'rgba(127,201,166,.85)' : sel ? 'rgba(203,216,224,.95)' : 'rgba(203,216,224,.72)';
     ctx.fillText((g.jp ? 'JASDF '+JP.sq[g.i] : g.af ? S.afs[g.i].sq : VFA[g.i].sq)+' ×'+g.us.length, cx, y1);
@@ -19470,7 +19511,7 @@ function drawLMx(S, c, lw, big){
 // them, and only once that comes to MSL_MIN pixels from nose to tail; smaller, a short dash about its own
 // length (at least MSL_DASH pixels), with no streak behind it.
 const MSL_X = 1, MSL_MIN = 6, MSL_DASH = 4;
-function mslPxm(){ return 1.178*airSc()*MSL_X; }
+function mslPxm(){ return 1.178*oldAirSc()*MSL_X; }
 function mslColor(m){ return teamColor(m.side); }                 // a weapon in its side's colour
 // which missile it is: the Sky Bow battery's round is the Tien Kung III, not the PAC-3 it is counted as;
 // a YJ-18 in its last sprint has dropped its cruise stage
@@ -19537,7 +19578,7 @@ function gunMuzzle(f){
   const u = f.u, [x,y] = w2s(u.x, u.y), c = Math.cos(u.hdg || 0), s = Math.sin(u.hdg || 0);
   let lx, ly;
   if(u.T.ship){ const q = ciwsFt(u, f.k), k = shipPxPerFt(u); lx = q[0]*k; ly = q[1]*k; }
-  else { const sc = airSc(); lx = 8*sc; ly = 0.9*sc; }                 // at the wing root, just abaft the nose
+  else { const sc = oldAirSc(); lx = 8*sc; ly = 0.9*sc; }                 // at the wing root, just abaft the nose
   return [x + lx*c - ly*s, y + lx*s + ly*c];
 }
 function drawGunFx(){
@@ -19553,7 +19594,7 @@ function drawGunFx(){
     // the symbols are drawn far larger than the distances between them, so a burst is never drawn shorter
     // than a symbol is long, or it would be hidden under the gun's own ship or aircraft
     const D0 = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax)/D0, uy = (by - ay)/D0;
-    const D = Math.max(D0, f.u.T.ship ? 34 : Math.max(44, 30*airSc())), dx = ux*D, dy = uy*D;
+    const D = Math.max(D0, f.u.T.ship ? 34 : Math.max(44, 30*oldAirSc())), dx = ux*D, dy = uy*D;
     const FIRE = 0.55, FLY = 0.3, seg = clamp(D*0.12, 5, 14);
     // the muzzle flash, flickering, while the gun fires
     if(p < FIRE){
@@ -19598,12 +19639,153 @@ function drawCiwsMounts(u, c, s){
   }
 }
 // a unit drawn under the focus: everything of yours not selected steps back, its tags left off
+/* ---------------- a flight far out is one shape for its kind of aircraft ----------------
+   The outline's "Seeing aircraft at every zoom". One shape for each kind, the same for every side, in the side's colour,
+   hollow for a drone. A small number gives how many are in the flight and a short line shows its heading. Shapes that
+   would overlap step apart, each with a line back to where its flight really is. Nothing merges. */
+const AIR_KINDS = {fighter:'Fighter', strike:'Strike aircraft', bomber:'Bomber', carrier:'Flying carrier', radar:'Radar plane', jammer:'Jammer',
+  tanker:'Tanker', patrol:'Maritime patrol', recon:'Reconnaissance', helo:'Helicopter', unknown:'Unknown'};
+// each air type's kind; the narrower kind wins, so the J-16D and EA-18G are jammers, not fighters
+const AIR_KIND = {F22:'fighter', F35:'fighter', F15EX:'fighter', FLK:'fighter', J20:'fighter', J10:'fighter', F16:'fighter', FCK1:'fighter', F18:'fighter',
+  F35C:'fighter', J15:'fighter', J15T:'fighter', J35:'fighter', F15J:'fighter', F35B:'fighter', GJ11:'fighter', FQ42:'fighter', FQ44:'fighter',
+  SU47:'fighter', MIG144:'fighter', YAK141:'fighter', NOVI:'fighter', YF23:'fighter', F20:'fighter', LAVI:'fighter', M4000:'fighter', MIG29K:'fighter',
+  JH7:'strike', X32:'strike', F16XL:'strike', X47B:'strike', LMU:'strike', H6K:'bomber', B1B:'bomber',
+  AN225:'carrier', A380:'carrier', CL1201:'carrier', E2D:'radar', KJ500:'radar', KJ600:'radar', AWACS:'radar', E767:'radar', E2DJ:'radar', YAK44:'radar',
+  EA18G:'jammer', J16D:'jammer', EA6B:'jammer', TKR:'tanker', F18T:'tanker', P8A:'patrol', KQ200:'patrol', WZ7:'recon', MH60R:'helo', KA29:'helo'};
+function airKind(t){ return AIR_KIND[t] || 'fighter'; }
+function isAirType(T){ return !!(T && T.cruise > 0 && !T.ship && !T.sub && !T.gpd); }
+function airHollow(T){ return !!(T.drone || T.uav || T.lm); }
+function airShaped(u){ return !u.T.ship && !u.T.sub && isAirType(u.T) && airPx(u.type) < AIR_SHAPE_PX; }
+const AIR_SHAPE_PX = 10, FLIGHT_NM = 6, SHAPE_UNKNOWN = '#D5DEE8';
+const shapeR = t => airKind(t) === 'carrier' ? 10 : 8;
+function shapePath(g, kind, r){
+  const poly = pts=>{ pts.forEach(([x, y], i)=>i ? g.lineTo(x*r, y*r) : g.moveTo(x*r, y*r)); g.closePath(); };
+  g.beginPath();
+  if(kind === 'fighter') poly([[0, -1.08], [1.02, 0.82], [-1.02, 0.82]]);                          // a triangle
+  else if(kind === 'strike') g.rect(-0.82*r, -0.82*r, 1.64*r, 1.64*r);                             // a square
+  else if(kind === 'bomber') g.rect(-1.3*r, -0.56*r, 2.6*r, 1.12*r);                               // a wide bar
+  else if(kind === 'carrier') poly([0, 1, 2, 3, 4, 5].map(i=>[1.1*Math.cos(Math.PI/3*i - Math.PI/2), 1.1*Math.sin(Math.PI/3*i - Math.PI/2)]));   // a hexagon
+  else if(kind === 'radar'){ g.arc(0, 0, 0.8*r, 0, Math.PI*2); g.rect(-1.42*r, -0.24*r, 2.84*r, 0.48*r); }   // a disc with a bar through it
+  else if(kind === 'jammer'){ poly([[-1.15, -0.85], [0, 0], [-1.15, 0.85]]); poly([[1.15, -0.85], [0, 0], [1.15, 0.85]]); }   // a bow tie
+  else if(kind === 'tanker'){ g.moveTo(0, -1.15*r); g.bezierCurveTo(0.95*r, -0.1*r, 0.9*r, 0.95*r, 0, 0.95*r);   // a drop
+    g.bezierCurveTo(-0.9*r, 0.95*r, -0.95*r, -0.1*r, 0, -1.15*r); g.closePath(); }
+  else if(kind === 'patrol') poly([0, 1, 2, 3, 4].map(i=>[1.05*Math.cos(Math.PI*2/5*i - Math.PI/2), 1.05*Math.sin(Math.PI*2/5*i - Math.PI/2) + 0.08]));   // a pentagon
+  else if(kind === 'recon'){ g.moveTo(-1.25*r, 0); g.quadraticCurveTo(0, -1.15*r, 1.25*r, 0); g.quadraticCurveTo(0, 1.15*r, -1.25*r, 0); g.closePath(); }   // an eye
+  else if(kind === 'helo'){ const w = 0.34, L = 1.08; poly([[-w, -L], [w, -L], [w, -w], [L, -w], [L, w], [w, w], [w, L], [-w, L], [-w, w], [-L, w], [-L, -w], [-w, -w]]); }   // a cross
+  else if(kind === 'unknown') g.arc(0, 0, 0.95*r, 0, Math.PI*2);                                   // found, not yet identified
+}
+function drawShape(g, kind, x, y, r, col, hollow, hdg){
+  g.save(); g.translate(x, y); g.lineJoin = 'round';
+  if(hdg !== undefined){                                        // a short line out along its heading, like a radar plot's speed leader
+    const c = Math.cos(hdg), s = Math.sin(hdg);
+    g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.moveTo(c*r*0.8, s*r*0.8); g.lineTo(c*(r*1.35 + 8), s*(r*1.35 + 8)); g.stroke();
+  }
+  shapePath(g, kind, r);
+  if(kind === 'unknown'){                                       // a dashed ring and a question mark, in no side's colour
+    g.fillStyle = 'rgba(10,17,27,.92)'; g.fill(); g.setLineDash([3, 2.5]); g.strokeStyle = SHAPE_UNKNOWN; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]);
+    g.fillStyle = SHAPE_UNKNOWN; g.font = '600 '+Math.round(r*1.25)+'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('?', 0, r*0.08); g.textBaseline = 'alphabetic'; g.restore(); return;
+  }
+  if(hollow){ g.fillStyle = 'rgba(10,17,27,.92)'; g.fill(); g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 4.5; g.stroke(); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); }
+  else { g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 1.5; g.stroke(); }
+  if(kind === 'recon'){ g.beginPath(); g.arc(0, 0, r*0.32, 0, Math.PI*2); g.fillStyle = hollow ? col : 'rgba(6,10,16,.95)'; g.fill(); }
+  g.restore();
+}
+function shapeCanvas(kind, col, hollow, w, h, r){                // a shape on its own little canvas, for the key and the cards
+  const c = document.createElement('canvas'), d = Math.min(2, window.devicePixelRatio || 1);
+  c.width = w*d; c.height = h*d; c.style.width = w+'px'; c.style.height = h+'px';
+  const g = c.getContext('2d'); g.scale(d, d); drawShape(g, kind, w/2, h/2, r, col, hollow); return c;
+}
+let AIR_MARKS = [], AIR_MARK_OF = new Map(), AIR_OFF = new Map();     // this frame's shapes, each aircraft's shape, and where each stepped aside to
+// the flights among the aircraft too small to draw: those of one side and type that fly within FLIGHT_NM of each other
+function airFlights(list){
+  const by = new Map(), out = [];
+  for(const u of list){ const k = u.side+u.type; if(!by.has(k)) by.set(k, []); by.get(k).push(u); }
+  for(const us of by.values()){
+    const seen = new Set();
+    for(const a of us){
+      if(seen.has(a)) continue;
+      const g = [a]; seen.add(a);
+      for(let i=0;i<g.length;i++) for(const b of us) if(!seen.has(b) && Math.hypot(b.x - g[i].x, b.y - g[i].y) < FLIGHT_NM){ seen.add(b); g.push(b); }
+      out.push(g);
+    }
+  }
+  return out;
+}
+// shapes never hide each other: any that overlap push apart, and each eases back toward where its flight really is
+function spreadMarks(ms){
+  for(let it=0; it<6; it++){
+    for(const m of ms){ m.px += (m.x - m.px)*0.12; m.py += (m.y - m.py)*0.12; }
+    for(let i=0;i<ms.length;i++) for(let j=i+1;j<ms.length;j++){
+      const a = ms[i], b = ms[j], need = a.r + b.r + 6;
+      let dx = b.px - a.px, dy = b.py - a.py, d = Math.hypot(dx, dy);
+      if(d >= need) continue;
+      if(d < 0.01){ const t = (a.key*7 + b.key)*2.39996; dx = Math.cos(t); dy = Math.sin(t); d = 1; }   // exactly on top: part them at a fixed angle
+      const q = (need - d)/2/d;
+      a.px -= dx*q; a.py -= dy*q; b.px += dx*q; b.py += dy*q;
+    }
+  }
+  for(const m of ms) AIR_OFF.set(m.key, [m.px - m.x, m.py - m.y]);
+}
+function drawAirMarks(list){
+  AIR_MARKS = []; AIR_MARK_OF = new Map();
+  if(!list.length) return;
+  const ms = [];
+  for(const us of airFlights(list)){
+    const key = Math.min(...us.map(u=>u.id)), T = us[0].T, o = AIR_OFF.get(key) || [0, 0];
+    let cx = 0, cy = 0, hx = 0, hy = 0;
+    for(const u of us){ cx += u.x; cy += u.y; hx += Math.cos(u.hdg); hy += Math.sin(u.hdg); }
+    const [x, y] = w2s(cx/us.length, cy/us.length);
+    ms.push({us, key, x, y, px:x + o[0], py:y + o[1], r:shapeR(us[0].type), kind:airKind(us[0].type), hollow:airHollow(T), hdg:Math.atan2(hy, hx), col:teamColor(us[0].side)});
+  }
+  spreadMarks(ms);
+  const g = ctx;
+  for(const m of ms){
+    const sel = m.us.some(u=>S.sel.includes(u.id));
+    if(Math.hypot(m.px - m.x, m.py - m.y) > m.r*1.4){          // stepped aside: a thin line back to a dot where it really is
+      g.strokeStyle = m.col; g.globalAlpha = 0.45; g.lineWidth = 1; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.px, m.py); g.stroke();
+      g.globalAlpha = 0.8; g.fillStyle = m.col; g.beginPath(); g.arc(m.x, m.y, 1.7, 0, Math.PI*2); g.fill(); g.globalAlpha = 1;
+    }
+    if(sel){ g.strokeStyle = '#F2F5F8'; g.lineWidth = 1.6; g.beginPath(); g.arc(m.px, m.py, m.r*1.55 + 4, 0, Math.PI*2); g.stroke(); }
+    drawShape(g, m.kind, m.px, m.py, m.r, m.col, m.hollow, m.hdg);
+    if(m.us.length > 1){
+      g.font = '600 11px "IBM Plex Mono", monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(m.us.length, m.px + m.r + 2, m.py + m.r*0.75);
+      g.fillStyle = m.col; g.fillText(m.us.length, m.px + m.r + 2, m.py + m.r*0.75); g.textBaseline = 'alphabetic';
+    }
+    if(sel){                                                   // the selected flight says what it is
+      const t = m.us[0].T.n; g.font = '500 12px "IBM Plex Mono", monospace'; g.textAlign = 'center';
+      g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(t, m.px, m.py - m.r*1.55 - 9); g.fillStyle = m.col; g.fillText(t, m.px, m.py - m.r*1.55 - 9);
+    }
+    m.us.sort((a, b)=>Math.hypot(a.x*cam.k + cam.x - m.x, a.y*cam.k + cam.y - m.y) - Math.hypot(b.x*cam.k + cam.x - m.x, b.y*cam.k + cam.y - m.y));
+    AIR_MARKS.push(m); for(const u of m.us) AIR_MARK_OF.set(u.id, m);
+  }
+}
+// a tap on a shape: the flight it stands for, by the aircraft nearest its middle
+function markAt(sx, sy){
+  let best = null, bd = 1e9;
+  for(const m of AIR_MARKS){ const d = Math.hypot(sx - m.px, sy - m.py); if(d <= m.r + 7 && d < bd){ bd = d; best = m; } }
+  return best;
+}
+// the shape key, in a corner of the map: every shape, and the one for an aircraft not yet identified
+let SHAPE_KEY_ON = true;
+function shapeKeyBuild(){
+  const box = el('shapekey'); if(!box || box.dataset.built) return; box.dataset.built = 1;
+  const rows = Object.keys(AIR_KINDS).map(k=>{ const d = document.createElement('div'); d.className = 'sk-row'; d.append(shapeCanvas(k, k === 'unknown' ? SHAPE_UNKNOWN : '#DDE6F0', false, 28, 22, k === 'carrier' ? 8.5 : 7)); const t = document.createElement('span'); t.textContent = AIR_KINDS[k]; d.append(t); return d; });
+  const dr = document.createElement('div'); dr.className = 'sk-row'; dr.append(shapeCanvas('fighter', '#DDE6F0', true, 28, 22, 7)); const dt = document.createElement('span'); dt.textContent = 'Hollow: a drone'; dr.append(dt);
+  el('sk-list').append(...rows, dr);
+}
+function shapeKeySync(){
+  const box = el('shapekey'); if(!box) return; shapeKeyBuild();
+  box.classList.toggle('hidden', !S || !SHAPE_KEY_ON); el('sk-open').classList.toggle('hidden', !S || SHAPE_KEY_ON);
+}
+
 function drawUnitF(u){ if(focusDim(u)){ ctx.save(); ctx.globalAlpha *= 0.28; drawUnit(u, true); ctx.restore(); } else drawUnit(u); }
 function drawUnit(u, dim){
   const [x,y] = w2s(u.x,u.y);
   const sel = S.sel.includes(u.id);
   const c = teamColor(u.side);                               // one colour a side, Taiwan's and Japan's units Blue's
-  const sc = airSc();    // small enough to tell a formation apart
+  const sc = u.T.ship || u.T.sub ? 1 : airSc(u);    // its drawing's size, from the aircraft's real size
   const box = (u.T.ship || u.T.sub) ? shipBox(u) : null;     // ships: half-length / half-beam on screen
   ctx.save();
   ctx.translate(x,y); ctx.rotate(u.hdg);
@@ -21800,8 +21982,10 @@ function tapGroup(g){
 // so a tap on open water near other units is read as an order, not a new selection.
 function pickAt(sx, sy, tight){
   let hit=null, hd=1e9;
+  const mk = markAt(sx, sy);                                          // a flight drawn as a shape: its aircraft nearest the middle stands for it
+  if(mk){ hit = mk.us[0]; hd = Math.hypot(sx - mk.px, sy - mk.py); }
   for(const u of S.units){
-    if(!u.alive || !plotted(u)) continue;
+    if(!u.alive || !plotted(u) || AIR_MARK_OF.has(u.id)) continue;
     const q = w2s(u.x,u.y), dx = sx-q[0], dy = sy-q[1];
     let d;
     if(u.T.ship || u.T.sub){
@@ -21814,7 +21998,7 @@ function pickAt(sx, sy, tight){
       d = Math.hypot(dx,dy);
       // a big aircraft is also taken by a tap anywhere on her, wingtips and all, at the size she
       // is drawn; the open water between her wing and tail still takes an order
-      if(d > (tight ? 11 : 16) && !onAirframe(u, dx, dy, airSc(), tight ? 3 : 7)) continue;
+      if(d > (tight ? 11 : 16) && !onAirframe(u, dx, dy, airSc(u), tight ? 3 : 7)) continue;
     }
     if(d < hd){ hd=d; hit=u; }
   }
@@ -21851,6 +22035,10 @@ function tap(sx, sy){
     if(tg.length >= 3){ S.sel = tg.map(u=>u.id); S.insp = null; say(tg.length+' of your aircraft there: all selected. Pick one out in the panel, or send them together.', ''); hud(); return; }
   }
   let hit = pickAt(sx, sy, hasSel);
+  const flightMark = hit && AIR_MARK_OF.get(hit.id);
+  if(flightMark && hit.side === S.cfg.side && !sels.some(u=>u.T.ship || u.T.sub) && !hit.T.jp && !hit.T.roc){    // your own flight drawn as a shape: all of it
+    S.sel = flightMark.us.map(u=>u.id); S.insp = null; hud(); return;
+  }
   // With ships selected, only another hull changes the selection. A tap anywhere else, even
   // on top of an aircraft working near the group, is where they are to go.
   if(hit && hit.side==='blue' && !hit.T.ship && !hit.T.sub && sels.some(u=>u.T.ship || u.T.sub)) hit = null;
@@ -24714,6 +24902,8 @@ function freePlayOpen(){ return ['blue', 'red', 'grey'].some(campaignWon); }
 function freePlaySync(){ document.body.classList.toggle('free', freePlayOpen()); }
 for(const k in GREY_OLD){ const o = GREY_OLD[k][0]; if(MSL[k] && !MSL[o]) MSL[o] = MSL[k]; }   // an old missile drawn as its upgrade (PLACEHOLDER)
 levelMenu(); freePlaySync();
+el('sk-close').onclick = ()=>{ SHAPE_KEY_ON = false; shapeKeySync(); };
+el('sk-open').onclick = ()=>{ SHAPE_KEY_ON = true; shapeKeySync(); };
 el('prog-reset').onclick = ()=>{ if(!confirm('Clear every level won, bonus and veteran in all three campaigns on this device?')) return; progReset(); levelMenu(); freePlaySync(); };
 el('start').onclick = ()=>{ CAMP = null; begin(true); };
 el('startskip').onclick = ()=>{ CAMP = null; begin(false); };
