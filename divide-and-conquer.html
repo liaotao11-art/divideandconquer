@@ -572,6 +572,7 @@
   #i-body:empty{display:none;}
   .idoing{font-size:11.5px;line-height:1.35;margin:1px 0 4px;color:var(--ink);}
   .idoing.ok{color:#9FE0B5;} .idoing.warn{color:#F0CF63;} .idoing.bad{color:#EE9488;}
+  .intel-art{display:block;height:84px;max-width:100%;margin:2px auto 6px;object-fit:contain;}
   .irow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1px 0;}
   .irow > span:first-child{color:var(--ink-dim);flex:none;}
   .irow > span:last-child{text-align:right;min-width:0;}
@@ -9114,6 +9115,64 @@ function seenBy(side, r){
   const P = S.pic && S.pic[side];
   return !!(P && P.seen.has(r.id));
 }
+
+/* ---- Identifying contacts (the outline's "Seeing aircraft at every zoom" and "What identifies a contact"). In a campaign
+   level only, a contact on the player's picture is either identified (drawn as its type, in its side's colour) or unknown (a
+   dashed ring). Three things identify it, whichever comes first: a radar plane out to its full range; a fighter within its own
+   radar range; any other sensor (a ship, a ground radar) within half its range. Identity is kept while any sensor holds the
+   contact and for IDENT_MEM minutes after it is lost; found again later, it is unknown again. The AI never reads this: it only
+   changes what the player is shown. The memory lasts IDENT_MEM minutes (defined with TRACK_MEM, below). */
+// could this sensor list identify this contact right now? The computeSeen loop, but the range is halved unless the sensor is a
+// radar plane or a fighter holding it on its own radar.
+function identNow(r, sensors){
+  if(r.T.sub) return !!seenBy(r.sub ? r.side : mineSide(), r);      // a submarine is only ever held on sonar, at close range: that identifies it (PLACEHOLDER: no half-range rule for sonar)
+  const J = r.jamBy ? S.byId.get(r.jamBy) : null;
+  for(const [u, R5] of sensors){
+    const dx = u.x - r.x, dy = u.y - r.y, R1 = R5*1.3;
+    if(dx > R1 || dx < -R1 || dy > R1 || dy < -R1) continue;
+    const d = Math.sqrt(dx*dx + dy*dy);
+    if(d > R1) continue;
+    const R = radarR(R5, r, u);
+    if(d > R) continue;
+    if(J && d > R*jamM(u, J)) continue;                            // inside a jammer's cover a radar only holds it from inside burn-through
+    const air = isAirType(u.T), k = air && (airKind(u.type) === 'radar' || airKind(u.type) === 'fighter') ? 1 : 0.5;   // ships and ground radars (and jammers) identify at half range
+    if(d <= R*k) return true;
+  }
+  return false;
+}
+// each step: refresh the player's identity memory, and record a last-seen mark for every contact that just dropped off the picture
+function identStep(){
+  if(!S.lv) return;
+  if(!S.seenMark) S.seenMark = new Map();
+  const me = mineSide();
+  const M = (S.ident || (S.ident = {}))[me] || ((S.ident[me]) = new Map());
+  const seen = (S.identSeen || (S.identSeen = {}))[me] || ((S.identSeen[me]) = new Map());
+  const sensors = me === 'blue' ? S.sensors : (S.pic[me] && S.pic[me].sensors) || sensorsOf(me);
+  const now = new Set();
+  for(const r of S.units){
+    if(!r.alive || !hostile(me, r) || !seenBy(me, r)) continue;
+    now.add(r.id);
+    const cur = M.get(r.id);
+    if(cur != null && S.t - cur < IDENT_MEM) M.set(r.id, S.t);      // still remembered while held: keep it identified
+    else if(identNow(r, sensors)) M.set(r.id, S.t);
+  }
+  // a contact that was on the picture last step and is not now leaves a mark in its last place
+  for(const [id, p] of seen) if(!now.has(id)){ const r = S.byId.get(id);
+    if(r && r.alive) S.seenMark.set(id, {x:r.x, y:r.y, hdg:r.hdg, t:S.t, type:r.type, side:r.side, ship:!!(r.T.ship || r.T.sub), ident:identifiedBy(me, r)}); }
+  for(const id of now){ const r = S.byId.get(id); seen.set(id, 1); S.seenMark.delete(id); }
+  for(const id of seen.keys()) if(!now.has(id)) seen.delete(id);
+  for(const [id, t] of M) if(S.t - t >= IDENT_MEM){ const r = S.byId.get(id); if(!r || !r.alive || !now.has(id)) M.delete(id); }
+  for(const [id, p] of S.seenMark) if(S.t - p.t >= IDENT_MEM) S.seenMark.delete(id);
+}
+// is this contact identified on the given side's picture? Its own units always; an unknown contact never.
+function identifiedBy(side, r){
+  if(r.side === side) return true;
+  const M = S.ident && S.ident[side]; if(!M) return false;
+  const t = M.get(r.id); return t != null && S.t - t < IDENT_MEM;
+}
+// for the player: identified if there is no identity picture (the war, the tutorial, the range), else by the memory above
+function identified(r){ return !S.lv || identifiedBy(mineSide(), r); }
+
 // a shooter's track on a target, any two hostile units: 1 = firing quality off its own radar, 0.6 = cued off its side's picture,
 // 0 = none. (Red's jets against Blue's keep their own rules, redTrack, with the VHF ground control and stealth.)
 function trackOf(rf, b){
@@ -9361,6 +9420,7 @@ function stepGrowlerRotation(){
 // You see their aircraft only while one of your radars holds them. One that drops off the picture
 // leaves its last known position on the plot, fading over TRACK_MEM minutes, and nothing more.
 const TRACK_MEM = 4;
+const IDENT_MEM = TRACK_MEM;                                        // the life of a contact's identity and its last-seen marker, in game minutes
 // False contacts. A modern jammer does not only make noise: it records the other side's radar pulses
 // and plays them back delayed and shifted (digital radio-frequency memory), painting aircraft that are
 // not there. Each J-16D on station keeps some on your picture in the arc ahead of it, and each Growler
@@ -9466,6 +9526,7 @@ function buildCaches(){
   for(const f of (S.fieldT || [])) S.byId.set(f.id, f);
   for(const d of (S.uuv || [])) if(d.alive) S.byId.set(d.id, d);
   trackMemory();
+  identStep();                                                     // the player's identity memory and last-seen marks (levels only)
   S.nifc = S.units.some(u=>u.alive && u.type==='E2D');
   S.aew = S.units.filter(u=>u.alive && u.T.aew);
   // how many of theirs are already going after each of yours
@@ -11022,7 +11083,7 @@ function intelTick(){
   const L = lvDef(), team = teamOf(L.id || ''); if(!team || !CAMPAIGN_MENU[team].some(r=>r[0] === L.id)) return;
   const met = PROG[team].met, me = L.player;
   for(const u of S.units){
-    if(!u.alive || u.side === me || !hostile(me, u.side) || met[u.type] || !TYPE[u.type] || !seenBy(me, u)) continue;
+    if(!u.alive || u.side === me || !hostile(me, u.side) || met[u.type] || !TYPE[u.type] || !identifiedBy(me, u)) continue;   // the first time you identify a type, not merely hold it
     met[u.type] = 1; progSave();
     el('intel').innerHTML = '<div class="arm-card"><span class="arm-new">INTEL</span>'+armoryCard(u.type, false).replace(/^<div class="arm-card">|<\/div>$/g, '')+'<button class="ghost" id="intel-x">Got it</button></div>';
     el('intel').classList.remove('hidden'); el('intel-x').onclick = ()=>el('intel').classList.add('hidden');
@@ -13612,6 +13673,7 @@ function hudGrey(){
 
 function blueName(u){ return u.T.ship ? shipName(u) : u.T.hva ? nameOf(u) : (u.cs ? u.cs+', ' : '')+(/^[AEFHIO]/.test(u.T.n) ? 'an ' : 'a ')+u.T.n; }
 function blueInfo(u){
+  if(unknownContact(u)) return 'Unknown contact: not yet identified.';
   if(u.T.ship) return 'Blue: '+shipName(u)+(u.dmg ? ', hit' : '')+'.';
   if(u.T.fighter || u.T.hva) return 'Blue: '+blueName(u)+'.';
   if(groundUnit(u)) return 'Blue: '+groundShort(u)+(groundMobile(u) ? ', fired '+Math.max(0, Math.round(S.t - u.firedT))+' min ago' : u.hits ? ', hit' : '')+'.';
@@ -16312,23 +16374,29 @@ function draw(){
   for(const h of (S.hulks || [])){ if(!onScr(h)) continue; ctx.save(); ctx.globalAlpha = 0.38; drawUnit(h, true); ctx.restore(); }
   // units: ships first, so aircraft working over the group stay on top; the carriers' tags before the rest
   const sqg = sqGroups();
+  // in a level, a hostile contact your sensors have not identified is a dashed ring, never its drawing or hull (either would say what it is)
+  const unkList = [], unknown = S.lv ? new Set() : null;
+  if(unknown) for(const u of S.units){ if(u.alive && onScr(u) && plotted(u) && !identified(u)){ unknown.add(u.id); unkList.push(u); } }
   draw.shipTags = [];
-  for(const u of S.units){ if(u.alive && u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
-  for(const u of S.units){ if(u.alive && (u.T.ship || u.T.sub) && !u.T.carrier && onScr(u) && plotted(u)) drawUnitF(u); }
+  for(const u of S.units){ if(u.alive && u.T.carrier && onScr(u) && plotted(u) && !(unknown && unknown.has(u.id))) drawUnitF(u); }
+  for(const u of S.units){ if(u.alive && (u.T.ship || u.T.sub) && !u.T.carrier && onScr(u) && plotted(u) && !(unknown && unknown.has(u.id))) drawUnitF(u); }
   draw.shipTags = null;
   const shaped = [], drawnAir = [];
   for(const u of S.units){
     if(!u.alive || u.T.ship || u.T.sub) continue;
     if(!plotted(u)) continue;                                        // not on your picture: not on the plot
     if(!onScr(u)) continue;
+    if(unknown && unknown.has(u.id)) continue;                       // an unknown contact: drawn as a ring below
     if(airShaped(u)){ shaped.push(u); continue; }                    // too small to draw: its flight is drawn as a shape
     drawnAir.push(u);
   }
   airFlightLabels(drawnAir);                                         // one label to a flight: the others' tags are left off
   for(const u of drawnAir) drawUnitF(u);
   drawAirMarks(shaped);
+  if(unkList.length) drawUnknowns(unkList);
   drawPl17Rings();
   drawTracks();
+  drawSeenMarks();
   // the labels, as many as the setting asks for: Fewest keeps what threatens you or decides the battle
   if(UI.labels !== 'min') drawSquadronLabels(sqg);
   drawRaidLabels();
@@ -16831,7 +16899,7 @@ function drawTracks(){
     for(const f of (S.fakes || [])) if(f.alive && f.side==='blue') drawUnit(f);
     return;
   }
-  if(S.lastSeen) for(const p of S.lastSeen.values()){
+  if(S.lastSeen && !S.lv) for(const p of S.lastSeen.values()){      // the war's amber ring; a level draws last-seen as the contact's own shape (drawSeenMarks)
     const a = clamp(1 - (now - p.t)/TRACK_MEM, 0, 1); if(a <= 0) continue;
     const [x,y] = w2s(p.x, p.y);
     ctx.strokeStyle = 'rgba(224,161,56,'+(0.85*a).toFixed(2)+')'; ctx.lineWidth = 1.2;
@@ -19813,6 +19881,55 @@ function airFlightLabels(list){
     for(const u of g) if(u !== keep) u.tagOff = 1;
   }
 }
+// the unknown contacts near one another, grouped by distance alone (you know neither their side nor their type)
+function unknownFlights(list){
+  const out = [], seen = new Set();
+  for(const a of list){ if(seen.has(a)) continue; const g = [a]; seen.add(a);
+    for(let i=0;i<g.length;i++) for(const b of list) if(!seen.has(b) && Math.hypot(b.x - g[i].x, b.y - g[i].y) < FLIGHT_NM){ seen.add(b); g.push(b); }
+    out.push(g); }
+  return out;
+}
+// unknown contacts: a dashed ring with a question mark, in no side's colour, with a count and a heading line. Registered in
+// AIR_MARKS so a tap opens the unknown card, and in AIR_MARK_OF so the hull and shape loops leave them to the ring.
+function drawUnknowns(list){
+  const g = ctx, ms = [];
+  for(const us of unknownFlights(list)){
+    let cx = 0, cy = 0, hx = 0, hy = 0; for(const u of us){ cx += u.x; cy += u.y; hx += Math.cos(u.hdg); hy += Math.sin(u.hdg); }
+    const key = 'U'+Math.min(...us.map(u=>u.id)), o = AIR_OFF.get(key) || [0, 0], [x, y] = w2s(cx/us.length, cy/us.length);
+    ms.push({us, key, x, y, px:x + o[0], py:y + o[1], r:8, kind:'unknown', hollow:false, hdg:Math.atan2(hy, hx), col:SHAPE_UNKNOWN, unknown:true});
+  }
+  spreadMarks(ms);
+  for(const m of ms){
+    const sel = m.us.some(u=>S.sel.includes(u.id) || S.insp === u.id);
+    if(Math.hypot(m.px - m.x, m.py - m.y) > m.r*1.4){
+      g.strokeStyle = m.col; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.px, m.py); g.stroke();
+      g.globalAlpha = 0.7; g.fillStyle = m.col; g.beginPath(); g.arc(m.x, m.y, 1.7, 0, Math.PI*2); g.fill(); g.globalAlpha = 1;
+    }
+    if(sel){ g.strokeStyle = '#F2F5F8'; g.lineWidth = 1.6; g.beginPath(); g.arc(m.px, m.py, m.r*1.55 + 4, 0, Math.PI*2); g.stroke(); }
+    drawShape(g, 'unknown', m.px, m.py, m.r, m.col, false, m.hdg);
+    if(m.us.length > 1){
+      g.font = '600 11px "IBM Plex Mono", monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(6,10,16,.95)'; g.lineWidth = 3; g.strokeText(m.us.length, m.px + m.r + 2, m.py + m.r*0.75);
+      g.fillStyle = m.col; g.fillText(m.us.length, m.px + m.r + 2, m.py + m.r*0.75); g.textBaseline = 'alphabetic';
+    }
+    m.us.sort((a, b)=>Math.hypot(a.x*cam.k + cam.x - m.x, a.y*cam.k + cam.y - m.y) - Math.hypot(b.x*cam.k + cam.x - m.x, b.y*cam.k + cam.y - m.y));
+    AIR_MARKS.push(m); for(const u of m.us) AIR_MARK_OF.set(u.id, m);
+  }
+}
+// last-seen marks (the outline): a contact you have lost keeps its own shape, dashed and fading over IDENT_MEM minutes, or the
+// unknown ring if it was never identified. Levels only; the war keeps Falcon Sweep's own marker (drawTracks).
+function drawSeenMarks(){
+  if(!S.seenMark) return;
+  for(const p of S.seenMark.values()){
+    const a = clamp(1 - (S.t - p.t)/IDENT_MEM, 0, 1); if(a <= 0) continue;
+    const [x, y] = w2s(p.x, p.y); if(x < -20 || y < -20 || x > cw + 20 || y > ch + 20) continue;
+    ctx.save(); ctx.globalAlpha = a; ctx.setLineDash([3, 2.5]);
+    if(p.ident && !p.ship){ drawShape(ctx, airKind(p.type), x, y, 8, teamColor(p.side), airHollow(TYPE[p.type]), p.hdg); }
+    else if(p.ident && p.ship){ const k = shipKind({type:p.type, T:TYPE[p.type]}); ctx.save(); ctx.translate(x, y); drawShipMark({type:p.type, T:TYPE[p.type], hdg:p.hdg}, teamColor(p.side)); ctx.restore(); }
+    else drawShape(ctx, 'unknown', x, y, 8, SHAPE_UNKNOWN, false, p.hdg);
+    ctx.setLineDash([]); ctx.restore();
+  }
+}
 // a tap on a shape: the flight it stands for, by the aircraft nearest its middle
 function markAt(sx, sy){
   let best = null, bd = 1e9;
@@ -20142,6 +20259,23 @@ if(RM_Q){ const f = ()=>uiApply(); if(RM_Q.addEventListener) RM_Q.addEventListen
 /* ---------------- the inspector ---------------- */
 function mineSide(){ return redPlay() ? 'red' : greyPlay() ? 'grey' : 'blue'; }
 function friendOf(u){ return u.side === mineSide(); }
+// a contact you hold but have not identified: you know neither what it is nor whose it is (levels only)
+function unknownContact(u){ return !friendOf(u) && !identified(u); }
+// the intel card's header for an identified enemy: its drawing in its side's colour, its country and status, and the public
+// figures the pack gives (Falcon Sweep's own aircraft have none, so those rows are left out rather than invented)
+function intelHeader(u){
+  const T = u.T, P = T.pack && FORCES.byId && FORCES.byId(T.pack), g = (P && P.game) || {};
+  const img = (T.cruise || T.ship || T.sub) && !groundUnit(u) ? armoryArt(u.type, u.side) : '';
+  let h = img ? '<img class="intel-art" alt="" src="'+img+'">' : '';
+  const rows = [];
+  if(P && P.nation) rows.push(['Country', P.nation]);
+  const st = (P && P.status) || T.status; if(st) rows.push(['Status', st]);
+  if(g.radius) rows.push(['Combat radius', g.radius+' nm']);
+  if(g.ceil) rows.push(['Ceiling', Math.round(g.ceil/1000)+',000 ft']);
+  const rcs = g.rcs; if(rcs) rows.push(['Radar return', {VLO:'very low', LO:'low', MED:'medium', HIGH:'high', 'HI':'high'}[rcs] || String(rcs).toLowerCase()]);
+  if(T.radar || g.radar) rows.push(['Radar range', (T.radar || g.radar)+' nm']);
+  return h + rows.map(r=>irow(r[0], escH(String(r[1])))).join('');
+}
 function inbound(u){ const a = S.mByTgt && S.mByTgt.get(u.id); return a ? a.filter(m=>!m.dead) : []; }
 function outbound(u){ const o = []; for(const m of S.missiles) if(m.from === u.id && !m.dead) o.push(m); return o; }
 const WNAME = {AMRAAM:'AIM-120D', AIM9:'AIM-9X', PL15:'PL-15', PL10:'PL-10', PL12:'PL-12', AA11:'R-73', SM6:'SM-6', SM2:'SM-2', ESSM:'ESSM', RAM:'RAM',
@@ -20158,6 +20292,7 @@ const OBJ_WORDS = {patrol:'On patrol round the island', oca:'Hunting Blue aircra
   sead:'After the island\'s batteries', gnd:'Striking the island\'s launchers', jam:'Jamming', fleet:'After Blue ships'};
 const ROLE_WORDS = {cap:'Over her own group', scout:'Tracking a Blue carrier', strike:'On a ship strike', island:'Over the island', cover:'Over the landing force'};
 function inspName(u){
+  if(unknownContact(u)) return 'Unknown contact';
   if(u.T.sub) return u.nm || u.cs;
   if(u.T.ship) return upFirst(shipName(u).replace(/^the /, ''));
   if(u.T.hva) return u.cs || u.T.n;
@@ -20179,6 +20314,7 @@ function inspUnit(u){
   return '';
 }
 function inspType(u){
+  if(unknownContact(u)) return 'unidentified';
   if(u.T.sub) return (u.cls ? u.cls+'-class ' : '')+'attack submarine';
   if(u.T.ship) return SHIP_CLASS[u.type] || u.T.n;
   if(u.T.rdr) return u.T.n;
@@ -20414,8 +20550,15 @@ function inspOne(u){
 function inspFoe(u){
   const T = u.T, mine = S.units.filter(z=>z.alive && z.side === mineSide() && (z.T.fighter || z.T.ship || z.T.hva) && !z.T.jp);
   let near = null, nd = 1e9; for(const z of mine){ const d = dist(z, u); if(d < nd){ nd = d; near = z; } }
-  let h = '';
   const kt = Math.round((u.spdNow || 0)*60);
+  // an unknown contact: only where it is, which way and how fast, in off-white — nothing of what it is or whose it is
+  if(unknownContact(u)){
+    let h = '<div class="idoing">Heading '+String(Math.round(((u.hdg*180/Math.PI) + 450) % 360) % 360).padStart(3, '0')+(kt > 0 ? ' at '+kt+' kt' : '')+'</div>';
+    h += '<div class="inote">Not yet identified. Hold it closer, or with a radar plane, to see what it is.</div>';
+    if(near) h += irow('Nearest of yours', escH(inspName(near))+', '+Math.round(nd)+' nm');
+    return h;
+  }
+  let h = intelHeader(u);
   if(T.ship){
     const hurt = shipHurt(u);
     h += '<div class="idoing">'+(u.dmg ? 'Hit'+(hurt ? ': '+escH(hurt) : '') : 'Under way')+(kt > 0 ? ', '+kt+' kn' : '')+'</div>';
