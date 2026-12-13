@@ -91,6 +91,15 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   T.ok(leak.ring && !leak.drawLeak && !leak.inspLeak && leak.unknownNamed, `${tag}: an unknown is a ring named 'Unknown contact', its type never shown`, leak);
   await page.screenshot({ path: resolve(SHOTS, `t30-unknown-${vp.width}.png`) });
 
+  // an identified enemy's intel card carries the figures (public ones for Falcon Sweep's own aircraft)
+  await setup(page, 'B1', 'E2D', 'J10');
+  const card = await page.evaluate(() => {
+    const foe = byId(window.__foe), s = byId(window.__s); foe.x = s.x; foe.y = s.y - 40; S.ident = {}; buildCaches();
+    const idd = identifiedBy('blue', foe), h = intelHeader(foe);
+    return { idd, radius: /Combat radius/.test(h), ceil: /Ceiling/.test(h), rret: /Radar return/.test(h) };
+  });
+  T.ok(card.idd && card.radius && card.ceil && card.rret, `${tag}: an identified enemy's card shows combat radius, ceiling and radar return`, card);
+
   // the same rules playing as Red and as Grey
   for (const [lv, sensorT, foeT] of [['R1', 'DDG', 'F18'], ['G1', 'ANCHAR', 'F18']]) {
     const s = await setup(page, lv, sensorT, foeT);

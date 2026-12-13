@@ -232,8 +232,8 @@
   - G2: Grey downs both tankers (or one) but loses jets to the F-22 and J-16 escorts and runs dry before the KJ-500; too few are left to get 6 off the map.
   - G4: the Komsomolets sinks a ship or a submarine, then is caught by the hunt in the 4 minutes she is shallow after firing (`SUB_UP`, my placeholder from step 4).
   - Proposed: soften the placeholders, not the outline's numbers — in G1, enemy fighters at 2:00 instead of 1:30, or 2 a side instead of 4; in G2, one F-22 and two J-16s as escorts; in G4, the Komsomolets shallow for 2 minutes after firing instead of 4. Or leave them hard and tune in Phase 7.
-- **(13 Dec, open) Intel figures for Falcon Sweep's own aircraft.** The pack units carry combat radius, ceiling and radar return; Falcon Sweep's own (J-10C, J-20, F/A-18E, …) do not, so their intel cards omit those rows. Add PLACEHOLDER public figures for them, or leave the rows out until the designer supplies numbers?
-- **(13 Dec, open) The Grey air group's 180° turn takes ~36 game minutes.** Realistic for a 99-aircraft formation but slow in a 108-minute level. Tighten the turn, or leave it?
+- **(13 Dec, answered — done) Intel figures for Falcon Sweep's own aircraft.** The designer: fill them in from public data. `AIR_PUBLIC` now gives combat radius, ceiling and radar return for the Falcon Sweep air types (approximate open-source values; FQ-42A, FQ-44A and the loitering munition are game designs, marked "(est.)"). `intelHeader` falls back to it.
+- **(13 Dec, answered — done) The Grey air group's 180° turn** was ~36 game minutes; the designer: tighten it. The turn factor in `moveTo` went 0.4 → 1.2, so a 180° reversal now takes ~12 minutes and the formation still holds station (`t26`).
 - **Radar horizon:** no side models it. A ship's radar sees ships at its 5 m² air-search range. This is minor for now.
 - The outline's "Assumptions to confirm" have not been confirmed yet. Build with them as written unless the designer changes them.
 

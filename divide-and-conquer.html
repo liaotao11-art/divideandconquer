@@ -2643,6 +2643,20 @@ const AIR_DIM = {F22:18.9, F35:15.7, F15EX:19.4, FLK:21.9, J20:20.3, J10:16.4, F
   J15:21.9, J15T:22, J35:17.3, J16D:21.9, GJ11:14, FQ42:11, FQ44:9, H6K:34.8, JH7:16.4, E2D:24.6, KJ500:38, B1B:44.8, AWACS:46.6, TKR:41,
   KQ200:38, F15J:19.4, F35B:15.7, LMU:3};
 function airDimM(t){ const P = TYPE[t].pack && window.FORCES && FORCES.byId(TYPE[t].pack), d = P && P.dims; return d ? Math.max(d.len || 0, d.span || 0) : (AIR_DIM[t] || 18); }
+// Public figures for Falcon Sweep's own aircraft (the pack units carry their own), for the intel card: combat radius in
+// nautical miles, service ceiling in feet, radar return as a class, and the fighter's own radar in nautical miles where the
+// game does not already give one. Approximate open-source values (the designer: fill them in from public data); the notional
+// drones (FQ-42A, FQ-44A) and the loitering munition are game designs, so their figures are estimates.
+const AIR_PUBLIC = {
+  F22:{radius:460, ceil:65000, rcs:'VLO'}, F35:{radius:590, ceil:50000, rcs:'LO'}, F35C:{radius:670, ceil:50000, rcs:'LO'}, F35B:{radius:450, ceil:50000, rcs:'LO'},
+  F15EX:{radius:690, ceil:60000, rcs:'HIGH'}, F15J:{radius:500, ceil:65000, rcs:'HIGH'}, F16:{radius:295, ceil:50000, rcs:'MED'}, FCK1:{radius:300, ceil:54000, rcs:'MED'},
+  F18:{radius:390, ceil:50000, rcs:'MED'}, F18T:{radius:390, ceil:50000, rcs:'MED'}, EA18G:{radius:390, ceil:50000, rcs:'MED'},
+  FLK:{radius:800, ceil:59000, rcs:'HIGH'}, J20:{radius:1100, ceil:66000, rcs:'VLO'}, J10:{radius:300, ceil:59000, rcs:'MED'}, J16D:{radius:800, ceil:59000, rcs:'HIGH'},
+  J15:{radius:700, ceil:62000, rcs:'HIGH'}, J15T:{radius:700, ceil:62000, rcs:'HIGH'}, J35:{radius:650, ceil:50000, rcs:'LO'}, GJ11:{radius:600, ceil:40000, rcs:'LO'},
+  H6K:{radius:1900, ceil:40000, rcs:'HIGH'}, JH7:{radius:900, ceil:51000, rcs:'HIGH'}, B1B:{radius:2990, ceil:60000, rcs:'MED'},
+  E2D:{radius:320, ceil:34000, rcs:'HIGH'}, KJ500:{radius:400, ceil:40000, rcs:'HIGH'}, AWACS:{radius:500, ceil:42000, rcs:'HIGH'}, E767:{radius:600, ceil:40000, rcs:'HIGH'},
+  TKR:{radius:1500, ceil:50000, rcs:'HIGH'}, KQ200:{radius:1600, ceil:33000, rcs:'HIGH'}, P8A:{radius:1200, ceil:41000, rcs:'HIGH'},
+  FQ42:{radius:700, ceil:50000, rcs:'VLO', est:1}, FQ44:{radius:650, ceil:50000, rcs:'VLO', est:1}, LMU:{radius:160, ceil:15000, rcs:'VLO', est:1}};
 function airLenNm(t){ return 2.1/1.852*Math.sqrt(airDimM(t)/18); }          // world, nautical miles
 function airPx(t){ return airLenNm(t)*cam.k; }                                // its drawing's longest side on the screen
 const AIR_NAT = {};
@@ -14852,7 +14866,7 @@ function moveTo(u, dt, away){
   while(d>Math.PI) d-=Math.PI*2;
   while(d<-Math.PI) d+=Math.PI*2;
   let turn = (u.T.ship || u.T.sub) ? 1.1 : 2.6;    // a carrier does not pivot like a fighter
-  if(u.formHalf && u.formSlow) turn = Math.min(turn, 0.4*spd/u.formHalf);   // a formation's leader turns in a wide arc
+  if(u.formHalf && u.formSlow) turn = Math.min(turn, 1.2*spd/u.formHalf);   // a formation's leader turns in a wide arc its outermost aircraft can follow (the designer's choice: tightened from 0.4 for a less ponderous group)
   const nh = u.hdg + clamp(d, -turn*dt, turn*dt), nx = u.x + Math.cos(nh)*spd*dt, ny = u.y + Math.sin(nh)*spd*dt;
   // an escort keeping station does not close a coast with her hull as drawn already reaching it: she
   // lies stopped, turning, until her way opens or the carrier's track gives her another; after a couple
@@ -20264,16 +20278,17 @@ function unknownContact(u){ return !friendOf(u) && !identified(u); }
 // the intel card's header for an identified enemy: its drawing in its side's colour, its country and status, and the public
 // figures the pack gives (Falcon Sweep's own aircraft have none, so those rows are left out rather than invented)
 function intelHeader(u){
-  const T = u.T, P = T.pack && FORCES.byId && FORCES.byId(T.pack), g = (P && P.game) || {};
+  const T = u.T, P = T.pack && FORCES.byId && FORCES.byId(T.pack), g = (P && P.game) || {}, pub = AIR_PUBLIC[u.type] || {};
   const img = (T.cruise || T.ship || T.sub) && !groundUnit(u) ? armoryArt(u.type, u.side) : '';
   let h = img ? '<img class="intel-art" alt="" src="'+img+'">' : '';
   const rows = [];
   if(P && P.nation) rows.push(['Country', P.nation]);
   const st = (P && P.status) || T.status; if(st) rows.push(['Status', st]);
-  if(g.radius) rows.push(['Combat radius', g.radius+' nm']);
-  if(g.ceil) rows.push(['Ceiling', Math.round(g.ceil/1000)+',000 ft']);
-  const rcs = g.rcs; if(rcs) rows.push(['Radar return', {VLO:'very low', LO:'low', MED:'medium', HIGH:'high', 'HI':'high'}[rcs] || String(rcs).toLowerCase()]);
-  if(T.radar || g.radar) rows.push(['Radar range', (T.radar || g.radar)+' nm']);
+  const radius = g.radius || pub.radius; if(radius) rows.push(['Combat radius', radius+(pub.est ? ' nm (est.)' : ' nm')]);
+  const ceil = g.ceil || pub.ceil; if(ceil) rows.push(['Ceiling', Math.round(ceil/1000)+',000 ft']);
+  const rcs = g.rcs || pub.rcs; if(rcs) rows.push(['Radar return', {VLO:'very low', LO:'low', MED:'medium', HIGH:'high', 'HI':'high'}[rcs] || String(rcs).toLowerCase()]);
+  const radar = T.radar || g.radar || pub.radar || (T.fighter && !T.jammer ? T.rdrX : 0);
+  if(radar) rows.push(['Radar range', radar+' nm']);
   return h + rows.map(r=>irow(r[0], escH(String(r[1])))).join('');
 }
 function inbound(u){ const a = S.mByTgt && S.mByTgt.get(u.id); return a ? a.filter(m=>!m.dead) : []; }
