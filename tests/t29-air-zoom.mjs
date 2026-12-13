@@ -2,9 +2,12 @@
 // land and site markers" and "The Grey Team air group's formation"). Drawings are sized by the aircraft's real size; under 10 px
 // a flight is one shape, one for each kind, hollow for a drone, with a count and a heading line; shapes step apart; one label
 // to a flight; a tap on a shape takes the whole flight, whichever side you play; ships under 10 px are side-on hull markers.
-import { launch, openGame, run, suite } from './lib.mjs';
+import { launch, openGame, run, suite, ROOT } from './lib.mjs';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 const T = suite('t29 aircraft and ships at every zoom');
 const browser = await launch();
+const SHOTS = resolve(ROOT, 'tests/shots'); mkdirSync(SHOTS, { recursive: true });
 
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
 for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }]) {
@@ -19,10 +22,11 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   const th = await page.evaluate(() => { const u = { type: 'F22', T: TYPE.F22 }; const k0 = cam.k; cam.k = 9.9/airLenNm('F22'); const lo = airShaped(u); cam.k = 10.1/airLenNm('F22'); const hi = airShaped(u); cam.k = k0; return { lo, hi }; });
   T.ok(th.lo && !th.hi, `${tag}: a fighter turns into a shape under 10 px and is drawn above it`, th);
 
-  // every kind of aircraft has a shape; drones are hollow
-  const kinds = await page.evaluate(() => { const bad = [], seen = new Set(); for (const t in TYPE) { const T0 = TYPE[t]; if (!isAirType(T0)) continue; const k = airKind(t); seen.add(k); if (!AIR_KINDS[k]) bad.push(t); }
+  // every kind of aircraft has a deliberate shape: in the explicit map, or a plain fighter (not one leaning on the fighter fallback)
+  const kinds = await page.evaluate(() => { const bad = [], seen = new Set(); for (const t in TYPE) { const T0 = TYPE[t]; if (!isAirType(T0)) continue; const k = airKind(t); seen.add(k);
+      if (!AIR_KINDS[k]) bad.push(t + ':no-shape'); else if (!AIR_KIND[t] && !(T0.fighter && !T0.jammer)) bad.push(t + ':fallback'); }
     return { bad, seen: [...seen].sort(), x47: airHollow(TYPE.X47B), f22: airHollow(TYPE.F22) }; });
-  T.ok(!kinds.bad.length && kinds.seen.length >= 8 && kinds.x47 && !kinds.f22, `${tag}: every air type has a shape and a drone is hollow`, kinds);
+  T.ok(!kinds.bad.length && kinds.seen.length >= 8 && kinds.x47 && !kinds.f22, `${tag}: every air type has a deliberate shape and a drone is hollow`, kinds);
 
   // Blue 1 zoomed out: the 8 Hornets are one triangle with a count, the shape key is on the map
   await page.evaluate(() => { for (const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden'); levelStart('B1'); el('objstart') && el('objstart').classList.add('hidden'); S.gate = null; S.speed = 1; });
@@ -31,6 +35,18 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     const k = 1.2; cam.k = k; cam.x = cw/2 - cx*k; cam.y = ch/2 - cy*k; cam.user = true; zoomTo = null; S.sel = []; hud(); draw();
     const mk = AIR_MARKS.filter(m => m.us.some(u => u.type === 'F18')); return { n: me.length, marks: mk.length, counts: mk.map(m => m.us.length), px: airPx('F18'), key: !el('shapekey').classList.contains('hidden') && getComputedStyle(el('shapekey')).display !== 'none' }; });
   T.ok(fl.px < 10 && fl.marks >= 1 && fl.counts.reduce((a, b) => a + b, 0) === fl.n && fl.key, `${tag}: zoomed out, the ${fl.n} Hornets are drawn as ${fl.marks} shape(s) and the key is shown`, fl);
+
+  // shapes never hide each other: two flights on one spot step at least a shape's width apart
+  const step = await page.evaluate(() => { const made = [];
+    for (let i = 0; i < 8; i++) made.push(addUnit('F18', 5300, 1850, { side: 'blue', hdg: 0 }));
+    for (let i = 0; i < 8; i++) made.push(addUnit('F16', 5300, 1850, { side: 'blue', hdg: 0 }));   // a second flight, same spot, different type
+    for (const u of made) u.hide = false; buildCaches();
+    cam.k = 1.2; cam.x = cw / 2 - 5300 * 1.2; cam.y = ch / 2 - 1850 * 1.2; S.sel = []; draw();
+    const ms = AIR_MARKS.filter(m => m.us.some(u => made.includes(u))); let apart = 1e9;
+    for (const a of ms) for (const b of ms) if (a !== b) apart = Math.min(apart, Math.hypot(a.px - b.px, a.py - b.py));
+    for (const u of made) u.alive = false;
+    return { marks: ms.length, apart: +apart.toFixed(1), r: ms[0] ? ms[0].r : 0 }; });
+  T.ok(step.marks >= 2 && step.apart >= step.r, `${tag}: overlapping shapes step apart`, step);
 
   // one label to a flight: drawn close in, every jet of a flight but one has its tag off
   const lab = await page.evaluate(() => { const me = S.units.filter(u => u.side === 'blue' && u.alive && u.type === 'F18'), g = airFlights(me).sort((a, b) => b.length - a.length)[0], k = 14/airLenNm('F18'), cx = g[0].x, cy = g[0].y;
@@ -62,7 +78,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     return { marked: shipMarked(ds), cvMarked: shipMarked(cv), up: shipBox(ds).up, kinds, hit: hit && hit.id === ds.id, big }; });
   T.ok(sh.marked && sh.up && sh.hit && !sh.big, `${tag}: a destroyer is an upright marker zoomed out, a drawing zoomed in, and a tap on it picks her`, sh);
   T.ok(new Set(Object.values(sh.kinds)).size === 10 && sh.kinds.CG === 'cruiser' && sh.kinds.SSN === 'sub' && sh.kinds.AS01 === 'arsenal' && sh.kinds.ARKTIKA === 'icebreaker', `${tag}: the hull markers tell the types apart`, sh.kinds);
-  await page.screenshot({ path: `/tmp/t29-${vp.width}.png` });
+  await page.screenshot({ path: resolve(SHOTS, `t29-ships-${vp.width}.png`) });
 
   // the Grey air group's slots from the outline's table, spread 1.4 times
   const fm = await page.evaluate(() => { LEVELS.X = { id: 'X', name: 'x', theatre: 'philsea', player: 'grey', sides: ['grey', 'blue', 'red'], points: { c: [5350, 1900] }, zones: {}, home: { blue: 'east', red: 'west' },
