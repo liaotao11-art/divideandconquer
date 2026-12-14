@@ -9765,6 +9765,9 @@ function levelAdd(ty, x, y, o){
   if(o && o.grp) u.lvGrp = o.grp;
   if(u.T.sub && u.T.torps && u.torps == null){ u.torps = u.T.torps; u.torps0 = u.T.torps; }   // a pack submarine's torpedoes
   if(S.lv && LEVELS[S.lv.id] && u.side === LEVELS[S.lv.id].player) techFilter(u, S.lv.id);   // the campaign's unlocks so far
+  if(S.lv && S.lv.vetPool && u.side === LEVELS[S.lv.id].player && vetType(u.type) && !(o && o.vid != null)){
+    const q = S.lv.vetPool[u.type]; if(q && q.length) S.lv.kc[u.vid] = q.shift();
+  }
   return u;
 }
 function lvPoint(L, p){ return Array.isArray(p) ? p : L.points[p] || (L.zones[p] ? zoneMid(L.zones[p]) : null); }
@@ -9804,10 +9807,10 @@ function levelStart(id){
   S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}, kc:{}};
   S.vmap = new Map();                                          // every unit's lasting identity this level, for veteran kill credit
   S.lv.waves = wavePlan(L);
+  vetPool(L);                                                  // the core-force pool, before units are placed: levelAdd pops from it
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
   for(const u of S.units) if(u.side === L.player) techFilter(u, L.id);   // the campaign's unlocks so far (carrier groups are placed apart)
-  vetSeed(L);                                                 // the campaign's veterans, handed to this level's aircraft of their type
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
     .concat((L.bonus || []).map(o=>Object.assign({role:'bonus', state:'open', held:0}, o)))
     .concat(L.lose.map(o=>Object.assign({role:'lose', state:'open'}, o)));
@@ -10617,26 +10620,25 @@ function vetEva(u){ return VET_EVA[rankOf(u)]; }               // a veteran is h
 function vetTurn(u){ return VET_TURN[rankOf(u)]; }             // a veteran is turned round faster
 // whose shot it was: the live unit if it is still up, else its lasting identity (it may have trapped and gone back aboard)
 function shooterInfo(id){ if(id == null) return null; const u = S.byId.get(id); if(u) return {vid:u.vid, side:u.side, type:u.type}; return (S.vmap && S.vmap.get(id)) || null; }
-// the core-force bank: walk backwards through won levels and, for each type, take the most recent survivors. A type that was
-// fielded in a level but has no survivors died there, so we stop looking further back. A type the level never fielded is still
-// in the bank from an earlier level. This lets veterans carry across levels that do not field their type.
-function vetSeed(L){
+// the core-force pool: the previous won level's surviving veterans, including those that level carried forward from earlier
+// ones. Each type maps to a sorted array of kill counts. levelAdd pops from it as it places and waves in the player's
+// aircraft, so wave reinforcements inherit veteran rank too. At level end, progWin merges any leftovers (types not fielded,
+// or surplus veterans) back into the record for the next level.
+function vetPool(L){
   const t = teamOf(L.id); if(!t || !CAMPAIGN_MENU[t]) return;
   const list = CAMPAIGN_MENU[t], idx = list.findIndex(r=>r[0] === L.id);
   if(idx <= 0) return;
   const P = PROG[t]; if(!P.vets) return;
-  const bank = {}, covered = new Set();
   for(let i = idx - 1; i >= 0; i--){
     const lid = list[i][0];
     if(!P.won[lid]) continue;
-    const lv = P.vets[lid] || {}, lf = P.fielded && P.fielded[lid];
-    if(lf) for(const ty of lf){ if(!covered.has(ty)){ covered.add(ty); if(lv[ty]) bank[ty] = lv[ty]; } }
-    for(const ty in lv){ if(!covered.has(ty)){ covered.add(ty); bank[ty] = lv[ty]; } }
+    const src = P.vets[lid];
+    if(!src || !Object.keys(src).length) return;
+    const pool = {};
+    for(const ty in src) pool[ty] = src[ty].slice().sort((a, b)=>b - a);
+    S.lv.vetPool = pool;
+    return;
   }
-  if(!Object.keys(bank).length) return;
-  const pool = {}; for(const ty in bank) pool[ty] = bank[ty].slice().sort((a, b)=>b - a);
-  for(const u of S.units){ if(!u.alive || u.side !== L.player || !vetType(u.type)) continue;
-    const q = pool[u.type]; if(q && q.length) S.lv.kc[u.vid] = q.shift(); }
 }
 // a unit lost in a level, for the objectives: who lost it, and whether the other side shot it down
 function levelLoss(u, how){
@@ -10867,14 +10869,12 @@ function progWin(V){
   const vets = {}, add = (ty, k)=>{ if(k >= VET_KILLS[0]) (vets[ty] || (vets[ty] = [])).push(k); };
   for(const u of S.units) if(u.alive && u.side === t && vetType(u.type)) add(u.type, vetKills(u));
   for(const g of (V.turn || [])) if(g.side === t && g.vid != null && vetType(g.type)) add(g.type, (V.kc && V.kc[g.vid]) || 0);
+  if(V.vetPool) for(const ty in V.vetPool){                    // leftovers from the core-force pool: types not fielded, or surplus
+    const q = V.vetPool[ty]; if(q) for(const k of q) (vets[ty] || (vets[ty] = [])).push(k);
+  }
   for(const ty in vets) vets[ty].sort((a, b)=>b - a);
   if(typeof P.vets !== 'object' || !P.vets) P.vets = {};
-  P.vets[V.id] = vets;                                        // this level's survivors, carried into the one after it (a replay overwrites only its own)
-  // which types the player fielded in this level (from vmap, never pruned), so the core-force bank knows when aces died
-  if(typeof P.fielded !== 'object' || !P.fielded) P.fielded = {};
-  const fld = new Set();
-  if(S.vmap) for(const [, v] of S.vmap) if(v.side === t && vetType(v.type)) fld.add(v.type);
-  P.fielded[V.id] = [...fld];
+  P.vets[V.id] = vets;                                        // this level's survivors plus pool leftovers, carried into the next
   progSave();
   levelMenu(); freePlaySync();                               // the Grey Team or free play may have opened
 }

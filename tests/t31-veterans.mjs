@@ -99,46 +99,65 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   T.ok(JSON.stringify(store.b1) === '[9,6,4]', `${tag}: a win stores its survivors under its own level id, high-to-low (deck pilot kept, rookie dropped)`, store);
   T.ok(JSON.stringify(store.b5) === '[20]', `${tag}: replaying a level leaves a later level's veterans untouched`, store);
 
-  // --- carry-over seed: the next level reads the level before it and hands veterans out best-first (B2 fields no F/A-18Es
-  //     in Act I, so we inject some to exercise the mechanism; a real shared-type pair comes with the step-5 levels)
+  // --- carry-over seed via the pool: the next level reads the previous won level's vets, and levelAdd pops from the pool
+  //     best-first (B2 fields no F/A-18Es in Act I, so we add some via levelAdd to exercise the mechanism)
   const seed = await page.evaluate(() => {
     PROG.blue.vets = { B1: { F18: [9, 6, 4] } }; PROG.blue.won = { B1: 1 };
     levelStart('B2');
-    const me = mineSide(); for (let i = 0; i < 3; i++) { const u = addUnit('F18', 5000 + i * 5, 2000, { side: me }); u.vid = u.id; }
-    vetSeed(LEVELS.B2);
-    const seeded = S.units.filter(u => u.alive && u.side === me && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
-    return { seeded: seeded.slice(0, 3) };
+    for (let i = 0; i < 3; i++) levelAdd('F18', 5000 + i * 5, 2000, { side: 'blue' });
+    const seeded = S.units.filter(u => u.alive && u.side === 'blue' && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
+    return { seeded: seeded.slice(0, 3), pool: S.lv.vetPool };
   });
-  T.ok(JSON.stringify(seed.seeded) === '[9,6,4]', `${tag}: the next level seeds from the level before it, the best first`, seed);
+  T.ok(JSON.stringify(seed.seeded) === '[9,6,4]', `${tag}: levelAdd pops from the core-force pool, best first`, seed);
 
-  // --- core-force bank: veterans carry across a level that does not field their type. B3 is not built yet, so we
-  //     start on B2 (a real level) and call vetSeed with a mock {id:'B3', player:'blue'} — it looks back at B2 and B1.
+  // --- core-force pool: veterans carry across a level that does not field their type. B2 never fields F-18, so progWin
+  //     merges the unused F-18 pool entries into B2's vets. Then B3 (which fields F-18) reads them from B2.
   const bank = await page.evaluate(() => {
     progReset();
-    PROG.blue.won = { B1: 1, B2: 1 };
-    PROG.blue.vets = { B1: { F18: [9, 6] }, B2: { F22: [5] } };
-    PROG.blue.fielded = { B1: ['F18'], B2: ['F22'] };
-    levelStart('B2'); S.units = [];
-    for (let i = 0; i < 3; i++) addUnit('F18', 5000 + i * 5, 2000, { side: 'blue' });
-    vetSeed({ id: 'B3', player: 'blue' });
+    PROG.blue.won = { B1: 1 };
+    PROG.blue.vets = { B1: { F18: [9, 6] } };
+    levelStart('B2');
+    // B2 has no F-18 units, so the pool's F-18 entries are unused; win and check the merge
+    progWin(S.lv);
+    const b2f18 = (PROG.blue.vets.B2 && PROG.blue.vets.B2.F18) || null;
+    // now start B2 again with the merged vets and add F-18s — they should get the aces
+    PROG.blue.won.B2 = 1;
+    levelStart('B2');
+    for (let i = 0; i < 3; i++) levelAdd('F18', 5000 + i * 5, 2000, { side: 'blue' });
     const seeded = S.units.filter(u => u.alive && u.side === 'blue' && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
-    return { seeded: seeded.slice(0, 3) };
+    return { b2f18, seeded: seeded.slice(0, 3) };
   });
-  T.ok(JSON.stringify(bank.seeded) === '[9,6,0]', `${tag}: the core-force bank carries F-18 aces across a level that fielded only F-22s`, bank);
+  T.ok(JSON.stringify(bank.b2f18) === '[9,6]', `${tag}: progWin merges unused pool entries into the level's vets`, bank);
+  T.ok(JSON.stringify(bank.seeded) === '[9,6,0]', `${tag}: pool-carried aces seed the next level's aircraft of their type`, bank);
 
-  // --- core-force bank: veterans that died (type fielded, no survivors) do not carry through the gap
+  // --- core-force pool: aces whose type was fielded and all died do not carry forward (pool entries were popped and used)
   const died = await page.evaluate(() => {
     progReset();
-    PROG.blue.won = { B1: 1, B2: 1 };
-    PROG.blue.vets = { B1: { F18: [9, 6] }, B2: {} };
-    PROG.blue.fielded = { B1: ['F18'], B2: ['F18', 'F22'] };
-    levelStart('B2'); S.units = [];
-    for (let i = 0; i < 3; i++) addUnit('F18', 5000 + i * 5, 2000, { side: 'blue' });
-    vetSeed({ id: 'B3', player: 'blue' });
-    const seeded = S.units.filter(u => u.alive && u.side === 'blue' && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
-    return { seeded };
+    PROG.blue.won = { B1: 1 };
+    PROG.blue.vets = { B1: { F18: [9, 6] } };
+    levelStart('B2');
+    // add F-18s via levelAdd so they pop the pool's F-18 entries, then kill them all
+    const jets = []; for (let i = 0; i < 2; i++) jets.push(levelAdd('F18', 5000 + i * 5, 2000, { side: 'blue' }));
+    for (const j of jets) kill(j, 'missile');
+    progWin(S.lv);
+    const b2f18 = (PROG.blue.vets.B2 && PROG.blue.vets.B2.F18) || null;
+    return { b2f18 };
   });
-  T.ok(JSON.stringify(died.seeded) === '[0,0,0]', `${tag}: aces whose type was fielded and all died do not carry through the gap`, died);
+  T.ok(died.b2f18 === null, `${tag}: aces whose type was fielded and all died do not carry through`, died);
+
+  // --- surplus pool entries carry forward: if the level fields fewer aircraft than the pool has, the extras survive
+  const surplus = await page.evaluate(() => {
+    progReset();
+    PROG.blue.won = { B1: 1 };
+    PROG.blue.vets = { B1: { F18: [9, 6, 4, 3, 2] } };
+    levelStart('B2');
+    // only 2 F-18s fielded — 3 aces stay in the pool
+    for (let i = 0; i < 2; i++) levelAdd('F18', 5000 + i * 5, 2000, { side: 'blue' });
+    progWin(S.lv);
+    const b2f18 = (PROG.blue.vets.B2 && PROG.blue.vets.B2.F18) || null;
+    return { b2f18 };
+  });
+  T.ok(surplus.b2f18 && surplus.b2f18.length === 5, `${tag}: surplus pool entries carry forward when fewer aircraft are fielded than the pool has`, surplus);
 
   // --- a within-visual-range (gun/dogfight) kill credits the shooter too (the merge sets killFrom)
   const merge = await page.evaluate((s) => {
