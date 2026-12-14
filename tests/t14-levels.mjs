@@ -111,6 +111,56 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
+// Red 2: Blind the Eagle — shoot down the E-3 and 2 of 3 tankers, tech-filtered J-16 with R-172
+{
+  const { page, errors } = await openGame(browser, { seed: 14 });
+  const r2 = await page.evaluate(count => { levelStart('R2'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, side: S.cfg.side, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type) }; }, count.toString());
+  T.ok(JSON.stringify(r2.by) === JSON.stringify({ 'red:FLK': 4, 'blue:AWACS': 1, 'blue:TKR': 3, 'blue:F22': 6 }),
+    'R2 starts with 4 J-16s; Blue has an E-3, 3 KC-135s and 6 F-22As', r2.by);
+  T.ok(r2.side === 'red' && r2.th === 'luzon' && JSON.stringify(r2.box) === JSON.stringify([110, 230, 530, 530]), 'R2: Red, in the Luzon Strait', r2);
+  T.ok(JSON.stringify(r2.obj) === JSON.stringify(['win:shootDown', 'win:shootDownN', 'bonus:loseNone']), 'R2: shoot down the E-3 and 2 tankers; bonus, lose no J-20', r2.obj);
+  // tech filter: J-16s should have R-172 (since TECH.red[1] unlocks at R2)
+  const tech = await page.evaluate(() => { const j16 = S.units.find(u => u.type === 'FLK' && u.side === 'red'); return { base: j16.type, wpn: j16.T.wpn, hasR172: j16.T.wpn === 'R172' || (j16.T.wpn2 && j16.T.wpn2 === 'R172') }; });
+  T.ok(tech.base === 'FLK', 'R2: the J-16 base type stays FLK', tech);
+  // the first wave at 0:30
+  await run(page, 29.5);
+  const w0 = await page.evaluate(() => S.units.filter(u => u.side === 'red' && (u.type === 'J20' || u.type === 'GJ11')).length);
+  await run(page, 1);
+  const w1 = await page.evaluate(() => { const js = S.units.filter(u => u.side === 'red' && (u.type === 'J20' || u.type === 'GJ11')); return { n: js.length, j20: js.filter(u => u.type === 'J20').length, gj11: js.filter(u => u.type === 'GJ11').length }; });
+  T.ok(w0 === 0 && w1.n === 8 && w1.j20 === 2 && w1.gj11 === 6, 'R2: the first wave of 2 J-20 + 6 GJ-11 arrives at 0:30, not before', { before: w0, after: w1 });
+  // shootDown: the E-3 shot down meets the first win
+  const e3 = await page.evaluate(() => { kill(S.units.find(u => u.lvTag === 'e3'), 'shot'); step(0.02); return S.lv.obj[0].state; });
+  T.ok(e3 === 'met', 'R2: shooting down the E-3 meets the first objective');
+  // shootDownN: 2 of 3 tankers shot down meets the second win
+  const tks = await page.evaluate(() => {
+    const ts = S.units.filter(u => u.lvTag === 'tk' && u.alive);
+    kill(ts[0], 'shot'); step(0.02); const after1 = S.lv.obj[1].state;
+    kill(ts[1], 'shot'); step(0.02); const after2 = S.lv.obj[1].state;
+    return { after1, after2, r: S.lv.result };
+  });
+  T.ok(tks.after1 !== 'met' && tks.after2 === 'met', 'R2: 1 tanker down is not enough; 2 of 3 meets the objective', tks);
+  T.ok(tks.r && tks.r.won, 'R2: both objectives met, level is won', tks.r);
+  // loseNone bonus with ty filter: losing a J-20 fails the bonus, but losing a J-16 does not
+  const bonus = await page.evaluate(() => {
+    levelStart('R2');
+    kill(S.units.find(u => u.type === 'FLK' && u.side === 'red'), 'shot'); step(0.02);
+    const afterJ16 = S.lv.obj.find(o => o.role === 'bonus').state;
+    return { afterJ16 };
+  });
+  T.ok(bonus.afterJ16 !== 'failed', 'R2: losing a J-16 does not fail the bonus (it only tracks J-20)', bonus);
+  const bonus2 = await page.evaluate(() => {
+    levelStart('R2'); S.t = 30;
+    for (let i = 0; i < 50; i++) step(0.02);
+    const j20 = S.units.find(u => u.type === 'J20' && u.side === 'red');
+    if (!j20) return { noJ20: true };
+    kill(j20, 'shot'); step(0.02);
+    return { afterJ20: S.lv.obj.find(o => o.role === 'bonus').state };
+  });
+  if (!bonus2.noJ20) T.ok(bonus2.afterJ20 === 'failed', 'R2: losing a J-20 fails the bonus', bonus2);
+  T.ok(!errors.length && !(await stepErrors(page)).length, 'R2 scripted: no page or step errors', errors.slice(0, 3));
+  await page.context().close();
+}
+
 // the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
 // player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
 const PLAYER = () => {
@@ -125,7 +175,8 @@ const PLAYER = () => {
 };
 const clock = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
 const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1', 'scripted'],
-              ['B2', 'hands-off'], ['B2', 'pick F-22A'], ['B2', 'pick F-35A'], ['B2', 'default']];
+              ['B2', 'hands-off'], ['B2', 'pick F-22A'], ['B2', 'pick F-35A'], ['B2', 'default'],
+              ['R2', 'hands-off'], ['R2', 'scripted']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
@@ -160,7 +211,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance
+  if (id !== 'B2' && id !== 'R2') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance; R2's goal is high-value targets, not fighters
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));

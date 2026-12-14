@@ -9672,6 +9672,20 @@ const LEVELS = {
     win:[{type:'killCount', side:'red', n:10, cls:'fighter', by:180}],
     lose:[{type:'unitsLost', side:'red', cls:'fighter', n:8, what:'8 of your jets'}],
     unlocks:['J10', 'FLK', 'KJ500', 'PL15', 'PL10']},
+  R2:{id:'R2', name:'Blind the Eagle', player:'red', act:1, theatre:'luzon', sides:['red', 'blue'],
+    brief:'Your J-16s are armed with the new R-172 and heading east through the Bashi Channel. Blue has an E-3 Sentry and three KC-135 tankers keeping its fighters in the air over the strait, escorted by F-22As out of Kadena. Take out their eyes and their fuel: shoot down the E-3 and at least two of the three tankers by 3:00. J-20s and GJ-11 drones arrive every half hour.',
+    points:{j16:[165, 345], e3:[330, 340], tk:[350, 355], f22:[320, 350]},
+    zones:{bashi:{x0:190, y0:312, x1:310, y1:378, name:'the Bashi Channel'}},
+    start:{red:[{group:'r-plaaf', take:{FLK:4}, at:'j16', order:{kind:'sweep', zone:'bashi'}}],
+           blue:[{group:'b-kadena', take:{AWACS:1}, at:'e3', tag:'e3', order:{kind:'orbit', at:'e3'}},
+                 {group:'b-kadena', take:{TKR:3}, at:'tk', tag:'tk', order:{kind:'orbit', at:'tk'}},
+                 {group:'b-kadena', take:{F22:6}, at:'f22', order:{kind:'cap', zone:'bashi'}}]},
+    waves:{red:[{at:30, every:30, count:5, units:{J20:2, GJ11:6}, from:'west', order:{kind:'sweep', zone:'bashi'}}]},
+    home:{red:'west', blue:'east'},
+    win:[{type:'shootDown', tag:'e3', what:'the E-3', by:180}, {type:'shootDownN', tag:'tk', n:2, by:180, what:'the tankers'}],
+    bonus:[{type:'loseNone', side:'red', ty:'J20', what:'no J-20'}],
+    lose:[],
+    unlocks:['J20', 'GJ11', 'R172']},
   B2:{id:'B2', name:'Eyes and Fuel', player:'blue', act:1, theatre:'northpac', sides:['blue', 'red'],
     brief:'An E-3 and two KC-135s are flying the air bridge from Alaska across the western Aleutians, south of Attu and Shemya, with four F-22As to guard them. The Fujian is out in the North Pacific to the south-west, and its J-35s and J-15Ts are hunting them, with a KJ-600 to find them. Fresh fighters come from Alaska\'s bases every half hour: your pick of two F-22As or two F-35As. Keep the E-3 and both tankers in the air for three hours.',
     points:{awacs:thPt('northpac', 175.0, 51.9), tank:thPt('northpac', 176.6, 51.6), cap:thPt('northpac', 174.2, 51.6),
@@ -9764,6 +9778,7 @@ function levelAdd(ty, x, y, o){
   if(o && o.cs) u.cs = o.cs;
   if(o && o.grp) u.lvGrp = o.grp;
   if(u.T.sub && u.T.torps && u.torps == null){ u.torps = u.T.torps; u.torps0 = u.T.torps; }   // a pack submarine's torpedoes
+  if(u.T.drone && !u.bvr && u.T.bvrW) u.bvr = 6;                 // a drone placed on its own (not as a wingman): its standard AAM load
   if(S.lv && LEVELS[S.lv.id] && u.side === LEVELS[S.lv.id].player) techFilter(u, S.lv.id);   // the campaign's unlocks so far
   if(S.lv && S.lv.vetPool && u.side === LEVELS[S.lv.id].player && vetType(u.type) && !(o && o.vid != null)){
     const q = S.lv.vetPool[u.type]; if(q && q.length) S.lv.kc[u.vid] = q.shift();
@@ -10656,6 +10671,8 @@ function levelLoss(u, how){
   } else if(!groundUnit(u) && how !== 'landed'){
     V.down[u.side] = (V.down[u.side] || 0) + 1;
     if(bs0 && how !== 'flameout') V.downBy[bs0] = (V.downBy[bs0] || 0) + 1;
+    if(!V.downTy) V.downTy = {}; if(!V.downTy[u.side]) V.downTy[u.side] = {};
+    V.downTy[u.side][u.type] = (V.downTy[u.side][u.type] || 0) + 1;
   }
   const fighter = !!(u.T.fighter && !u.T.bomber);
   if(!fighter) return;
@@ -10701,13 +10718,17 @@ function stepObjectives(dtMin){
       const u = S.units.find(x=>x.lvTag === o.tag);
       if(u && !u.alive && !u.landed && !u.departed) o.state = 'met';
       else if(o.by != null && S.t >= o.by) o.state = 'failed';        // (with a deadline, out of reach after it)
+    } else if(o.type === 'shootDownN'){
+      const us = S.units.filter(x=>x.lvTag === o.tag);
+      o.got = us.filter(x=>!x.alive && !x.landed && !x.departed).length; o.of = us.length;
+      if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'downCount' || o.type === 'sinkCount'){
       // aircraft of any kind shot down, or ships and submarines sunk, by this side
       o.got = (o.type === 'downCount' ? V.downBy : V.sunkBy)[o.side] || 0;
       if(o.got >= o.n) o.state = 'met'; else if(S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'loseNone'){
-      // nothing of this side's lost, aircraft or ship: open, and good, until the first loss
-      o.got = (V.down[o.side] || 0) + (V.sunk[o.side] || 0);
+      if(o.ty){ o.got = (V.downTy && V.downTy[o.side] && V.downTy[o.side][o.ty]) || 0; }
+      else { o.got = (V.down[o.side] || 0) + (V.sunk[o.side] || 0); }
       if(o.got > 0) o.state = 'failed';
     } else if(o.type === 'escape'){
       // jets of this side flown off the edge of the map; out of reach once too few are left to make it
@@ -10765,10 +10786,11 @@ function objWords(o, lost){
   if(o.type === 'unitsLost') return lost ? upFirst(o.what || o.n+' of your units')+' lost.' : 'Do not lose '+(o.what || o.n+' of your units')+'.';
   if(o.type === 'protectUntil') return lost ? upFirst(o.what)+': not all of them made it to '+tClock(o.until).slice(2)+'.' : 'Keep '+o.what+' in the air until '+tClock(o.until).slice(2)+'.';
   if(o.type === 'shootDown') return lost ? upFirst(o.what)+' was not shot down'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Shoot down '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
+  if(o.type === 'shootDownN') return lost ? 'Only '+o.got+' of '+o.n+' '+o.what+' shot down'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Shoot down at least '+o.n+' of '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
   if(o.type === 'gone') return 'Nothing of yours is left on the map.';
   if(o.type === 'downCount') return lost ? 'Fewer than '+o.n+' aircraft shot down by '+tClock(o.by).slice(2)+'.' : 'Shoot down '+o.n+' aircraft by '+tClock(o.by).slice(2)+'.';
   if(o.type === 'sinkCount') return lost ? 'Fewer than '+o.n+' ships or submarines sunk by '+tClock(o.by).slice(2)+'.' : 'Sink '+o.n+' ships or submarines by '+tClock(o.by).slice(2)+'.';
-  if(o.type === 'loseNone') return lost ? 'One of yours was lost.' : 'Lose none of yours.';
+  if(o.type === 'loseNone') return lost ? (o.what ? upFirst(o.what)+' was lost.' : 'One of yours was lost.') : 'Lose '+(o.what || 'none of yours')+'.';
   if(o.type === 'escape') return lost ? 'Fewer than '+o.n+' jets got off the map by '+tClock(o.by).slice(2)+'.' : 'Then get '+o.n+' jets off the edge of the map by '+tClock(o.by).slice(2)+' (Escape sends them).';
   if(o.type === 'attrition') return lost ? 'Not each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' had lost '+o.n+' by '+tClock(o.by).slice(2)+'.' : 'Make both pay: each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' loses '+o.n+' units by '+tClock(o.by).slice(2)+'.';
   if(o.type === 'undamaged') return 'Keep '+o.what+' undamaged.';
@@ -10977,8 +10999,9 @@ function objNow(o){
   if(o.type === 'unitsLost') return '<b>'+(o.got || 0)+'</b> lost so far; losing '+o.n+' loses the level.';
   if(o.type === 'protectUntil') return '<b>'+(o.left == null ? '—' : o.left)+'</b> of '+(o.of || '—')+' still up. '+(S.t < o.until ? tClock(o.until - S.t).slice(2)+' to go.' : '');
   if(o.type === 'shootDown') return o.state === 'met' ? 'Shot down.' : 'Still up.';
+  if(o.type === 'shootDownN') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(o.by != null && S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'downCount' || o.type === 'sinkCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+(o.type === 'downCount' ? ' shot down. ' : ' sunk. ')+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
-  if(o.type === 'loseNone') return o.state === 'failed' ? 'One lost.' : 'None lost so far.';
+  if(o.type === 'loseNone') return o.state === 'failed' ? (o.what ? upFirst(o.what)+' lost.' : 'One lost.') : 'None lost so far.';
   if(o.type === 'escape') return '<b>'+(o.got || 0)+'</b> of '+o.n+' off the map. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'attrition') return o.sides.map((sd, i)=>SIDE_NM[sd]+' <b>'+((o.got || [])[i] || 0)+'</b>').join(', ')+' of '+o.n+' each. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'undamaged') return o.state === 'failed' ? 'Hit.' : S.units.some(x=>x.lvTag === o.tag) ? 'Not a mark on her.' : 'Not here yet.';
@@ -11527,7 +11550,7 @@ function unstick(u){
 }
 function stepFighter(u, dt){
   if(u.type==='B1B'){ stepBomber(u, dt); return; }
-  if(u.T.drone){ stepDrone(u, dt); return; }       // a wingman
+  if(u.T.drone && u.lead != null){ stepDrone(u, dt); return; }       // a wingman with her leader
   if(S.lv && levelHome(u, dt)) return;              // in a level, home is the level's deck, field or map edge
   // on the way in to a ship strike they fly low, under the ships' radar horizon
   u.low = doctrineOf(u)==='blue' ? !!(u.strike && !u.tanking && u.state!=='tanker' && !u.rearming)
