@@ -7586,12 +7586,28 @@ function raidEta(kind){
 // gone they go for whichever of your ships is nearest; with nothing afloat, home.
 function bomberMove(u){
   const raid = u.raid != null && S.raids ? S.raids[u.raid] : null;
-  if(!raid){                                                     // in a level: no raid, so fire ASMs at nearest ship and go home
-    const tgt = shipTarget(u);
-    if(!tgt){ u.rtb = true; u.rtbWhy = 'no target'; return; }
+  if(!raid){                                                     // in a level: fire at the nearest enemy ship or ground target, then go home
+    const w = u.type === 'B1B' ? WLD(u.load) : (u.T.asmW || 'LRASM');
+    const W = WPN[w] || {}, canGnd = !!(W.gnd);
+    const tgts = [];
+    for(const z of S.units){ if(!z.alive || !hostile(u, z)) continue; if(z.T.ship || (canGnd && boardFixed(z) && !z.T.rdr)){ tgts.push({t:z, d:dist(u, z)}); } }
+    tgts.sort((a, b)=>a.d - b.d);
+    if(!tgts.length){ u.rtb = true; u.rtbWhy = 'no target'; return; }
     u.loiter = true;
-    if(u.asm > 0 && dist(u, tgt) <= raidLaunchRange()){ fireAsm(u, tgt); u.rtb = true; u.rtbWhy = 'bombs away'; return; }
-    u.wp = {x:tgt.x, y:tgt.y};
+    const R = (W.rng || raidLaunchRange()) * 0.95;
+    if(u.asm > 0 && tgts[0].d <= R){
+      let left = u.asm;
+      for(const {t} of tgts){
+        if(left <= 0) break;
+        const need = canGnd && !t.T.ship ? Math.max(1, gndNeed(t, w)) : left;
+        const n = Math.min(left, need);
+        for(let i=0;i<n;i++){ fire(u, t, w, 1); const m = S.missiles[S.missiles.length-1]; m.from = u.id; if(!t.T.ship) m.gs = 1; m.hdg += (i - (n-1)/2)*0.03; }
+        if(canGnd && !t.T.ship) boardClaim(u, t, n, 'air', 5);
+        left -= n;
+      }
+      u.asm = 0; u.rtb = true; u.rtbWhy = 'bombs away'; return;
+    }
+    u.wp = {x:tgts[0].t.x, y:tgts[0].t.y};
     return;
   }
   const tgt = shipTarget(u);
