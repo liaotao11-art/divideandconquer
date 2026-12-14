@@ -9705,6 +9705,24 @@ const LEVELS = {
     bonus:[{type:'shootDown', tag:'kj600', what:'the KJ-600'}],
     lose:[{type:'protect', tag:'e3', what:'the E-3'}],
     unlocks:['F22', 'F35', 'AWACS', 'TKR']},
+  R4:{id:'R4', name:'Wolves in the Timor Sea', player:'red', act:1, theatre:'coral', standIn:'philsea', sides:['red', 'blue'],
+    region:'Australia and the Coral Sea',
+    brief:'Four Type 039A diesel submarines and a Type 093 nuclear boat are in the water west of Darwin. Two KQ-200 sub-hunters circle overhead. Blue has two supply ships bound for port, escorted by two Burke destroyers and a Virginia-class attack submarine. P-8A Poseidons from Darwin arrive at 1:00. Sink four of the five ships by 4:00. The bonus is the Virginia. Lose three submarines and the level is lost.',
+    points:{convoy:[5420, 1620], darwin:[5120, 2020], subs:[5280, 1800], t093:[5350, 1750], kq:[5200, 1700], ssn:[5450, 1680], ddg:[5400, 1640]},
+    zones:{},
+    start:{red:[{group:'r-subs', take:{T039A:4}, at:'subs'},
+                {group:'r-subs', take:{T093:1}, at:'t093'},
+                {group:'r-plaaf', take:{KQ200:2}, at:'kq', order:{kind:'orbit', at:'subs'}}],
+           blue:[{group:'b-csg5', take:{OILER:1}, at:'convoy', tag:'convoy', sail:'darwin'},
+                 {group:'b-csg1', take:{OILER:1}, at:'convoy', tag:'convoy', sail:'darwin'},
+                 {group:'b-csg5', take:{DDG:2}, at:'ddg', sail:'darwin'},
+                 {group:'b-csg5', take:{SSN:1}, at:'ssn', tag:'ssn', sail:'darwin'}]},
+    waves:{blue:[{at:60, units:{P8A:2}, from:'south', order:{kind:'orbit', at:'convoy'}}]},
+    home:{red:'west', blue:'south'},
+    win:[{type:'sinkCount', side:'red', n:4, by:240}],
+    bonus:[{type:'sinkTag', tag:'ssn', what:'the Virginia'}],
+    lose:[{type:'subsLost', side:'red', n:3, what:'3 submarines'}],
+    unlocks:['T039A', 'T093', 'PK_YU6', 'KQ200']},
   // ---- the Grey Team's first four (Phase 3). Fighters' arrival times, wave sizes and where the enemy patrols sit are PLACEHOLDERS
   G1:{id:'G1', name:'First Flight', player:'grey', act:1, theatre:'yellow', sides:['grey', 'red', 'blue'],
     brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and two YF-23s flying with her, between China and Korea. A Red drone patrol of two WZ-7s and four GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides are on their way and arrive at 1:30. Shoot down eight aircraft by 2:30, and lose nothing of yours.',
@@ -9807,7 +9825,7 @@ function levelCheck(L){
 
 // a level, from the start: the war's game set up and then cleared away, as the training range does, and the level's own put in
 function levelStart(id){
-  const L = LEVELS[id], th = THEATRES[L.theatre];
+  const L = LEVELS[id], th = THEATRES[L.standIn || L.theatre];
   const bad = levelCheck(L); if(bad.length) throw new Error('Level '+id+' does not add up: '+bad.join('; '));
   CAMP = null; LABT = null;
   el('intel').classList.add('hidden');                          // an intel card from the last level goes
@@ -9990,6 +10008,8 @@ function levelHomeOf(u){
   }
   if(how === 'east') return {x:BX1 + 30, y:u.y, kind:'edge'};
   if(how === 'west') return {x:BX0 - 30, y:u.y, kind:'edge'};
+  if(how === 'south') return {x:u.x, y:BY1 + 30, kind:'edge'};
+  if(how === 'north') return {x:u.x, y:BY0 - 30, kind:'edge'};
   return null;
 }
 // In a level, a jet flying Red's doctrine for another side (the Grey Team's) turns for home with the gas to reach the level's
@@ -10743,6 +10763,16 @@ function stepObjectives(dtMin){
       // not a hit on her (scored at the end, if she is there and still unmarked)
       const u = S.units.find(x=>x.lvTag === o.tag);
       if(u && (!u.alive || u.hits || u.dmg)) o.state = 'failed';
+    } else if(o.type === 'sinkN'){
+      const us = S.units.filter(x=>x.lvTag === o.tag);
+      o.got = us.filter(x=>!x.alive).length; o.of = us.length;
+      if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
+    } else if(o.type === 'sinkTag'){
+      const u = S.units.find(x=>x.lvTag === o.tag);
+      if(u && !u.alive) o.state = 'met';
+    } else if(o.type === 'subsLost'){
+      o.got = V.sunk[o.side] || 0;
+      if(o.got >= o.n) o.state = 'met';
     } else if(o.type === 'sinkEach'){
       // a submarine (or ship) sunk from each of the named sides
       const got = V.subBy[o.side] || {};
@@ -10790,6 +10820,9 @@ function objWords(o, lost){
   if(o.type === 'gone') return 'Nothing of yours is left on the map.';
   if(o.type === 'downCount') return lost ? 'Fewer than '+o.n+' aircraft shot down by '+tClock(o.by).slice(2)+'.' : 'Shoot down '+o.n+' aircraft by '+tClock(o.by).slice(2)+'.';
   if(o.type === 'sinkCount') return lost ? 'Fewer than '+o.n+' ships or submarines sunk by '+tClock(o.by).slice(2)+'.' : 'Sink '+o.n+' ships or submarines by '+tClock(o.by).slice(2)+'.';
+  if(o.type === 'sinkN') return lost ? 'Only '+o.got+' of '+o.n+' '+o.what+' sunk'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Sink at least '+o.n+' of '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
+  if(o.type === 'sinkTag') return lost ? upFirst(o.what)+' was not sunk.' : 'Sink '+o.what+'.';
+  if(o.type === 'subsLost') return lost ? upFirst(o.what || o.n+' submarines')+' lost.' : 'Do not lose '+(o.what || o.n+' submarines')+'.';
   if(o.type === 'loseNone') return lost ? (o.what ? upFirst(o.what)+' was lost.' : 'One of yours was lost.') : 'Lose '+(o.what || 'none of yours')+'.';
   if(o.type === 'escape') return lost ? 'Fewer than '+o.n+' jets got off the map by '+tClock(o.by).slice(2)+'.' : 'Then get '+o.n+' jets off the edge of the map by '+tClock(o.by).slice(2)+' (Escape sends them).';
   if(o.type === 'attrition') return lost ? 'Not each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' had lost '+o.n+' by '+tClock(o.by).slice(2)+'.' : 'Make both pay: each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' loses '+o.n+' units by '+tClock(o.by).slice(2)+'.';
@@ -10824,7 +10857,7 @@ const TEAM_MENU = {
         text:'Flying carriers, Habakkuk the ice ship, arsenal ships and the fighters that lost their contests, at war with both sides from the open ocean.'},
 };
 // a level's place on the menu, for a level from LEVELS or the menu's own list
-function levelLabel(L){ return {blue:'BLUE', red:'RED', grey:'GREY TEAM'}[L.player]+' '+L.id.slice(1)+' · '+(L.region || THEATRES[L.theatre].name).toUpperCase(); }
+function levelLabel(L){ return {blue:'BLUE', red:'RED', grey:'GREY TEAM'}[L.player]+' '+L.id.slice(1)+' · '+(L.region || THEATRES[L.standIn || L.theatre].name).toUpperCase(); }
 // the first page: the three campaigns
 function levelMenu(){
   const box = el('teampick'); if(!box) return;
@@ -11001,6 +11034,9 @@ function objNow(o){
   if(o.type === 'shootDown') return o.state === 'met' ? 'Shot down.' : 'Still up.';
   if(o.type === 'shootDownN') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(o.by != null && S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'downCount' || o.type === 'sinkCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+(o.type === 'downCount' ? ' shot down. ' : ' sunk. ')+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'sinkN') return '<b>'+(o.got || 0)+'</b> of '+o.n+' sunk. '+(o.by != null && S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'sinkTag') return o.state === 'met' ? 'Sunk.' : 'Still afloat.';
+  if(o.type === 'subsLost') return '<b>'+(o.got || 0)+'</b> sunk so far; losing '+o.n+' loses the level.';
   if(o.type === 'loseNone') return o.state === 'failed' ? (o.what ? upFirst(o.what)+' lost.' : 'One lost.') : 'None lost so far.';
   if(o.type === 'escape') return '<b>'+(o.got || 0)+'</b> of '+o.n+' off the map. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'attrition') return o.sides.map((sd, i)=>SIDE_NM[sd]+' <b>'+((o.got || [])[i] || 0)+'</b>').join(', ')+' of '+o.n+' each. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
@@ -11041,7 +11077,7 @@ function levelStrip(){
   const bar = (id, k, f, tick)=>{ objBar(id, k, f, 0, tick); const b = el(id).querySelector('.ob'); if(b) b.style.display = ''; };
   if(win && win.type === 'holdAir'){ const need = win.share*win.until; setStat('st-tw', Math.round(win.held)+' / '+Math.round(need)+' min', 'air held · '+(win.now && win.now.held ? 'yours now' : 'not yours now'), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : win.now && win.now.held ? 'good' : 'warn'); bar('st-tw', 'air', win.held/win.until, win.share); }
   else if(win && win.type === 'killCount'){ setStat('st-tw', (win.got || 0)+' / '+win.n, 'shot down · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
-  else if(win && (win.type === 'downCount' || win.type === 'sinkCount')){ setStat('st-tw', (win.got || 0)+' / '+win.n, (win.type === 'downCount' ? 'shot down' : 'sunk')+' · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
+  else if(win && (win.type === 'downCount' || win.type === 'sinkCount' || win.type === 'sinkN')){ setStat('st-tw', (win.got || 0)+' / '+win.n, (win.type === 'downCount' ? 'shot down' : 'sunk')+' · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', (win.got || 0)/win.n, 1); }
   else if(win && win.type === 'attrition'){ const g = win.got || win.sides.map(()=>0); setStat('st-tw', g.join(' · ')+' / '+win.n, win.sides.map(sd=>SIDE_NM[sd]).join(' · ')+' lost · by '+tClock(win.by).slice(2), win.state === 'met' ? 'good' : win.state === 'failed' ? 'bad' : ''); bar('st-tw', 'kills', Math.min(...g)/win.n, 1); }
   else if(win && win.type === 'shootDown'){ const sd = V.obj.filter(o=>o.role === 'win' && o.type === 'shootDown'), es = V.obj.find(o=>o.type === 'escape'), k = sd.filter(o=>o.state === 'met').length;
     if(k < sd.length || !es) setStat('st-tw', k+' / '+sd.length, 'shot down', k === sd.length ? 'good' : '');
@@ -11056,11 +11092,11 @@ function levelStrip(){
   if(!red) for(const b of ['a-launch', 'a-withdraw', 'a-withdraw-sel']) el(b).style.display = 'none';   // the war's sorties and withdrawal
   const id = red ? 'st-hva' : 'st-fuel'; el(id)._wave = 0;
   if(lose && lose.type === 'protect'){ const dead = lose.state === 'met'; setStat(id, dead ? 'Lost' : {afloat:'Afloat', safe:'Safe'}[lvUp(lose)] || 'Flying', lose.what || 'protect', dead ? 'bad' : 'good'); objBar(id, 'protect', dead ? 0 : 1, 0, 0); const b = el(id).querySelector('.ob'); if(b) b.style.display = 'none'; }
-  else if(lose && lose.type === 'unitsLost'){ setStat(id, (lose.got || 0)+' / '+lose.n, 'lost · '+lose.n+' loses it', (lose.got || 0) >= lose.n*0.75 ? 'bad' : (lose.got || 0) >= lose.n/2 ? 'warn' : ''); bar(id, 'lost', (lose.got || 0)/lose.n, 1); }
+  else if(lose && (lose.type === 'unitsLost' || lose.type === 'subsLost')){ setStat(id, (lose.got || 0)+' / '+lose.n, (lose.type === 'subsLost' ? 'sunk' : 'lost')+' · '+lose.n+' loses it', (lose.got || 0) >= lose.n*0.75 ? 'bad' : (lose.got || 0) >= lose.n/2 ? 'warn' : ''); bar(id, 'lost', (lose.got || 0)/lose.n, 1); }
 }
 // the theatre's place names on the map, as the training range draws its own
 function drawLevelNames(){
-  const th = THEATRES[lvDef().theatre]; if(!th.labels) return;
+  const ld = lvDef(), th = THEATRES[ld.standIn || ld.theatre]; if(!th.labels) return;
   ctx.font = mf(10); ctx.fillStyle = 'rgba(100,134,152,.75)'; ctx.textAlign = 'center';
   for(const [t, wx, wy] of th.labels){ const [px, py] = w2s(wx, wy); if(px > -90 && px < cw + 90 && py > -20 && py < ch + 20) ctx.fillText(t, px, py); }
   ctx.textAlign = 'left';

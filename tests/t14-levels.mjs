@@ -161,6 +161,60 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
+// Red 4: Wolves in the Timor Sea — submarine warfare with standIn, sinkCount, sinkTag and subsLost
+{
+  const { page, errors } = await openGame(browser, { seed: 20 });
+  const r4 = await page.evaluate(count => { levelStart('R4'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, standIn: lvDef().standIn, side: S.cfg.side, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type), region: lvDef().region }; }, count.toString());
+  T.ok(JSON.stringify(r4.by) === JSON.stringify({ 'red:T039A': 4, 'red:T093': 1, 'red:KQ200': 2, 'blue:OILER': 2, 'blue:DDG': 2, 'blue:SSN': 1 }),
+    'R4 starts with 4 T039A, 1 T093, 2 KQ-200 (Red); 2 oilers, 2 DDGs and an SSN (Blue)', r4.by);
+  T.ok(r4.th === 'coral' && r4.standIn === 'philsea' && JSON.stringify(r4.box) === JSON.stringify([5000, 1500, 5640, 2100]),
+    'R4: theatre is coral, stand-in is philsea, box from the Philippine Sea', r4);
+  T.ok(r4.side === 'red' && r4.region === 'Australia and the Coral Sea', 'R4: Red, region is Australia and the Coral Sea', r4);
+  T.ok(JSON.stringify(r4.obj) === JSON.stringify(['win:sinkCount', 'bonus:sinkTag', 'lose:subsLost']),
+    'R4: sink 4 ships, bonus sink the SSN, lose 3 subs', r4.obj);
+  // the convoy ships should be sailing (pHold set by the sail parameter)
+  const conv = await page.evaluate(() => { const ships = S.units.filter(u => u.lvTag === 'convoy'); return { n: ships.length, sailing: ships.every(u => u.pHold) }; });
+  T.ok(conv.n === 2 && conv.sailing, 'R4: 2 supply ships tagged convoy, all sailing', conv);
+  // the P-8A wave at 1:00
+  await run(page, 59.5);
+  const w0 = await page.evaluate(() => S.units.filter(u => u.type === 'P8A').length);
+  await run(page, 1);
+  const w1 = await page.evaluate(() => S.units.filter(u => u.type === 'P8A').length);
+  T.ok(w0 === 0 && w1 === 2, 'R4: 2 P-8As arrive at 1:00 from Darwin', { before: w0, after: w1 });
+  // sinkCount: sink 4 Blue ships/subs meets the win (killFrom must credit Red for the sinkBy counter)
+  const sink = await page.evaluate(() => {
+    levelStart('R4');
+    const ships = S.units.filter(u => u.side === 'blue' && (u.T.ship || u.T.sub));
+    const rSub = S.units.find(u => u.side === 'red' && u.T.sub);
+    for (let i = 0; i < 3; i++) { ships[i].killFrom = rSub.id; kill(ships[i], 'sunk'); step(0.02); }
+    const after3 = S.lv.obj[0].state;
+    ships[3].killFrom = rSub.id; kill(ships[3], 'sunk'); step(0.02);
+    return { after3, after4: S.lv.obj[0].state, r: S.lv.result };
+  });
+  T.ok(sink.after3 !== 'met' && sink.after4 === 'met', 'R4: sinking 3 Blue ships is not enough; 4 meets the sinkCount win', sink);
+  T.ok(sink.r && sink.r.won, 'R4: 4 Blue ships sunk, level is won', sink.r);
+  // sinkTag: the SSN bonus
+  const ssn = await page.evaluate(() => {
+    levelStart('R4');
+    kill(S.units.find(u => u.lvTag === 'ssn'), 'sunk'); step(0.02);
+    return S.lv.obj.find(o => o.type === 'sinkTag').state;
+  });
+  T.ok(ssn === 'met', 'R4: sinking the SSN meets the bonus');
+  // subsLost: 3 Red subs sunk loses the level
+  const subs = await page.evaluate(() => {
+    levelStart('R4');
+    const rSubs = S.units.filter(u => u.side === 'red' && u.T.sub);
+    kill(rSubs[0], 'sunk'); step(0.02); const a1 = S.lv.obj.find(o => o.type === 'subsLost').state;
+    kill(rSubs[1], 'sunk'); step(0.02); const a2 = S.lv.obj.find(o => o.type === 'subsLost').state;
+    kill(rSubs[2], 'sunk'); step(0.02);
+    return { a1, a2, a3: S.lv.obj.find(o => o.type === 'subsLost').state, r: S.lv.result };
+  });
+  T.ok(subs.a1 !== 'met' && subs.a2 !== 'met' && subs.a3 === 'met', 'R4: 1 and 2 subs lost is not fatal; 3 meets the subsLost lose', subs);
+  T.ok(subs.r && !subs.r.won, 'R4: 3 subs lost, level is lost', subs.r);
+  T.ok(!errors.length && !(await stepErrors(page)).length, 'R4 scripted: no page or step errors', errors.slice(0, 3));
+  await page.context().close();
+}
+
 // the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
 // player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
 const PLAYER = () => {
@@ -176,13 +230,15 @@ const PLAYER = () => {
 const clock = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
 const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1', 'scripted'],
               ['B2', 'hands-off'], ['B2', 'pick F-22A'], ['B2', 'pick F-35A'], ['B2', 'default'],
-              ['R2', 'hands-off'], ['R2', 'scripted']];
+              ['R2', 'hands-off'], ['R2', 'scripted'],
+              ['R4', 'hands-off']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
     const { page, errors } = await openGame(browser, { seed });
     await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-    for (let m = 0; m < 200; m += 5) {
+    const tCap = id === 'R4' ? 300 : 200;
+    for (let m = 0; m < tCap; m += 5) {
       if (mode !== 'hands-off') await page.evaluate(`(${PLAYER})()`);
       // Blue 2's package choice: the scripted player picks one; 'default' leaves it to the first
       if (/^pick/.test(mode)) await page.evaluate(i => { for (const w of S.lv.waves) if (w.choose && w.state === 'warned' && w.pick == null) wavePick(w.k, i); }, mode === 'pick F-35A' ? 1 : 0);
@@ -211,7 +267,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2' && id !== 'R2') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // how many the computer gets is Phase 7's balance; R2's goal is high-value targets, not fighters
+  if (id !== 'B2' && id !== 'R2' && id !== 'R4') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4 is submarine warfare — neither counts fighter kills
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
