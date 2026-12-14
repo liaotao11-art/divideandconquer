@@ -9817,9 +9817,9 @@ const LEVELS = {
     points:{af1:[3010, -2810], af2:[3012, -2778], af3:[3010, -2748],
             sam1:[3029, -2802], sam2:[3034, -2772], sam3:[3024, -2742],
             cap:[3072, -2778], kj:[3048, -2790], reinf:[3030, -2778],
-            ddg:[3100, -2545]},
+            ddg:[3150, -2560]},
     fields:{red:[{name:'Shandong AF-1', x:3010, y:-2810}, {name:'Shandong AF-2', x:3012, y:-2778}, {name:'Shandong AF-3', x:3010, y:-2748}]},
-    zones:{coast:{x0:3000, y0:-2830, x1:3100, y1:-2720, name:'the Shandong coast'}},
+    zones:{coast:{x0:3030, y0:-2830, x1:3130, y1:-2720, name:'the Shandong coast'}},
     start:{red:[{take:{SAM:1}, at:'sam1', tag:'airfield', opts:{sys:'HQ9', rng:150}, label:'HQ-9B battery 1'},
                 {take:{SAM:1}, at:'sam2', tag:'airfield', opts:{sys:'HQ9', rng:150}, label:'HQ-9B battery 2'},
                 {take:{SAM:1}, at:'sam3', tag:'airfield', opts:{sys:'HQ9', rng:150}, label:'HQ-9B battery 3'},
@@ -9829,7 +9829,7 @@ const LEVELS = {
                 {take:{FLK:8, J10:8, J16D:2}, at:'cap', order:{kind:'cap', zone:'coast'}, label:'Air defense'},
                 {take:{KJ500:1}, at:'kj', tag:'kj500', order:{kind:'orbit', at:'kj'}, label:'KJ-500'}],
            blue:[]},
-    waves:{red:[{at:60, every:60, count:2, choose:[{J10:4}, {SAM:1}], to:'reinf', opts:{sys:'HQ9', rng:150}, label:'Reinforcements'}],
+    waves:{red:[{at:60, every:60, count:2, choose:[{J10:4}, {SAM:1}], to:'reinf', opts:{sys:'HQ9', rng:150}, order:{kind:'cap', zone:'coast'}, label:'Reinforcements'}],
            blue:[{at:30, units:{B1B:4}, from:'east', opts:{load:'JASSM'}, label:'B-1B strike'},
                  {at:90, units:{DDG:2}, from:'ddg', label:'Tomahawk destroyers'},
                  {at:150, units:{F35:8}, from:'east', opts:{agm:2}, label:'F-35A SEAD'}]},
@@ -11721,9 +11721,10 @@ function unstick(u){
   if(u.errN >= 6){ u.alive = false; u.departed = 1; }  // and out of the picture rather than frozen over it
 }
 function stepFighter(u, dt){
-  if(u.type==='B1B'){ stepBomber(u, dt); return; }
+  if(u.type==='B1B' && !S.lv){ stepBomber(u, dt); return; }
   if(u.T.drone && u.lead != null){ stepDrone(u, dt); return; }       // a wingman with her leader
-  if(S.lv && levelHome(u, dt)) return;              // in a level, home is the level's deck, field or map edge
+  if(S.lv && levelHome(u, dt)) return;
+  if(u.type==='B1B'){ bomberMove(u); moveTo(u, dt, false); return; }              // in a level, home is the level's deck, field or map edge
   // on the way in to a ship strike they fly low, under the ships' radar horizon
   u.low = doctrineOf(u)==='blue' ? !!(u.strike && !u.tanking && u.state!=='tanker' && !u.rearming)
                           : !!(u.T.naval && u.role==='strike' && u.asm > 0 && !u.rtb);

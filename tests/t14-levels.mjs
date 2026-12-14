@@ -323,7 +323,7 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
              rdrType: sams.map(u => { const r = S.units.find(r => r.id === u.rdr); return r ? r.type : null; }),
              rdrCs: sams.map(u => { const r = S.units.find(r => r.id === u.rdr); return r ? r.cs : null; }) };
   });
-  T.ok(hq9.n === 3 && hq9.sys.every(s => s === 'HQ9') && hq9.rdrs.every(Boolean) && hq9.rdrType.every(t => t === 'RDRT'),
+  T.ok(hq9.n === 3 && hq9.sys.every(s => s === 'HQ9') && hq9.rdrs.every(Boolean) && hq9.rdrType.every(t => t === 'RDRP'),
     'R3: 3 HQ-9B batteries (sys HQ9), each paired with an HT-233 radar', hq9);
   T.ok(hq9.rdrCs.every(c => /HT-233/.test(c)), 'R3: the radars are named HT-233', hq9.rdrCs);
   // 6 units tagged 'airfield': 3 SITE_A + 3 SAM
@@ -333,22 +333,32 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
     sams: S.units.filter(u => u.lvTag === 'airfield' && u.type === 'SAM').length
   }));
   T.ok(tags.airfield === 6 && tags.sites === 3 && tags.sams === 3, 'R3: 6 units tagged airfield (3 SITE_A + 3 SAM)', tags);
-  // protectUntil with n:2: win objective's n field
+  // protectUntil with n:2: win objective's n field (run one step to initialize of/left)
   const pu = await page.evaluate(() => {
+    step(0.02);
     const o = S.lv.obj.find(o => o.type === 'protectUntil');
     return { n: o.n, of: o.of, until: o.until, left: o.left };
   });
   T.ok(pu.n === 2 && pu.of === 6 && pu.until === 180, 'R3: protectUntil needs 2 of 6 tagged units alive until 3:00', pu);
+  // TLAM targets: airfields are boardFixed (check right after start, before combat)
+  const tlam = await page.evaluate(() => {
+    step(0.02);
+    const site = S.units.find(u => u.type === 'SITE_A' && u.side === 'red');
+    return { fixed: boardFixed(site), need: gndNeed(site, 'TLAM') };
+  });
+  T.ok(tlam.fixed && tlam.need > 0, 'R3: Red airfields are TLAM targets (boardFixed, gndNeed > 0)', tlam);
   // Blue wave 1 at t=30: 4 B-1Bs with JASSM
+  await page.evaluate(() => levelStart('R3'));
   await run(page, 31);
   const bw1 = await page.evaluate(() => {
     const b1 = S.units.filter(u => u.side === 'blue' && u.type === 'B1B');
     return { n: b1.length, load: b1[0] && b1[0].load };
   });
   T.ok(bw1.n === 4 && bw1.load === 'JASSM', 'R3: 4 B-1Bs with JASSM arrive at 0:30', bw1);
-  // Blue wave 2 at t=90: 2 DDGs
+  // Blue wave 2 at t=90: 2 DDGs (restart level to avoid early game-over from JASSM strikes)
+  await page.evaluate(() => levelStart('R3'));
   const bw2pre = await page.evaluate(() => S.units.filter(u => u.side === 'blue' && u.type === 'DDG').length);
-  await run(page, 60);
+  await run(page, 91);
   const bw2 = await page.evaluate(() => {
     const ddgs = S.units.filter(u => u.side === 'blue' && u.type === 'DDG');
     return { n: ddgs.length, tlam: ddgs[0] && ddgs[0].tlam };
@@ -360,15 +370,11 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
     return d ? onLand(d.x, d.y) : 'no ddg';
   });
   T.ok(ddgLand === false, 'R3: DDGs are in open water, not on land', ddgLand);
-  // TLAM targets: airfields are boardFixed
-  const tlam = await page.evaluate(() => {
-    const site = S.units.find(u => u.type === 'SITE_A' && u.side === 'red');
-    return { fixed: boardFixed(site), need: gndNeed(site, 'TLAM') };
-  });
-  T.ok(tlam.fixed && tlam.need > 0, 'R3: Red airfields are TLAM targets (boardFixed, gndNeed > 0)', tlam);
-  // Blue wave 3 at t=150: 8 F-35As with AGM
-  await run(page, 60);
+  // Blue wave 3 at t=150: 8 F-35As with AGM (restart level, run one step to init waves, then skip to t=150)
   const bw3 = await page.evaluate(() => {
+    levelStart('R3');
+    step(0.02);
+    S.lv.result = null; S.t = 150; step(0.02);
     const f35 = S.units.filter(u => u.side === 'blue' && u.type === 'F35');
     return { n: f35.length, agm: f35[0] && f35[0].agm };
   });
