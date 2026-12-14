@@ -427,6 +427,70 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
+// ---- B4 Lights Out on the Coast ----
+{
+  const { page, errors } = await openGame(browser, { seed: 50 });
+  const b4 = await page.evaluate(count => { levelStart('B4'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, side: S.cfg.side, obj: S.lv.obj.map(o => o.role + ':' + o.type) }; }, count.toString());
+  T.ok(b4.by['blue:EA18G'] === 4 && b4.by['blue:F18'] === 8 && b4.by['blue:F35C'] === 4,
+    'B4 starts with 4 EA-18G, 8 F/A-18E, 4 F-35C', b4.by);
+  T.ok(b4.by['red:SAM'] === 2 && b4.by['red:RDRC'] === 4 && b4.by['red:FLK'] === 8 && b4.by['red:J16D'] === 2,
+    'B4: Red has 2 HQ-9B, 4 RDRC, 8 J-16, 2 J-16D', b4.by);
+  T.ok(b4.side === 'blue' && b4.th === 'yellow', 'B4: Blue, in the Yellow Sea', b4);
+  T.ok(JSON.stringify(b4.obj) === JSON.stringify(['win:shootDownN', 'win:shootDownN', 'bonus:loseNone']),
+    'B4: destroy 4 radars and 2 SAMs; bonus no Growler', b4.obj);
+  // HQ-9B paired with RDRP radars
+  const hq9 = await page.evaluate(() => {
+    const sams = S.units.filter(u => u.type === 'SAM' && u.side === 'red');
+    return { n: sams.length, rdrs: sams.map(u => !!u.rdr) };
+  });
+  T.ok(hq9.n === 2 && hq9.rdrs.every(Boolean), 'B4: 2 HQ-9B batteries, each with a radar', hq9);
+  // 4 RDRC tagged 'radar', 2 SAM tagged 'sam'
+  const tags = await page.evaluate(() => ({
+    radar: S.units.filter(u => u.lvTag === 'radar').length,
+    sam: S.units.filter(u => u.lvTag === 'sam').length
+  }));
+  T.ok(tags.radar === 4 && tags.sam === 2, 'B4: 4 radar-tagged + 2 sam-tagged units', tags);
+  // RDRC are fixed radars (boardFixed)
+  const rdrc = await page.evaluate(() => {
+    const r = S.units.find(u => u.type === 'RDRC');
+    return { fixed: r.T.fixed, rdr: r.T.rdr };
+  });
+  T.ok(rdrc.fixed && rdrc.rdr, 'B4: RDRC radars are fixed and have rdr', rdrc);
+  // EA-18G has AGM and jammer
+  const ea = await page.evaluate(() => {
+    const u = S.units.find(u => u.type === 'EA18G');
+    return { agm: u.agm, jammer: u.T.jammer };
+  });
+  T.ok(ea.agm > 0 && ea.jammer, 'B4: EA-18G has AARGM and jamming', ea);
+  // destroying all 4 RDRC and 2 SAM wins
+  const win = await page.evaluate(() => {
+    levelStart('B4'); step(0.02);
+    S.units.filter(u => u.type === 'RDRC').forEach(u => { u.hits = 99; u.killW = 'AARGM'; u.killFrom = -1; kill(u, 'missile'); });
+    S.units.filter(u => u.type === 'SAM' && u.side === 'red').forEach(u => { u.hits = 99; u.killW = 'AARGM'; u.killFrom = -1; kill(u, 'missile'); });
+    step(0.02);
+    return { r: S.lv.result, o0: S.lv.obj[0].state, o1: S.lv.obj[1].state };
+  });
+  T.ok(win.r && win.r.won && win.o0 === 'met' && win.o1 === 'met', 'B4: destroying all radars and SAMs wins', win);
+  // destroying radars but not SAMs, then hitting the deadline, fails
+  const partial = await page.evaluate(() => {
+    levelStart('B4'); step(0.02);
+    S.units.filter(u => u.type === 'RDRC').forEach(u => { u.hits = 99; u.killW = 'AARGM'; u.killFrom = -1; kill(u, 'missile'); });
+    step(0.02);
+    S.t = 181; step(0.02);
+    return { r: S.lv.result, o0: S.lv.obj[0].state, o1: S.lv.obj[1].state };
+  });
+  T.ok(partial.r && !partial.r.won && partial.o0 === 'met' && partial.o1 === 'failed', 'B4: radars but not SAMs by deadline fails', partial);
+  // tech unlocks
+  const tech = await page.evaluate(() => {
+    const L = LEVELS.B4;
+    return { unlocks: L.unlocks };
+  });
+  T.ok(tech.unlocks.includes('EA18G') && tech.unlocks.includes('AARGM') && tech.unlocks.includes('F35C'),
+    'B4: unlocks EA18G, AARGM, F35C', tech);
+  T.ok(!errors.length && !(await stepErrors(page)).length, 'B4 scripted: no page or step errors', errors.slice(0, 3));
+  await page.context().close();
+}
+
 // the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
 // player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
 const PLAYER = () => {
@@ -445,7 +509,8 @@ const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1
               ['R2', 'hands-off'], ['R2', 'scripted'],
               ['R4', 'hands-off'],
               ['B3', 'hands-off'],
-              ['R3', 'hands-off']];
+              ['R3', 'hands-off'],
+              ['B4', 'hands-off']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
@@ -481,7 +546,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4 is submarine warfare; B3/R3 is air-defence — fighter kills may be zero
+  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3' && id !== 'B4') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4 is submarine warfare; B3/R3/B4 are defence/SEAD — fighter kills may be zero
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
