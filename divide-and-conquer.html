@@ -6758,6 +6758,48 @@ function stepGrowlerArm(){
     if(!S.aargmSaid){ S.aargmSaid = 1; say(redPlay() ? 'Blue Growlers have fired AARGM-ERs at one of your radars that was on.' : 'Your Growlers have fired AARGM-ERs at a mainland radar that was on.', redPlay() ? 'bad' : 'good', 'hi'); }
   }
 }
+// ---- level mode: AI ships fire TLAMs at hostile ground targets (Blue DDGs at Red airfields, etc.)
+function stepLevelTlam(){
+  if(S.t < (S.lvTlamNext || 0)) return;
+  S.lvTlamNext = S.t + 20;
+  for(const u of S.units){
+    if(!u.alive || !u.T.ship || u.tlam <= 0 || u.side === S.cfg.side) continue;
+    const tgts = [];
+    for(const t of S.units){
+      if(!t.alive || !hostile(u, t) || !boardFixed(t)) continue;
+      const need = gndNeed(t, 'TLAM');
+      if(need <= 0 || boardLoad(t, u.id) >= need) continue;
+      if(dist(u, t) > WPN.TLAM.rng * 0.95) continue;
+      tgts.push({t, d:dist(u, t), need});
+    }
+    tgts.sort((a, b)=>a.d - b.d);
+    for(const {t, need} of tgts){
+      if(u.tlam <= 0) break;
+      const n = Math.min(u.tlam, TLAM.salvo, Math.max(1, need));
+      tlamSalvo(u, t, n);
+      for(const m of S.missiles.slice(-n)) m.gs = 1;
+      boardClaim(u, t, n, 'ship', dist(u, t)/WPN.TLAM.spd + 3);
+    }
+  }
+}
+// ---- level mode: AI aircraft with AGMs fire at hostile radars that are on
+function stepLevelArm(){
+  if(S.t < (S.lvArmNext || 0)) return;
+  S.lvArmNext = S.t + 0.5;
+  for(const u of S.units){
+    if(!u.alive || u.agm <= 0 || u.side === S.cfg.side || !u.T.fighter) continue;
+    if(u.cool > 0) continue;
+    let site = null, bd = WPN.AARGM.rng;
+    for(const r of S.radars){
+      if(!r.alive || !radarOn(r) || !hostile(u, r)) continue;
+      if(boardLoad(r, u.id) >= 2) continue;
+      const d = dist(u, r); if(d < bd){ bd = d; site = r; }
+    }
+    if(!site) continue;
+    fire(u, site, 'AARGM', 1); const m = S.missiles[S.missiles.length-1]; m.hr = 1;
+    u.agm--; u.cool = 0.8; boardClaim(u, site, 1, 'air', 3);
+  }
+}
 // ---- the mainland's radars, switched as the island's are (a battery's HT-233): off when something that homes on
 // emitters is coming, on when a Blue aircraft is inside its reach; held by you, commanding Red, on or off
 function msamThreat(q){
@@ -9858,7 +9900,8 @@ function levelRadars(){
   for(const b of bats){
     if(b.rdr) continue;
     const t = b.sys === 'TK3' ? 'RDRT' : 'RDRP';
-    const r = addUnit(t, b.x - RADAR.sep.bat[0], b.y + RADAR.sep.bat[1], {bat:b.id, on:true, onT:0, side:b.side, cs:(b.sys === 'TK3' ? 'TK3 radar ' : 'MPQ-65 ')+(bats.indexOf(b) + 1), hdg:b.hdg});
+    const rdrName = b.sys === 'TK3' ? 'TK3 radar ' : b.sys === 'HQ9' || b.sys === 'HQ22' ? 'HT-233 ' : 'MPQ-65 ';
+    const r = addUnit(t, b.x - RADAR.sep.bat[0], b.y + RADAR.sep.bat[1], {bat:b.id, on:true, onT:0, side:b.side, cs:rdrName+(bats.indexOf(b) + 1), hdg:b.hdg});
     b.rdr = r.id; S.radars.push(r);
   }
   for(const u of S.units) if(u.T.rdr && u.T.fixed && !S.radars.includes(u)){ u.on = true; u.onT = 0; u.emitT = 0; S.radars.push(u); }
@@ -10535,6 +10578,8 @@ function stepLevel(dtMin){
   stepFlyCvs(dtMin);                                             // the flying carriers: launches off the trapeze, and those docked and rearming
   stepWaves(L, V);                                               // the waves, each on its side's timetable
   if(S.cfg.side !== 'red') stepCj10();                             // Red's ships fire CJ-10s at ground targets
+  if(S.cfg.side !== 'blue') stepLevelTlam();                       // Blue's ships fire TLAMs at ground targets
+  stepLevelArm();                                                  // AI aircraft with AGMs fire at hostile radars
   if(S.t >= (V.cmdNext || 0)){ V.cmdNext = S.t + 0.25; stepLvCmds(); }   // the player's sweeps and escorts
   // the computer's jets back to their orders when they have none
   if(S.t >= (V.aiNext || 0)){
@@ -10627,6 +10672,7 @@ function stepWaves(L, V){
     if(!at){ wv.state = 'lost'; if(mine) say('A wave of '+pkgWords(pkg)+' was lost: it had nowhere left to land.', 'bad'); continue; }
     wv.state = 'arrived'; wv.at = S.t; wv.got = pkg; wv.where = at.words;
     levelWave(L, wv.side, pkg, at, wv.order, levelGroup(wv.side, Object.keys(pkg).map(t=>TYPE[t].n).join(' and ')+', wave '+wv.n, pkg), wv.tag, wv.opts);
+    if(Object.keys(pkg).some(t=>TYPE[t] && TYPE[t].sam)) levelRadars();
     if(mine) say((at.diverted ? 'Diverted, ' : '')+'Reinforcements have arrived: '+pkgWords(pkg)+(at.words ? ' '+at.words : '')+'.', 'good');
   }
 }
@@ -10792,10 +10838,11 @@ function stepObjectives(dtMin){
       o.got = V.lost[o.side] || 0;
       if(o.got >= o.n) o.state = 'met';
     } else if(o.type === 'protectUntil'){
-      // every unit with one of the tags still up at the time (a win): one lost and it is out of reach
+      // units with one of the tags still up at the time (a win): with n, at least n of them; without n, all of them
       const us = S.units.filter(x=>o.tags.includes(x.lvTag));
       o.left = us.filter(x=>x.alive || x.landed).length; o.of = us.length;
-      if(o.left < o.of) o.state = 'failed'; else if(S.t >= o.until) o.state = 'met';
+      const need = o.n || o.of;
+      if(o.left < need) o.state = 'failed'; else if(S.t >= o.until) o.state = 'met';
     } else if(o.type === 'shootDown'){
       const u = S.units.find(x=>x.lvTag === o.tag);
       if(u && !u.alive && !u.landed && !u.departed) o.state = 'met';
@@ -10876,7 +10923,7 @@ function objWords(o, lost){
   if(o.type === 'killCount') return lost ? 'Fewer than '+o.n+' fighters shot down by '+tClock(o.by).slice(2)+'.' : 'Shoot down '+o.n+' fighters by '+tClock(o.by).slice(2)+'.';
   if(o.type === 'protect') return lost ? upFirst(o.what || 'it')+' was lost.' : 'Keep '+(o.what || 'it')+' '+lvUp(o)+'.';
   if(o.type === 'unitsLost') return lost ? upFirst(o.what || o.n+' of your units')+' lost.' : 'Do not lose '+(o.what || o.n+' of your units')+'.';
-  if(o.type === 'protectUntil') return lost ? upFirst(o.what)+': lost before '+tClock(o.until).slice(2)+'.' : 'Keep '+o.what+' until '+tClock(o.until).slice(2)+'.';
+  if(o.type === 'protectUntil') return lost ? upFirst(o.what)+': too many lost before '+tClock(o.until).slice(2)+'.' : 'Keep '+(o.n ? 'at least '+o.n+' of ' : '')+o.what+' until '+tClock(o.until).slice(2)+'.';
   if(o.type === 'shootDown') return lost ? upFirst(o.what)+' was not shot down'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Shoot down '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
   if(o.type === 'shootDownN') return lost ? 'Only '+o.got+' of '+o.n+' '+o.what+' shot down'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Shoot down at least '+o.n+' of '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
   if(o.type === 'gone') return 'Nothing of yours is left on the map.';
@@ -11092,7 +11139,7 @@ function objNow(o){
   if(o.type === 'killCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'protect') return o.state === 'met' ? 'Lost.' : 'Still '+lvUp(o)+'.';
   if(o.type === 'unitsLost') return '<b>'+(o.got || 0)+'</b> lost so far; losing '+o.n+' loses the level.';
-  if(o.type === 'protectUntil') return '<b>'+(o.left == null ? '—' : o.left)+'</b> of '+(o.of || '—')+' still up. '+(S.t < o.until ? tClock(o.until - S.t).slice(2)+' to go.' : '');
+  if(o.type === 'protectUntil') return '<b>'+(o.left == null ? '—' : o.left)+'</b> of '+(o.of || '—')+' still up'+(o.n ? ', need '+o.n : '')+'. '+(S.t < o.until ? tClock(o.until - S.t).slice(2)+' to go.' : '');
   if(o.type === 'shootDown') return o.state === 'met' ? 'Shot down.' : 'Still up.';
   if(o.type === 'shootDownN') return '<b>'+(o.got || 0)+'</b> of '+o.n+' shot down. '+(o.by != null && S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'downCount' || o.type === 'sinkCount') return '<b>'+(o.got || 0)+'</b> of '+o.n+(o.type === 'downCount' ? ' shot down. ' : ' sunk. ')+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
@@ -14812,7 +14859,7 @@ function stepSAM(u, dt){
   if(batteryBlind(u)) return;                    // its radar out, or switched off: nothing to aim with
   if(u.mag<=0) return;
   let best=null, bd=1e9;
-  for(const r of (S.aRed||S.units)){
+  for(const r of foeList(S.airOf, u.side, S.units)){
     if(!r.alive || !hostile(u, r) || r.T.ship) continue;
     const d = dist(u,r);
     const R = u.rng || u.T.rng;
@@ -14823,10 +14870,11 @@ function stepSAM(u, dt){
     if(d < bd){ bd=d; best=r; }
   }
   if(best){
-    fire(u, best, 'PAC3', 1);
+    const samW = u.sys === 'HQ9' ? 'HQ9' : u.sys === 'HQ22' ? 'HQ22' : 'PAC3';
+    fire(u, best, samW, 1);
     u.mag--; u.cool = u.T.cyc;
     if(u.T.ship) S.stat.sm6 = (S.stat.sm6||0) + 1; else S.stat.sam = (S.stat.sam||0) + 1;
-    if(u.mag<=0) sayBlue(u.cs+' has fired its last round.','bad');
+    if(u.mag<=0 && u.side === S.cfg.side) say(u.cs+' has fired its last round.','bad');
   }
 }
 
