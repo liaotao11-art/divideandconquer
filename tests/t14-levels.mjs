@@ -307,6 +307,120 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
+// Red 3: Coastal Shield — HQ-9B SAMs, airfields, TLAM/AARGM threats, protectUntil with n
+{
+  const { page, errors } = await openGame(browser, { seed: 40 });
+  const r3 = await page.evaluate(count => { levelStart('R3'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, side: S.cfg.side, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type), region: lvDef().region }; }, count.toString());
+  T.ok(r3.by['red:SAM'] === 3 && r3.by['red:SITE_A'] === 3 && r3.by['red:FLK'] === 8 && r3.by['red:J10'] === 8 && r3.by['red:J16D'] === 2 && r3.by['red:KJ500'] === 1,
+    'R3 starts with 3 HQ-9B, 3 airfields, 8 J-16, 8 J-10C, 2 J-16D and 1 KJ-500', r3.by);
+  T.ok(r3.side === 'red' && r3.th === 'yellow', 'R3: Red, in the Yellow Sea', r3);
+  T.ok(JSON.stringify(r3.obj) === JSON.stringify(['win:protectUntil', 'bonus:loseNone']),
+    'R3: protect 2 of 3 airfields until 3:00; bonus no KJ-500', r3.obj);
+  // HQ-9B batteries should have sys:'HQ9' and paired HT-233 radars
+  const hq9 = await page.evaluate(() => {
+    const sams = S.units.filter(u => u.type === 'SAM' && u.side === 'red');
+    return { n: sams.length, sys: sams.map(u => u.sys), rdrs: sams.map(u => !!u.rdr),
+             rdrType: sams.map(u => { const r = S.units.find(r => r.id === u.rdr); return r ? r.type : null; }),
+             rdrCs: sams.map(u => { const r = S.units.find(r => r.id === u.rdr); return r ? r.cs : null; }) };
+  });
+  T.ok(hq9.n === 3 && hq9.sys.every(s => s === 'HQ9') && hq9.rdrs.every(Boolean) && hq9.rdrType.every(t => t === 'RDRT'),
+    'R3: 3 HQ-9B batteries (sys HQ9), each paired with an HT-233 radar', hq9);
+  T.ok(hq9.rdrCs.every(c => /HT-233/.test(c)), 'R3: the radars are named HT-233', hq9.rdrCs);
+  // 6 units tagged 'airfield': 3 SITE_A + 3 SAM
+  const tags = await page.evaluate(() => ({
+    airfield: S.units.filter(u => u.lvTag === 'airfield').length,
+    sites: S.units.filter(u => u.lvTag === 'airfield' && u.type === 'SITE_A').length,
+    sams: S.units.filter(u => u.lvTag === 'airfield' && u.type === 'SAM').length
+  }));
+  T.ok(tags.airfield === 6 && tags.sites === 3 && tags.sams === 3, 'R3: 6 units tagged airfield (3 SITE_A + 3 SAM)', tags);
+  // protectUntil with n:2: win objective's n field
+  const pu = await page.evaluate(() => {
+    const o = S.lv.obj.find(o => o.type === 'protectUntil');
+    return { n: o.n, of: o.of, until: o.until, left: o.left };
+  });
+  T.ok(pu.n === 2 && pu.of === 6 && pu.until === 180, 'R3: protectUntil needs 2 of 6 tagged units alive until 3:00', pu);
+  // Blue wave 1 at t=30: 4 B-1Bs with JASSM
+  await run(page, 31);
+  const bw1 = await page.evaluate(() => {
+    const b1 = S.units.filter(u => u.side === 'blue' && u.type === 'B1B');
+    return { n: b1.length, load: b1[0] && b1[0].load };
+  });
+  T.ok(bw1.n === 4 && bw1.load === 'JASSM', 'R3: 4 B-1Bs with JASSM arrive at 0:30', bw1);
+  // Blue wave 2 at t=90: 2 DDGs
+  const bw2pre = await page.evaluate(() => S.units.filter(u => u.side === 'blue' && u.type === 'DDG').length);
+  await run(page, 60);
+  const bw2 = await page.evaluate(() => {
+    const ddgs = S.units.filter(u => u.side === 'blue' && u.type === 'DDG');
+    return { n: ddgs.length, tlam: ddgs[0] && ddgs[0].tlam };
+  });
+  T.ok(bw2pre === 0 && bw2.n === 2 && bw2.tlam > 0, 'R3: 2 DDGs with TLAMs arrive at 1:30', { before: bw2pre, after: bw2 });
+  // the DDG point is in open water (not on land)
+  const ddgLand = await page.evaluate(() => {
+    const d = S.units.find(u => u.side === 'blue' && u.type === 'DDG');
+    return d ? onLand(d.x, d.y) : 'no ddg';
+  });
+  T.ok(ddgLand === false, 'R3: DDGs are in open water, not on land', ddgLand);
+  // TLAM targets: airfields are boardFixed
+  const tlam = await page.evaluate(() => {
+    const site = S.units.find(u => u.type === 'SITE_A' && u.side === 'red');
+    return { fixed: boardFixed(site), need: gndNeed(site, 'TLAM') };
+  });
+  T.ok(tlam.fixed && tlam.need > 0, 'R3: Red airfields are TLAM targets (boardFixed, gndNeed > 0)', tlam);
+  // Blue wave 3 at t=150: 8 F-35As with AGM
+  await run(page, 60);
+  const bw3 = await page.evaluate(() => {
+    const f35 = S.units.filter(u => u.side === 'blue' && u.type === 'F35');
+    return { n: f35.length, agm: f35[0] && f35[0].agm };
+  });
+  T.ok(bw3.n === 8 && bw3.agm === 2, 'R3: 8 F-35As with 2 AARGM arrive at 2:30', bw3);
+  // protectUntil fail: destroying enough tagged units fails the level
+  const fail = await page.evaluate(() => {
+    levelStart('R3');
+    const tagged = S.units.filter(u => u.lvTag === 'airfield');
+    // kill 5 of 6 tagged units (need 2 to survive) — this should fail
+    for (let i = 0; i < 5; i++) { tagged[i].hits = 99; tagged[i].killW = 'TLAM'; tagged[i].killFrom = -1; kill(tagged[i], 'missile'); }
+    step(0.02);
+    return { state: S.lv.obj[0].state, left: S.lv.obj[0].left, r: S.lv.result };
+  });
+  T.ok(fail.state === 'failed' && fail.left < 2, 'R3: losing 5 of 6 tagged units (< 2 left) fails the protectUntil', fail);
+  T.ok(fail.r && !fail.r.won, 'R3: the level is lost', fail.r);
+  // but losing only 4 (2 left) should not fail
+  const notFail = await page.evaluate(() => {
+    levelStart('R3');
+    const tagged = S.units.filter(u => u.lvTag === 'airfield');
+    for (let i = 0; i < 4; i++) { tagged[i].hits = 99; tagged[i].killW = 'TLAM'; tagged[i].killFrom = -1; kill(tagged[i], 'missile'); }
+    step(0.02);
+    return { state: S.lv.obj[0].state, left: S.lv.obj[0].left };
+  });
+  T.ok(notFail.state === 'open' && notFail.left >= 2, 'R3: losing 4 of 6 (2 left) does not fail — still open', notFail);
+  // surviving to 3:00 with enough units wins
+  const win = await page.evaluate(() => {
+    levelStart('R3');
+    S.t = 181; step(0.02);
+    return { state: S.lv.obj[0].state, r: S.lv.result };
+  });
+  T.ok(win.state === 'met' && win.r && win.r.won, 'R3: surviving to 3:00 with all units wins', win);
+  // fields: Red has 3 Shandong airfields for RTB
+  const fields = await page.evaluate(() => {
+    levelStart('R3');
+    return lvDef().fields.red.map(f => f.name);
+  });
+  T.ok(fields.length === 3 && fields.every(n => /Shandong/.test(n)), 'R3: 3 Shandong airfields listed for Red RTB', fields);
+  // tech unlocks
+  const unlocks = await page.evaluate(() => lvDef().unlocks);
+  T.ok(JSON.stringify(unlocks) === JSON.stringify(['HQ9', 'J16D']), 'R3: unlocks HQ9 and J16D', unlocks);
+  // choice waves: 2 reinforcement waves with J-10C or SAM
+  const choices = await page.evaluate(() => {
+    levelStart('R3');
+    const cw = S.lv.waves.filter(w => w.choose);
+    return { n: cw.length, opts: cw.map(w => w.choose.map(c => Object.keys(c).join(','))) };
+  });
+  T.ok(choices.n === 2 && choices.opts[0].includes('J10') && choices.opts[0].includes('SAM'),
+    'R3: 2 choice waves offering J-10C or SAM', choices);
+  T.ok(!errors.length && !(await stepErrors(page)).length, 'R3 scripted: no page or step errors', errors.slice(0, 3));
+  await page.context().close();
+}
+
 // the gate: Blue 1 and Red 1 from start to finish, hands-off and with a scripted player, under three seeds each. The scripted
 // player, every 5 minutes, sends its fighters at the nearest hostile aircraft it can see within 120 nm, or else to the zone.
 const PLAYER = () => {
@@ -324,7 +438,8 @@ const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1
               ['B2', 'hands-off'], ['B2', 'pick F-22A'], ['B2', 'pick F-35A'], ['B2', 'default'],
               ['R2', 'hands-off'], ['R2', 'scripted'],
               ['R4', 'hands-off'],
-              ['B3', 'hands-off']];
+              ['B3', 'hands-off'],
+              ['R3', 'hands-off']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
@@ -360,7 +475,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4 is submarine warfare; B3 is air-defence — fighter kills may be zero
+  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4 is submarine warfare; B3/R3 is air-defence — fighter kills may be zero
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
