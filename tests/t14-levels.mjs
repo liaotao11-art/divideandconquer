@@ -165,8 +165,8 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
 {
   const { page, errors } = await openGame(browser, { seed: 20 });
   const r4 = await page.evaluate(count => { levelStart('R4'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, standIn: lvDef().standIn, side: S.cfg.side, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type), region: lvDef().region }; }, count.toString());
-  T.ok(JSON.stringify(r4.by) === JSON.stringify({ 'red:T039A': 4, 'red:T093': 1, 'red:KQ200': 2, 'blue:OILER': 2, 'blue:DDG': 2, 'blue:SSN': 1 }),
-    'R4 starts with 4 T039A, 1 T093, 2 KQ-200 (Red); 2 oilers, 2 DDGs and an SSN (Blue)', r4.by);
+  T.ok(JSON.stringify(r4.by) === JSON.stringify({ 'red:T039A': 4, 'red:T093': 1, 'red:KQ200': 2, 'blue:OILER': 4, 'blue:DDG': 2, 'blue:SSN': 1 }),
+    'R4 starts with 4 T039A, 1 T093, 2 KQ-200 (Red); 4 oilers, 2 DDGs and an SSN (Blue)', r4.by);
   T.ok(r4.th === 'coral' && r4.standIn === 'philsea' && JSON.stringify(r4.box) === JSON.stringify([5000, 1500, 5640, 2100]),
     'R4: theatre is coral, stand-in is philsea, box from the Philippine Sea', r4);
   T.ok(r4.side === 'red' && r4.region === 'Australia and the Coral Sea', 'R4: Red, region is Australia and the Coral Sea', r4);
@@ -174,7 +174,7 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
     'R4: sink 4 ships, bonus sink the SSN, lose 3 subs', r4.obj);
   // the convoy ships should be sailing (pHold set by the sail parameter)
   const conv = await page.evaluate(() => { const ships = S.units.filter(u => u.lvTag === 'convoy'); return { n: ships.length, sailing: ships.every(u => u.pHold) }; });
-  T.ok(conv.n === 2 && conv.sailing, 'R4: 2 supply ships tagged convoy, all sailing', conv);
+  T.ok(conv.n === 4 && conv.sailing, 'R4: 4 supply ships tagged convoy, all sailing', conv);
   // the P-8A wave at 1:00
   await run(page, 59.5);
   const w0 = await page.evaluate(() => S.units.filter(u => u.type === 'P8A').length);
