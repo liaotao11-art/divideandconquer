@@ -102,7 +102,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   // --- carry-over seed: the next level reads the level before it and hands veterans out best-first (B2 fields no F/A-18Es
   //     in Act I, so we inject some to exercise the mechanism; a real shared-type pair comes with the step-5 levels)
   const seed = await page.evaluate(() => {
-    PROG.blue.vets = { B1: { F18: [9, 6, 4] } };
+    PROG.blue.vets = { B1: { F18: [9, 6, 4] } }; PROG.blue.won = { B1: 1 };
     levelStart('B2');
     const me = mineSide(); for (let i = 0; i < 3; i++) { const u = addUnit('F18', 5000 + i * 5, 2000, { side: me }); u.vid = u.id; }
     vetSeed(LEVELS.B2);
@@ -110,6 +110,35 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     return { seeded: seeded.slice(0, 3) };
   });
   T.ok(JSON.stringify(seed.seeded) === '[9,6,4]', `${tag}: the next level seeds from the level before it, the best first`, seed);
+
+  // --- core-force bank: veterans carry across a level that does not field their type. B3 is not built yet, so we
+  //     start on B2 (a real level) and call vetSeed with a mock {id:'B3', player:'blue'} — it looks back at B2 and B1.
+  const bank = await page.evaluate(() => {
+    progReset();
+    PROG.blue.won = { B1: 1, B2: 1 };
+    PROG.blue.vets = { B1: { F18: [9, 6] }, B2: { F22: [5] } };
+    PROG.blue.fielded = { B1: ['F18'], B2: ['F22'] };
+    levelStart('B2'); S.units = [];
+    for (let i = 0; i < 3; i++) addUnit('F18', 5000 + i * 5, 2000, { side: 'blue' });
+    vetSeed({ id: 'B3', player: 'blue' });
+    const seeded = S.units.filter(u => u.alive && u.side === 'blue' && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
+    return { seeded: seeded.slice(0, 3) };
+  });
+  T.ok(JSON.stringify(bank.seeded) === '[9,6,0]', `${tag}: the core-force bank carries F-18 aces across a level that fielded only F-22s`, bank);
+
+  // --- core-force bank: veterans that died (type fielded, no survivors) do not carry through the gap
+  const died = await page.evaluate(() => {
+    progReset();
+    PROG.blue.won = { B1: 1, B2: 1 };
+    PROG.blue.vets = { B1: { F18: [9, 6] }, B2: {} };
+    PROG.blue.fielded = { B1: ['F18'], B2: ['F18', 'F22'] };
+    levelStart('B2'); S.units = [];
+    for (let i = 0; i < 3; i++) addUnit('F18', 5000 + i * 5, 2000, { side: 'blue' });
+    vetSeed({ id: 'B3', player: 'blue' });
+    const seeded = S.units.filter(u => u.alive && u.side === 'blue' && u.type === 'F18').map(u => S.lv.kc[u.vid] || 0).sort((a, b) => b - a);
+    return { seeded };
+  });
+  T.ok(JSON.stringify(died.seeded) === '[0,0,0]', `${tag}: aces whose type was fielded and all died do not carry through the gap`, died);
 
   // --- a within-visual-range (gun/dogfight) kill credits the shooter too (the merge sets killFrom)
   const merge = await page.evaluate((s) => {
