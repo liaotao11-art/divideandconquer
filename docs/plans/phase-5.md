@@ -77,7 +77,7 @@ These are changes to `stepObjectives` and the level data format, not standalone 
 | --- | --- | --- |
 | **Either-or objectives** | `{type:'sinkTag', tags:['liaoning'], or:{type:'sinkN', ty:'escort', n:3}}` — win if either is met | B6 ("sink the Liaoning **or** 3 of its escorts") |
 | **Compound `all` lose condition** | `{all:[{type:'landTroops', side:'red', n:5000}, {type:'holdAir', side:'red', pct:50}]}` — the lose condition is met only when ALL sub-conditions are met. This is needed because the existing lose logic (line 10946) triggers a loss on ANY single lose entry with `state === 'met'` | B11 ("Red wins only if BOTH 5,000 troops ashore AND 50% air") |
-| **"Out of action" threshold** | `{type:'damage', tag:'X', threshold:0.8}` — the target's HP is below 20% of max (pending OQ6: may need a different definition) | B6 lose ("both Izumo-class out of action"), R5 win ("put the carrier out of action"), B10 bonus ("put Habakkuk out of action") |
+| **"Out of action" threshold** | `{type:'damage', tag:'X', threshold:0.8}` — the target has lost 80% of its HP (using `u.hits`/`u.dmg`). No flight-deck model needed | B6 lose ("both Izumo-class out of action"), R5 win ("put the carrier out of action"), B10 bonus ("put Habakkuk out of action") |
 | **Time-window conditions** | `{type:'sinkN', ..., after:120, before:180}` — counts only during minutes 120–180 | B8 bonus ("during the truce"), R7 bonus ("during the truce"), R10 bonus ("after the truce breaks") |
 | **Mid-level triggers** | `triggers:[{when:'met', obj:0, add:[...newObjectives]}]` — when win objective 0 is met, add new objectives | B5 ("then bring both B-1Bs home"), R5 ("then bring 4 H-6Js home") |
 | **`reach` with count** | `{type:'reach', ty:'H6K', n:4, zone:'home'}` — at least N of a type reach a zone | R5 ("bring 4 H-6Js home") |
@@ -92,7 +92,7 @@ These are changes to `stepObjectives` and the level data format, not standalone 
 | `FUEL` | Fuel farm: a fixed ground target, 2 hp | R8, R9, G10 |
 | `LOCK` | Canal lock: a fixed ground target, 3 hp | G6 |
 | `PORT` | Port facility: a fixed ground target, 3 hp | R7, G10 |
-| `PARK` | Parked aircraft: a fixed target representing bombers/tankers on the ground, 1 hp per aircraft, destroyed by bombs or cruise missiles | R8 ("destroy 4 bombers on the ground") |
+| `PARK` | Parked aircraft: a fixed target representing bombers/tankers on the ground, 1 hp per aircraft. Can scramble: after a configurable delay (10–15 min), the unit takes off and escapes (removed from play). Strike early to catch them. Destroyed by bombs or cruise missiles | R8 ("destroy 4 bombers on the ground") |
 Existing types reused: `SITE_A` (airstrip), `RDRC` (coastal radar, also used for island radar sites in G8), `SAM` (SAM battery).
 
 ## New mechanics
@@ -128,8 +128,7 @@ Level 11 for all three campaigns uses the war's full map (`theatre:'strait'` / `
 
 **What's new:**
 - `spawnLanding` (line 4102) exists as a standalone function but reads globals (`LANDING` for beach groups, echelons, distances; `campOn()`/`campSlots()` for hull state). To reuse it in levels, either (a) set the `LANDING` global to the level's config before calling it, or (b) parameterize it. Option (a) is simpler and matches the pattern of `cfg` being a global. The level sets `LANDING = {groups:[...], lat:..., stand:..., off:..., dist:...}` before calling `spawnLanding()`.
-- G11's Ka-29 landing on Penghu needs a separate `LANDING` config with Penghu beaches and helicopter ferry instead of amphibious ships. The landing mechanic is the same (troops arrive by water/air transport, land on a beach), but the transport is Ka-29s not LSTs.
-- G11's **Ka-29 naval infantry landing on Penghu** is new: Ka-29 helicopters ferry naval infantry from Ulyanovsk carrier group to Penghu's beaches. This needs a small landing zone separate from Taiwan's main beaches. The landing mechanic works the same, with a helicopter ferry instead of an amphibious assault.
+- G11's **Ka-29 naval infantry landing on Penghu:** 10 Ka-29s, 16 troops each = 160 per wave, 5 full waves to land 800 troops. Each Ka-29 flies to the beach, drops troops, returns to the Ulyanovsk, reloads. Needs a separate `LANDING` config with Penghu beaches and helicopter ferry instead of amphibious ships.
 - `holdAir` over a subzone (Penghu for G11, the whole strait for B11/R11).
 - `denyTroops` as the defender's version of `landTroops`.
 
@@ -187,7 +186,7 @@ Build the 4 objective types and 5 modifiers needed by Act II levels:
 3. **Mid-level triggers:** `triggers` array in a level entry. When a named win objective is met, new objectives are added to the active set. `stepObjectives` checks triggers each tick.
 4. **Either-or objectives:** An `or` field on a win objective. The objective is met if either the main condition or the `or` condition is met.
 5. **Compound `all` lose condition:** An `all` field wrapping an array of sub-conditions. The lose entry is `met` only when every sub-condition is `met`. Needed for B11 (Red must achieve BOTH 5,000 troops AND 50% air before Blue loses). Without this, the existing lose logic (line 10946) would trigger a loss on either sub-condition alone.
-6. **"Out of action" threshold (pending OQ6):** `{type:'damage', tag:'X', threshold:0.8}`. The objective is met when the tagged unit's damage exceeds the threshold. Uses existing `u.hits`/`u.dmg` fields (the `undamaged` objective at line 10921 already reads them).
+6. **"Out of action" threshold:** `{type:'damage', tag:'X', threshold:0.8}`. The objective is met when the tagged unit has lost 80% of its HP. Uses existing `u.hits`/`u.dmg` fields (the `undamaged` objective at line 10921 already reads them).
 7. **Time-window conditions:** `after` and `before` fields on any objective. Kills/events count only during the window.
 8. **Side-specific `shootDownN`:** A `victimSide` field on `shootDownN`. Counts only kills of units from that side.
 
@@ -210,7 +209,7 @@ Add the `salvo` wave kind: `{kind:'salvo', missile:'DF21D', n:4, at:90}`. When t
 | Level | Theatre | Key features |
 | --- | --- | --- |
 | B5 Long Reach | `coral` | B-1Bs with LRASM, mid-level trigger ("bring both B-1Bs home" via `reach`), Grey A380 raid at 2:00. Lose condition in the lose array: `{type:'reach', side:'red', zone:'darwin', what:'enemy ships reach Darwin'}` — enemy ships entering a zone near Darwin (cruise-missile range) ends the level as a loss |
-| B6 Northern Watch | `s-japan` | 3-sided: Izumo/Kaga + F-35B, Japan's E-767 and F-15J; Red Liaoning group; Grey CL-1201 raids whoever is losing. Either-or win ("sink the Liaoning **or** 3 escorts"). "Out of action" lose condition. Tracking bonus (30 min — `protectUntil` variant or custom) |
+| B6 Northern Watch | `s-japan` | 3-sided: Izumo/Kaga + F-35B, Japan's E-767 and F-15J; Red Liaoning group; Grey CL-1201 raids whoever is losing. Either-or win ("sink the Liaoning **or** 3 escorts"). "Out of action" lose condition (80% HP). Tracking bonus: keep the CL-1201 in the sensor picture for 30 **continuous** minutes (timer resets if it drops off) |
 | B7 Two Carriers, One Torpedo | `indian` | Submarines: 2 Virginia SSN, P-8A, MH-60R vs Shandong + Grey Ulyanovsk. Either-or win ("sink either carrier"). 3-sided |
 | B8 Shield | `philsea` | DF-26B salvos (every 40 min), Grey arsenal ships, Red-Blue truce 2:00–3:00. Time-window bonus ("sink an arsenal ship during the truce") |
 
@@ -224,7 +223,7 @@ Add the `salvo` wave kind: `{kind:'salvo', missile:'DF21D', n:4, at:90}`. When t
 | R5 Carrier Killer | `ecs` | WZ-7 recon, H-6J, YJ-12, DF-21D salvo at 1:30; Grey CL-1201 raid at 1:00; mid-level trigger ("bring 4 H-6Js home" via `reach` with count). "Out of action" win |
 | R6 Ghost Carrier | `malacca` | Fujian vs Grey Ulyanovsk; Blue Virginia SSN hunting both. `reach` bonus ("all 4 tankers through the strait") |
 | R7 Djibouti | `horn` | Shandong at 0:30, Red-Blue truce 1:30–3:00. `protectSites` win (port and airfield). Time-window bonus ("shoot down the An-225 during the truce") |
-| R8 Diego Garcia | `indian` | Shandong + Type 093 CJ-10; `destroyTarget` win: runway, fuel farm, 4 bombers on ground. New `PARK` target type for parked aircraft |
+| R8 Diego Garcia | `indian` | Shandong + Type 093 CJ-10; `destroyTarget` win: runway, fuel farm, 4 bombers on ground. `PARK` targets can scramble: after 10–15 min they take off and escape (removed from the target list). Strike early to catch them |
 
 **Files:** `divide-and-conquer.html` (LEVELS entries, TECH table extended).
 **Tests:** `t14` extended with R5–R8.
@@ -285,7 +284,7 @@ The Level 11s set up landing after `levelStart` by calling `spawnLanding` (line 
 | --- | --- |
 | B11 Falcon Sweep | Blue defends: 3 CSGs + Taiwan + Kadena/Andersen/Japan in waves. Red invades. Grey raids whoever leads. Blue wins if Red fails EITHER landing threshold (< 5,000 ashore) OR air threshold (< 50% holdAir) by 6:00. Expressed as a compound `all` lose condition: `{all:[{type:'landTroops', side:'red', n:5000}, {type:'holdAir', side:'red', pct:50}]}` — the lose fires only when Red achieves **both**; failing either means Blue held |
 | R11 Joint Island Landing | Red attacks: 3 carrier groups, SAGs, Rocket Force, landing force. `landTroops` win: 5,000 ashore AND holdAir > 50%. `denyTroops` lose: landing fails |
-| G11 Take Penghu | Grey attacks Penghu only (smaller landing): Ka-29 naval infantry from Ulyanovsk. `landTroops` win: 800 ashore AND holdAir over Penghu > 50%. Separate landing zone on Penghu |
+| G11 Take Penghu | Grey attacks Penghu only: 10 Ka-29s ferry 160 troops per wave (5 waves for 800). `landTroops` win: 800 ashore AND holdAir over Penghu > 50%. Separate landing zone on Penghu |
 
 All use `theatre:'strait'` (the war's full map), 6:00 time limit, forces up to the on-map cap with waves every 30 min.
 
@@ -336,14 +335,14 @@ Build the 3 Level 12s on the Arctic theatre:
 | **Missing groups.** The outline names forces that may not map to existing OOB groups (Djibouti base, carrier air wing details, parked aircraft). | Model ad-hoc forces with `take` entries that don't name a group, same as the existing SAM batteries and airfields. |
 | **Balance.** Many levels will be too easy or too hard at placeholder numbers. | Phase 7's job. Mark all timings and counts as PLACEHOLDERS. The gate here is "ends with a result", not "is balanced". |
 
-## Open questions
+## Settled questions (designer's answers)
 
-1. **B6 tracking bonus** ("keep the CL-1201 tracked for 30 min"): what counts as "tracked"? The CL-1201 is plotted (in Blue's sensor picture) for 30 cumulative minutes? Or 30 continuous? Leaning toward cumulative, measured as the CL-1201 being in the player-side's sensor picture.
-2. **Southern Ocean icebergs** (B10, G7): the outline mentions "Habakkuk was first proposed as a ship made of ice, so it hides among the icebergs." Are icebergs visual-only (radar clutter that makes Habakkuk hard to find), or do they affect ship movement? If the latter, they're ice-lite terrain like the Arctic's pack ice but smaller. Recommend: visual/radar clutter only (icebergs as false contacts on radar), not movement blockers.
-3. **G11 Ka-29 naval infantry landing on Penghu:** How many Ka-29s, how many trips, how many troops per trip? The Ka-29 carries 16 troops. If 800 troops needed, that's 50 trips. With say 8 Ka-29s, that's about 6 trips each over 6 hours, which is tight. Need numbers from the designer.
-4. **R8 "bombers on the ground":** These are `PARK` targets representing B-1Bs and tankers on the runway at Diego Garcia. Are they always parked (from the start), or do they take off and can be caught on the ground only early? Recommend: always parked (they represent the base's strategic value, not a scramble race).
-5. **The Arctic's Little Diomede:** The outline says it "is contested and works as a radar site for whoever holds it." What mechanic makes it contestable? First to put troops on it? Or does it start neutral and the first radar placed there claims it? Recommend: starts neutral; the first side to place a unit within 5 nm claims its radar.
-6. **"Out of action" threshold:** The `undamaged` objective (line 10921) already checks `u.hits || u.dmg`, so the game tracks damage state per unit. The new `damage` modifier needs to check whether a unit's damage exceeds a threshold. What does "out of action" mean for a carrier — 80% HP lost? Or should it mean the flight deck is wrecked (no aircraft can land)? The game doesn't have a flight-deck-damage model. Recommend: 80% HP, using the existing `u.hits`/`u.dmg` fields, with the `damage` modifier marked as pending this question.
+1. **B6 tracking bonus:** 30 **continuous** minutes in the player-side's sensor picture. If the CL-1201 drops off the picture, the timer resets.
+2. **Southern Ocean icebergs** (B10, G7): **visual/radar clutter only** — false contacts on radar that make Habakkuk hard to find. No effect on ship movement.
+3. **G11 Ka-29 landing on Penghu:** **10 Ka-29s**, carrying as many troops as possible per trip (16 each = 160 per wave). With 800 troops needed, that's 5 full waves over the battle. Each Ka-29 flies to the beach, drops its troops, returns to the Ulyanovsk, reloads.
+4. **R8 bombers on the ground:** Bombers **can be scrambled early**. `PARK` targets represent aircraft that take off after a delay (say 10–15 min). Strike early to catch them on the ground; wait and they escape. Model as: `PARK` units that, after a timer, are removed (scrambled away) and no longer count as targets.
+5. **Little Diomede:** Starts **neutral**. The first side to place a unit within 5 nm claims its radar site. The radar then belongs to that side until it is destroyed or the side is eliminated.
+6. **"Out of action" threshold:** **80% HP** (using existing `u.hits`/`u.dmg` fields). No flight-deck-damage model needed.
 
 ## Order of work
 
