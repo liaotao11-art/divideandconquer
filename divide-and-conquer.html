@@ -9670,6 +9670,14 @@ const THEATRES = {
     labels:[['GUAM', ...thPt('philsea', 144.8, 13.25)], ['ROTA', ...thPt('philsea', 145.2, 14.0)], ['TINIAN', ...thPt('philsea', 145.6, 14.85)],
             ['SAIPAN', ...thPt('philsea', 145.75, 15.35)], ['ULITHI', ...thPt('philsea', 139.7, 9.8)], ['MARIANA TRENCH', ...thPt('philsea', 147.2, 11.6)],
             ['PHILIPPINE SEA', ...thPt('philsea', 141.5, 15.5)], ['PACIFIC OCEAN', ...thPt('philsea', 148.0, 17.5)]]},
+  // the East China Sea, from the war's own coordinates: Okinawa, Miyako, Yonaguni and the sea west to China's coast
+  ecs:{name:'East China Sea', box:[-50, -200, 720, 220],
+    labels:[['OKINAWA', 620, 55], ['MIYAKO', 470, 115], ['YONAGUNI', 305, 138],
+            ['EAST CHINA SEA', 280, -60], ['TAIWAN', 220, 150], ['FUJIAN', 15, 90]]},
+  // southern Japan, from the war's own coordinates: Kyushu, the Osumi Strait, and the ECS approaches
+  's-japan':{name:'Southern Japan', box:[255, -490, 825, -90],
+    labels:[['KYUSHU', 740, -370], ['OSUMI STRAIT', 740, -215],
+            ['EAST CHINA SEA', 400, -300], ['PACIFIC OCEAN', 790, -160]]},
 };
 // the unit pack names the designs Falcon Sweep already has by their book, not by the game's own type: each book's type here,
 // and any further type its row also stands for (Taiwan's F-16V row also counts its F-CK-1s)

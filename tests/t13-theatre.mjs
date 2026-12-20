@@ -90,6 +90,37 @@ for (const th of more) {
   T.ok(r.ship.wet && r.ship.there <= 3, `${th.id}: a destroyer sent round the land gets there in ${r.ship.min} minutes without touching it`, r.ship);
 }
 
+// the ECS and Southern Japan war-coordinate theatres: they clip the war's own map, so the existing
+// coastline (GEO, FAR) provides the land. No THEATRE_LAND entries needed.
+const warTh = [
+  { id: 'ecs', box: [-50, -200, 720, 220],
+    places: [[592, 39, true, 'Okinawa (Kadena)'], [250, 110, true, 'Taiwan, north tip'], [50, 160, true, 'Fujian coast'],
+             [350, 50, false, 'the East China Sea'], [500, 180, false, 'the sea south of Miyako']],
+    hasRyukyus: [[330, 152, 'Yonaguni'], [394, 160, 'Ishigaki'], [456, 133, 'Miyako']] },
+  { id: 's-japan', box: [255, -490, 825, -90],
+    places: [[750, -310, true, 'Kyushu'], [450, -300, false, 'the East China Sea']],
+    hasRyukyus: [] },
+];
+for (const th of warTh) {
+  const r = await page.evaluate(th => {
+    const thDef = THEATRES[th.id]; CAMP = null;
+    newGame(Object.assign({}, cfg, FIXED, { side: 'blue', box: thDef.box })); resize && resize();
+    const [a, b] = [cam.x + BX0 * cam.k, cam.y + BY0 * cam.k], [c, d] = [cam.x + BX1 * cam.k, cam.y + BY1 * cam.k];
+    return { box: [BX0, BY0, BX1, BY1], want: thDef.box, inWar: inWar(), polys: LAND().length,
+      places: th.places.map(([x, y, land, what]) => ({ what, want: land, got: !!onLand(x, y) })),
+      ryukyus: th.hasRyukyus.map(([x, y, what]) => ({ what, inBox: x >= BX0 && x <= BX1 && y >= BY0 && y <= BY1 })),
+      labels: thDef.labels.length,
+      fit: { left: a, top: b, right: c, bottom: d, cw: innerWidth, ch: innerHeight,
+             ok: a >= -2 && b >= -2 && c <= innerWidth + 2 && d <= innerHeight + 2 && (c - a > innerWidth * 0.5 || d - b > innerHeight * 0.5) } };
+  }, th);
+  T.ok(JSON.stringify(r.box) === JSON.stringify(r.want) && !r.inWar, `${th.id}: the map's edges are the theatre's box ${JSON.stringify(r.want)}`, r.box);
+  T.ok(r.polys > 0, `${th.id}: the theatre has coastline (${r.polys} shapes)`);
+  for (const p of r.places) T.ok(p.got === p.want, `${th.id}: ${p.what} is ${p.want ? 'land' : 'sea'}`, p);
+  for (const ry of r.ryukyus) T.ok(ry.inBox, `${th.id}: ${ry.what} is inside the theatre's box`);
+  T.ok(r.labels > 0, `${th.id}: the theatre has ${r.labels} place-name labels`);
+  T.ok(r.fit.ok, `${th.id}: the camera fits the box on the screen`, r.fit);
+}
+
 // a unit sent past the edge of a theatre's box stops at it; ships steer round its land
 const edge = await page.evaluate(() => {
   CAMP = null; newGame(Object.assign({}, cfg, FIXED, { side: 'red', box: THEATRES.scs.box }));
