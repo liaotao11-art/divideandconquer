@@ -58,7 +58,7 @@ R4 currently has its points in Philippine Sea world coordinates with `standIn:'p
 
 ## New objective types and modifiers
 
-### New objective types to build (5)
+### New objective types to build (4)
 
 | Type | Outline name | Description | Levels |
 | --- | --- | --- | --- |
@@ -69,20 +69,21 @@ R4 currently has its points in Philippine Sea world coordinates with `standIn:'p
 
 Note: G2 already uses `escape` with `n:6` and `shootDown` tags (AND'd objectives). G3 already uses `attrition` with `sides:['red','blue'], n:15`. Neither needs a new objective type.
 
-### Objective modifiers and enhancements (8)
+### Objective modifiers and enhancements (9)
 
 These are changes to `stepObjectives` and the level data format, not standalone types:
 
 | Modifier | What it handles | Levels |
 | --- | --- | --- |
 | **Either-or objectives** | `{type:'sinkTag', tags:['liaoning'], or:{type:'sinkN', ty:'escort', n:3}}` — win if either is met | B6 ("sink the Liaoning **or** 3 of its escorts") |
-| **"Out of action" threshold** | `{type:'damage', tag:'X', threshold:0.8}` — the target has taken 80% damage (not necessarily sunk) | B6 lose ("both Izumo-class out of action"), R5 win ("put the carrier out of action"), B10 bonus ("put Habakkuk out of action") |
+| **Compound `all` lose condition** | `{all:[{type:'landTroops', side:'red', n:5000}, {type:'holdAir', side:'red', pct:50}]}` — the lose condition is met only when ALL sub-conditions are met. This is needed because the existing lose logic (line 10946) triggers a loss on ANY single lose entry with `state === 'met'` | B11 ("Red wins only if BOTH 5,000 troops ashore AND 50% air") |
+| **"Out of action" threshold** | `{type:'damage', tag:'X', threshold:0.8}` — the target's HP is below 20% of max (pending OQ6: may need a different definition) | B6 lose ("both Izumo-class out of action"), R5 win ("put the carrier out of action"), B10 bonus ("put Habakkuk out of action") |
 | **Time-window conditions** | `{type:'sinkN', ..., after:120, before:180}` — counts only during minutes 120–180 | B8 bonus ("during the truce"), R7 bonus ("during the truce"), R10 bonus ("after the truce breaks") |
 | **Mid-level triggers** | `triggers:[{when:'met', obj:0, add:[...newObjectives]}]` — when win objective 0 is met, add new objectives | B5 ("then bring both B-1Bs home"), R5 ("then bring 4 H-6Js home") |
 | **`reach` with count** | `{type:'reach', ty:'H6K', n:4, zone:'home'}` — at least N of a type reach a zone | R5 ("bring 4 H-6Js home") |
-| **`loseNone` by type** | Already exists (`{type:'loseNone', side:'blue', ty:'EA18G'}`). Used in: | B9 bonus ("lose no ship" → `ty:'ship'`), G6 bonus ("lose no An-225"), G10 bonus ("lose no arsenal ship") |
+| **`loseNone` with `ty:'ship'` wildcard** | Extend `loseNone` so `ty:'ship'` matches any unit where `u.T.ship` is truthy (the standard ship test, used 348 times in the codebase). Existing `ty:'F16'` etc. still matches TYPE keys exactly | B9 bonus ("lose no ship"), G6 bonus ("lose no An-225"), G10 bonus ("lose no arsenal ship") |
 | **Side-specific `shootDownN`** | `{type:'shootDownN', tag:'radar_plane', n:2, victimSide:'blue'}` — only counts kills of units from that side | G8 ("2 Blue and 2 Red radar planes") |
-| **`holdAir` over a subzone** | `{type:'holdAir', zone:'penghu', pct:50}` — air share measured over a named zone, not the whole map | G11 ("air over Penghu"), B11 and R11 (Taiwan Strait) |
+| **`holdAir` over a subzone** | `{type:'holdAir', zone:'penghu', pct:50}` — `holdAir` already takes a `side` parameter (line 10877) and uses `zoneAir`. The new part is a named sub-zone within the theatre (smaller than the whole level zone) | G11 ("air over Penghu"), B11 and R11 (Taiwan Strait) |
 
 ### New site and target types
 
@@ -99,8 +100,8 @@ Existing types reused: `SITE_A` (airstrip), `RDRC` (coastal radar, also used for
 ### Pack ice (Arctic theatre only)
 
 - **Ice polygons** in `THEATRE_LAND.arctic.ice`: simplified polygons from the late-July ice extent, north of about 67°N.
-- **Ships cannot enter ice:** `stepShip` (line 14607) and `onLand` (line 22884) treat ice polygons as impassable, the same way they treat land. Ships approaching ice are stopped or rerouted.
-- **Submarines under ice are hidden from surface sensors.** `stepSonarPic` (line 10325): a submarine inside an ice polygon is not held by surface sonar, radar, or aircraft sensors. Only other submarines can detect it. When a submarine fires from under ice, it is revealed for 60 seconds (the torpedo gives away position).
+- **Ships cannot enter ice:** A new `onIce(x,y)` check (separate from `onLand`) tests ice polygons minus lane strips. `stepShip` (line 14607) calls `onIce` for surface ships only. `onLand` is NOT changed — submarines, aircraft, missiles and site placement must not treat ice as land.
+- **Submarines under ice are hidden from surface sensors.** `stepSonarPic` (line 10325): a submarine inside an ice polygon is not held by surface sonar, radar, or aircraft sensors. Only other submarines can detect it. When a submarine fires from under ice, it is revealed for 60 seconds (the torpedo gives away position). Submarines move freely under ice (they use `onLand`, which ignores ice).
 - **Aircraft fly over ice** normally. No effect on aircraft or missiles.
 - **Drawing:** ice as a translucent white overlay, visually distinct from land (which is tan/green) and sea (dark blue). Draw ice after sea, before land labels.
 
@@ -126,7 +127,8 @@ Level 11 for all three campaigns uses the war's full map (`theatre:'strait'` / `
 3. `stepLanding` and `planLift` run in `stepBody` as they do in the war.
 
 **What's new:**
-- `spawnLanding` is already a standalone function. The level setup calls it with the right config after `levelStart`.
+- `spawnLanding` (line 4102) exists as a standalone function but reads globals (`LANDING` for beach groups, echelons, distances; `campOn()`/`campSlots()` for hull state). To reuse it in levels, either (a) set the `LANDING` global to the level's config before calling it, or (b) parameterize it. Option (a) is simpler and matches the pattern of `cfg` being a global. The level sets `LANDING = {groups:[...], lat:..., stand:..., off:..., dist:...}` before calling `spawnLanding()`.
+- G11's Ka-29 landing on Penghu needs a separate `LANDING` config with Penghu beaches and helicopter ferry instead of amphibious ships. The landing mechanic is the same (troops arrive by water/air transport, land on a beach), but the transport is Ka-29s not LSTs.
 - G11's **Ka-29 naval infantry landing on Penghu** is new: Ka-29 helicopters ferry naval infantry from Ulyanovsk carrier group to Penghu's beaches. This needs a small landing zone separate from Taiwan's main beaches. The landing mechanic works the same, with a helicopter ferry instead of an amphibious assault.
 - `holdAir` over a subzone (Penghu for G11, the whole strait for B11/R11).
 - `denyTroops` as the defender's version of `landTroops`.
@@ -178,15 +180,16 @@ Build 4 theatres with `tools/theatre.mjs`: `coral`, `malacca`, `indian`, `horn`.
 
 ### Step 3: New objective types — `reach`, `destroyTarget`, mid-level triggers
 
-Build the 3 objective types and 4 modifiers needed by Act II levels:
+Build the 4 objective types and 5 modifiers needed by Act II levels:
 
-1. **`reach`:** Units (by tag, type, or count) must enter a zone or cross a map edge by a time. Variants: all tagged units reach, or at least N of a type reach.
+1. **`reach`:** Units (by tag, type, or count) must enter a zone or cross a map edge by a time. Extension of the existing `escape` type. Variants: all tagged units reach, or at least N of a type reach.
 2. **`destroyTarget`:** Semantic alias for `shootDownN` on ground targets (keeps the data readable). Handles runways, fuel farms, radars, parked aircraft, canal locks, ports.
 3. **Mid-level triggers:** `triggers` array in a level entry. When a named win objective is met, new objectives are added to the active set. `stepObjectives` checks triggers each tick.
 4. **Either-or objectives:** An `or` field on a win objective. The objective is met if either the main condition or the `or` condition is met.
-5. **"Out of action" threshold:** `{type:'damage', tag:'X', threshold:0.8}`. The objective is met when the tagged unit's HP is below the threshold (not necessarily dead).
-6. **Time-window conditions:** `after` and `before` fields on any objective. Kills/events count only during the window.
-7. **Side-specific `shootDownN`:** A `victimSide` field on `shootDownN`. Counts only kills of units from that side.
+5. **Compound `all` lose condition:** An `all` field wrapping an array of sub-conditions. The lose entry is `met` only when every sub-condition is `met`. Needed for B11 (Red must achieve BOTH 5,000 troops AND 50% air before Blue loses). Without this, the existing lose logic (line 10946) would trigger a loss on either sub-condition alone.
+6. **"Out of action" threshold (pending OQ6):** `{type:'damage', tag:'X', threshold:0.8}`. The objective is met when the tagged unit's damage exceeds the threshold. Uses existing `u.hits`/`u.dmg` fields (the `undamaged` objective at line 10921 already reads them).
+7. **Time-window conditions:** `after` and `before` fields on any objective. Kills/events count only during the window.
+8. **Side-specific `shootDownN`:** A `victimSide` field on `shootDownN`. Counts only kills of units from that side.
 
 **New site types:** `FUEL`, `PORT`, `LOCK`, `PARK` added to `TYPE`. (G8's island radars use existing `RDRC`.)
 
@@ -206,7 +209,7 @@ Add the `salvo` wave kind: `{kind:'salvo', missile:'DF21D', n:4, at:90}`. When t
 
 | Level | Theatre | Key features |
 | --- | --- | --- |
-| B5 Long Reach | `coral` | B-1Bs with LRASM, mid-level trigger ("bring both B-1Bs home" via `reach`), Grey A380 raid at 2:00. Fail condition: enemy ships enter a zone near Darwin (cruise-missile range) — `{type:'reach', side:'red', zone:'darwin', lose:true}` |
+| B5 Long Reach | `coral` | B-1Bs with LRASM, mid-level trigger ("bring both B-1Bs home" via `reach`), Grey A380 raid at 2:00. Lose condition in the lose array: `{type:'reach', side:'red', zone:'darwin', what:'enemy ships reach Darwin'}` — enemy ships entering a zone near Darwin (cruise-missile range) ends the level as a loss |
 | B6 Northern Watch | `s-japan` | 3-sided: Izumo/Kaga + F-35B, Japan's E-767 and F-15J; Red Liaoning group; Grey CL-1201 raids whoever is losing. Either-or win ("sink the Liaoning **or** 3 escorts"). "Out of action" lose condition. Tracking bonus (30 min — `protectUntil` variant or custom) |
 | B7 Two Carriers, One Torpedo | `indian` | Submarines: 2 Virginia SSN, P-8A, MH-60R vs Shandong + Grey Ulyanovsk. Either-or win ("sink either carrier"). 3-sided |
 | B8 Shield | `philsea` | DF-26B salvos (every 40 min), Grey arsenal ships, Red-Blue truce 2:00–3:00. Time-window bonus ("sink an arsenal ship during the truce") |
@@ -260,7 +263,7 @@ Build 3 theatres: `e-pacific`, `c-pacific`, `s-pacific`. Then 6 levels:
 
 Build the `arctic` theatre from Natural Earth, with antimeridian unwrapping. Add:
 1. Ice polygons in `THEATRE_LAND.arctic.ice` (late-July extent, north of ~67°N).
-2. `stepShip` (line 14607) and `onLand` (line 22884) ice avoidance: treat ice as impassable terrain.
+2. New `onIce(x,y)` function: tests ice polygons minus lane strips. Called by `stepShip` (line 14607) for surface ships only.
 3. `stepSonarPic` (line 10325) ice check: submarines under ice hidden from surface sensors.
 4. Ice drawing (translucent white overlay).
 5. `ICEBRK` type: icebreaker with `game.iceSpd`, `hullK = 2`, unarmed.
@@ -270,8 +273,8 @@ Build the `arctic` theatre from Natural Earth, with antimeridian unwrapping. Add
 
 **Russian bases:** Anadyr and Provideniya Bay airfields + HQ-9B as Red units.
 
-**Files:** `tools/theatre.mjs` (Arctic + ice extent data), `divide-and-conquer.html` (THEATRE_LAND.arctic, TYPE.ICEBRK, ice logic in stepShip/onLand/stepSonarPic, lane mechanic, drawing, Russian bases).
-**Functions:** `stepShip`, `onLand`, `stepSonarPic`, `drawIce`, `stepIceLanes`.
+**Files:** `tools/theatre.mjs` (Arctic + ice extent data), `divide-and-conquer.html` (THEATRE_LAND.arctic, TYPE.ICEBRK, `onIce`, ice logic in stepShip/stepSonarPic, lane mechanic, drawing, Russian bases).
+**Functions:** `onIce` (new), `stepShip` (surface ice block), `stepSonarPic` (sub hiding), `drawIce`, `stepIceLanes`.
 **Tests:** New `t35-ice`: ships blocked by ice; submarines hidden under ice, revealed on firing; icebreaker cuts lane; ships use lane; lane refreezes after 60 min; ship pushed out on refreeze; drawing renders without error.
 
 ### Step 10: The invasion levels (B11, R11, G11)
@@ -280,7 +283,7 @@ The Level 11s set up landing after `levelStart` by calling `spawnLanding` (line 
 
 | Level | Key features |
 | --- | --- |
-| B11 Falcon Sweep | Blue defends: 3 CSGs + Taiwan + Kadena/Andersen/Japan in waves. Red invades. Grey raids whoever leads. Blue wins if Red fails EITHER landing threshold (< 5,000 ashore) OR air threshold (< 50% holdAir) by 6:00. Expressed as two lose conditions on Red: `{type:'landTroops', side:'red', n:5000}` and `{type:'holdAir', side:'red', pct:50}` — Red must achieve **both** to win; failing either means Blue held. `landTroops` lose: Red achieves both |
+| B11 Falcon Sweep | Blue defends: 3 CSGs + Taiwan + Kadena/Andersen/Japan in waves. Red invades. Grey raids whoever leads. Blue wins if Red fails EITHER landing threshold (< 5,000 ashore) OR air threshold (< 50% holdAir) by 6:00. Expressed as a compound `all` lose condition: `{all:[{type:'landTroops', side:'red', n:5000}, {type:'holdAir', side:'red', pct:50}]}` — the lose fires only when Red achieves **both**; failing either means Blue held |
 | R11 Joint Island Landing | Red attacks: 3 carrier groups, SAGs, Rocket Force, landing force. `landTroops` win: 5,000 ashore AND holdAir > 50%. `denyTroops` lose: landing fails |
 | G11 Take Penghu | Grey attacks Penghu only (smaller landing): Ka-29 naval infantry from Ulyanovsk. `landTroops` win: 800 ashore AND holdAir over Penghu > 50%. Separate landing zone on Penghu |
 
@@ -340,8 +343,7 @@ Build the 3 Level 12s on the Arctic theatre:
 3. **G11 Ka-29 naval infantry landing on Penghu:** How many Ka-29s, how many trips, how many troops per trip? The Ka-29 carries 16 troops. If 800 troops needed, that's 50 trips. With say 8 Ka-29s, that's about 6 trips each over 6 hours, which is tight. Need numbers from the designer.
 4. **R8 "bombers on the ground":** These are `PARK` targets representing B-1Bs and tankers on the runway at Diego Garcia. Are they always parked (from the start), or do they take off and can be caught on the ground only early? Recommend: always parked (they represent the base's strategic value, not a scramble race).
 5. **The Arctic's Little Diomede:** The outline says it "is contested and works as a radar site for whoever holds it." What mechanic makes it contestable? First to put troops on it? Or does it start neutral and the first radar placed there claims it? Recommend: starts neutral; the first side to place a unit within 5 nm claims its radar.
-6. **"Out of action" threshold:** The plan adds a `{type:'damage', tag:'X', threshold:0.8}` modifier for objectives like "put the carrier out of action." There is no existing carrier mission-kill concept — the game only has "sunk" (HP = 0). This would need a way to check a tagged unit's current HP as a fraction of its max. Is 80% damage the right threshold, or should "out of action" mean something else (e.g., flight deck destroyed, no aircraft can land)?
-7. **B9 `loseNone` class filter:** B9's bonus is "lose no ship." The existing `loseNone` filters by `ty` (a single TYPE key like `'CVN'`). B9 needs to match any ship class. Options: (a) add a `cls` field that matches a category (capital, escort, sub); (b) use `ty:'ship'` as a wildcard meaning any ship; (c) use a tag on all ships at level setup. Recommend (b): `ty:'ship'` matches any unit where `TYPE[u.type].ship` is truthy.
+6. **"Out of action" threshold:** The `undamaged` objective (line 10921) already checks `u.hits || u.dmg`, so the game tracks damage state per unit. The new `damage` modifier needs to check whether a unit's damage exceeds a threshold. What does "out of action" mean for a carrier — 80% HP lost? Or should it mean the flight deck is wrecked (no aircraft can land)? The game doesn't have a flight-deck-damage model. Recommend: 80% HP, using the existing `u.hits`/`u.dmg` fields, with the `damage` modifier marked as pending this question.
 
 ## Order of work
 
