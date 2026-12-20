@@ -3571,6 +3571,10 @@ const TYPE = {
   GPHAL:{n:'Phalanx (land)',s:'blue',gpd:1,cruise:0,fuel:999,bc:0,bd:0,ep:.2},
   GSORY:{n:'Sea Oryx (land)',s:'blue',gpd:1,cruise:0,fuel:999,bc:0,bd:0,ep:.2},
   SITE_A:{n:'Airstrip',site:1,fixed:1,cruise:0,fuel:999,bc:0,bd:0,ep:0,hp:4},
+  FUEL:{n:'Fuel farm',site:1,fixed:1,cruise:0,fuel:999,bc:0,bd:0,ep:0,hp:2},
+  PORT:{n:'Port facility',site:1,fixed:1,cruise:0,fuel:999,bc:0,bd:0,ep:0,hp:3},
+  LOCK:{n:'Canal lock',site:1,fixed:1,cruise:0,fuel:999,bc:0,bd:0,ep:0,hp:3},
+  PARK:{n:'Parked aircraft',site:1,fixed:1,cruise:0,fuel:999,bc:0,bd:0,ep:0,hp:1,park:1},
   // Carrier strike group. The air wing is conventional, but the deck sits a couple of
   // hundred miles from the fight instead of fifteen hundred.
   // Ships see with their own search radars: the carrier's SPS-49 out to about 250 nm, a
@@ -10476,6 +10480,19 @@ function levelStart(id){
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
     .concat((L.bonus || []).map(o=>Object.assign({role:'bonus', state:'open', held:0}, o)))
     .concat(L.lose.map(o=>Object.assign({role:'lose', state:'open'}, o)));
+  // either-or: expand or-fields into alt objectives that evaluate alongside the parent
+  for(const o of [...S.lv.obj]) if(o.or){
+    const alt = Object.assign({role:'_alt', state:'open', held:0, _altOf:o}, o.or);
+    S.lv.obj.push(alt);
+  }
+  // compound all: a lose entry with an all array is met only when every sub-condition is met
+  for(const o of [...S.lv.obj]) if(o.all){
+    o._subs = o.all.map(sub=>Object.assign({role:'_sub', state:'open', held:0}, sub));
+    for(const sub of o._subs) S.lv.obj.push(sub);
+    o.type = '_compound';
+  }
+  // mid-level triggers
+  if(L.triggers) S.lv.triggers = L.triggers.map(tr=>Object.assign({fired:false}, tr));
   buildCaches();
   return S;
 }
@@ -11348,6 +11365,9 @@ function stepObjectives(dtMin){
   const L = lvDef(), V = S.lv;
   for(const o of V.obj){
     if(o.state !== 'open') continue;
+    // time-window filter: skip evaluation outside the window
+    if(o.after != null && S.t < o.after) continue;
+    if(o.before != null && S.t > o.before) continue;
     if(o.type === 'holdAir'){
       const a = zoneAir(L.zones[o.zone], o.side);
       o.now = a; if(a.held && S.t <= o.until) o.held += dtMin;
@@ -11373,7 +11393,7 @@ function stepObjectives(dtMin){
       if(u && !u.alive && !u.landed && !u.departed) o.state = 'met';
       else if(o.by != null && S.t >= o.by) o.state = 'failed';        // (with a deadline, out of reach after it)
     } else if(o.type === 'shootDownN'){
-      const us = S.units.filter(x=>x.lvTag === o.tag);
+      const us = S.units.filter(x=>x.lvTag === o.tag && (!o.victimSide || x.side === o.victimSide));
       o.got = us.filter(x=>!x.alive && !x.landed && !x.departed).length; o.of = us.length;
       if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'downCount' || o.type === 'sinkCount'){
@@ -11381,7 +11401,8 @@ function stepObjectives(dtMin){
       o.got = (o.type === 'downCount' ? V.downBy : V.sunkBy)[o.side] || 0;
       if(o.got >= o.n) o.state = 'met'; else if(S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'loseNone'){
-      if(o.ty){ o.got = (V.downTy && V.downTy[o.side] && V.downTy[o.side][o.ty]) || 0; }
+      if(o.ty === 'ship'){ o.got = V.sunk[o.side] || 0; }
+      else if(o.ty){ o.got = (V.downTy && V.downTy[o.side] && V.downTy[o.side][o.ty]) || 0; }
       else { o.got = (V.down[o.side] || 0) + (V.sunk[o.side] || 0); }
       if(o.got > 0) o.state = 'failed';
     } else if(o.type === 'escape'){
@@ -11412,7 +11433,41 @@ function stepObjectives(dtMin){
       const got = V.subBy[o.side] || {};
       o.got = o.sides.filter(sd=>got[sd]).length;
       if(o.got >= o.sides.length) o.state = 'met';
+    } else if(o.type === 'reach'){
+      // tagged or typed units reach a zone or the map edge; with n, at least n of them
+      const us = o.tag ? S.units.filter(x=>x.lvTag === o.tag) : S.units.filter(x=>x.type === o.ty && x.side === o.side);
+      const zone = o.zone && L.zones[o.zone];
+      o.got = us.filter(x=>{
+        if(x.reached) return true;
+        if(!x.alive && !x.departed) return false;
+        if(zone ? lvInZone(x, zone) : x.departed){ x.reached = true; return true; }
+        return false;
+      }).length;
+      const need = o.n || us.length;
+      if(o.got >= need) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
+      else { const left = us.filter(x=>x.alive && !x.reached).length; if(o.got + left < need) o.state = 'failed'; }
+    } else if(o.type === 'destroyTarget'){
+      // ground targets destroyed (runways, fuel farms, radars, etc.)
+      const us = S.units.filter(x=>x.lvTag === o.tag);
+      o.got = us.filter(x=>!x.alive).length; o.of = us.length;
+      if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
+    } else if(o.type === 'damage'){
+      // a unit has lost a fraction of its HP: threshold 0.8 means 80% damage
+      const u = S.units.find(x=>x.lvTag === o.tag);
+      if(u){ o.pct = u.hp > 0 ? (u.hits || 0) / u.hp : 0; if(o.pct >= o.threshold) o.state = 'met'; }
     }
+    // either-or: the main objective or the alternative, whichever is met first
+    if(o._altOf && o.state === 'met') o._altOf.state = 'met';
+  }
+  // compound all: checked after the loop so its subs are already evaluated
+  for(const o of V.obj) if(o.type === '_compound' && o.state === 'open' && o._subs.every(s=>s.state === 'met')) o.state = 'met';
+  // mid-level triggers: when a named win objective is met, add new objectives (checked after the loop so the trigger
+  // fires in the same step as the objective it watches, before the win check)
+  if(V.triggers) for(const tr of V.triggers){
+    if(tr.fired) continue;
+    const src = V.obj[tr.obj]; if(!src || src.state !== 'met') continue;
+    tr.fired = true;
+    for(const o of tr.add) V.obj.push(Object.assign({role:o.role || 'win', state:'open', held:0}, o));
   }
   // nothing of yours left on the map, and nothing more coming: the level is lost
   const me = L.player;
@@ -11462,6 +11517,10 @@ function objWords(o, lost){
   if(o.type === 'attrition') return lost ? 'Not each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' had lost '+o.n+' by '+tClock(o.by).slice(2)+'.' : 'Make both pay: each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+' loses '+o.n+' units by '+tClock(o.by).slice(2)+'.';
   if(o.type === 'undamaged') return 'Keep '+o.what+' undamaged.';
   if(o.type === 'sinkEach') return 'Sink a submarine from each of '+o.sides.map(sd=>SIDE_NM[sd]).join(' and ')+'.';
+  if(o.type === 'reach') return lost ? 'Only '+o.got+' of '+(o.n || '?')+' reached '+(o.zone ? L.zones[o.zone].name : 'the edge')+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Get '+(o.n || 'all')+' '+(o.what || 'units')+' to '+(o.zone ? L.zones[o.zone].name : 'the edge of the map')+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
+  if(o.type === 'destroyTarget') return lost ? 'Only '+o.got+' of '+o.n+' '+o.what+' destroyed'+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.' : 'Destroy '+(o.n >= o.of ? 'all' : o.n+' of the')+' '+o.what+(o.by != null ? ' by '+tClock(o.by).slice(2) : '')+'.';
+  if(o.type === 'damage') return lost ? upFirst(o.what)+' was not damaged enough.' : 'Damage '+o.what+' to '+(Math.round(100*o.threshold))+'% hits.';
+  if(o.type === '_compound') return lost ? 'Too many losses at once.' : '';
   return o.type;
 }
 
@@ -11676,12 +11735,15 @@ function objNow(o){
   if(o.type === 'attrition') return o.sides.map((sd, i)=>SIDE_NM[sd]+' <b>'+((o.got || [])[i] || 0)+'</b>').join(', ')+' of '+o.n+' each. '+(S.t < o.by ? tClock(o.by - S.t).slice(2)+' left.' : '');
   if(o.type === 'undamaged') return o.state === 'failed' ? 'Hit.' : S.units.some(x=>x.lvTag === o.tag) ? 'Not a mark on her.' : 'Not here yet.';
   if(o.type === 'sinkEach') return '<b>'+(o.got || 0)+'</b> of '+o.sides.length+'.';
+  if(o.type === 'reach') return '<b>'+(o.got || 0)+'</b> of '+(o.n || '?')+' arrived.'+(o.by != null && S.t < o.by ? ' '+tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'destroyTarget') return '<b>'+(o.got || 0)+'</b> of '+o.n+' destroyed.'+(o.by != null && S.t < o.by ? ' '+tClock(o.by - S.t).slice(2)+' left.' : '');
+  if(o.type === 'damage') return o.state === 'met' ? 'Damaged.' : Math.round(100*(o.pct || 0))+'% hit so far.';
   return '';
 }
 // the objectives as cards: plain at the start; with how each stands once the level is under way
 function levelObjCards(live){
   const red = lvDef().player === 'red';
-  return S.lv.obj.map((o, i)=>{
+  return S.lv.obj.filter(o=>o.role !== '_alt' && o.role !== '_sub').map((o, i)=>{
     const tag = o.role === 'lose' ? (o.state === 'met' ? ['b', 'LOST'] : ['g', 'SO FAR, SO GOOD'])
               : o.state === 'met' ? ['g', 'DONE'] : o.state === 'failed' ? ['b', 'OUT OF REACH']
               : o.type === 'loseNone' || o.type === 'undamaged' ? ['g', 'SO FAR, SO GOOD'] : ['n', o.role === 'bonus' ? 'BONUS' : 'NOT YET'];
