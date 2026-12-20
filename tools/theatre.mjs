@@ -28,6 +28,18 @@ export const THEATRES = {
   // the Philippine Sea and the Mariana Islands: Guam, Rota, Tinian and Saipan, with the Mariana Trench to their east
   philsea:  { name: 'Philippine Sea and Guam', lon: [139, 150], lat: [9, 19], x0: 5000, y0: 1500, margin: [4, 2],
               tag: (lon, lat) => lon > 143 ? 'us' : 'fm' },  // Guam and the Northern Marianas are American; Yap and Ulithi, Micronesia's
+  // the Coral Sea: Darwin, Timor Sea, northern Australia
+  coral:    { name: 'Coral Sea', lon: [125, 136], lat: [-18, -7], x0: 7000, y0: 1500, margin: [4, 2],
+              tag: (lon, lat) => lat < -11 ? 'au' : 'tl' },   // Australia south of about 11°S; Timor-Leste north
+  // the Indian Ocean: Diego Garcia
+  indian:   { name: 'Indian Ocean', lon: [69, 80], lat: [-10, 0], x0: 7000, y0: -1500, margin: [4, 2],
+              tag: () => 'uk' },                                // Diego Garcia is British Indian Ocean Territory
+  // the Strait of Malacca: Andaman Sea to the South China Sea entrance
+  malacca:  { name: 'Strait of Malacca', lon: [95, 106], lat: [-1, 8], x0: 9000, y0: 1500, margin: [4, 2],
+              tag: (lon, lat) => lon < 100 ? 'mm' : lat > 4 ? 'my' : 'id' },  // Myanmar west of 100°E; Malaysia north of 4°N; Indonesia south
+  // the Horn of Africa and the Red Sea: Djibouti, Bab-el-Mandeb
+  horn:     { name: 'Horn of Africa', lon: [41, 52], lat: [9, 17], x0: 9000, y0: -1500, margin: [4, 2],
+              tag: (lon, lat) => lon < 44 ? 'dj' : lat < 12 ? 'so' : 'ye' },  // Djibouti west of 44°E; Somalia south of 12°N; Yemen north
 };
 const TOL = 0.4;           // nm: the simplified coast stays within this of the real one
 const MIN_AREA = 0.15;     // square nm: smaller rocks are left out

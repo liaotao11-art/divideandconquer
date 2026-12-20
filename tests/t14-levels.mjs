@@ -161,14 +161,14 @@ const count = () => { const by = {}; for (const u of S.units) if (u.alive) by[u.
   await page.context().close();
 }
 
-// Red 4: Wolves in the Timor Sea — submarine warfare with standIn, sinkCount, sinkTag and subsLost
+// Red 4: Wolves in the Timor Sea — submarine warfare on the Coral Sea theatre, sinkCount, sinkTag and subsLost
 {
   const { page, errors } = await openGame(browser, { seed: 20 });
   const r4 = await page.evaluate(count => { levelStart('R4'); S.speed = 1; hud(); draw(); return { by: eval('(' + count + ')')(), th: lvDef().theatre, standIn: lvDef().standIn, side: S.cfg.side, box: S.box, obj: S.lv.obj.map(o => o.role + ':' + o.type), region: lvDef().region }; }, count.toString());
   T.ok(JSON.stringify(r4.by) === JSON.stringify({ 'red:T039A': 4, 'red:T093': 1, 'red:KQ200': 2, 'blue:OILER': 4, 'blue:DDG': 2, 'blue:SSN': 1 }),
     'R4 starts with 4 T039A, 1 T093, 2 KQ-200 (Red); 4 oilers, 2 DDGs and an SSN (Blue)', r4.by);
-  T.ok(r4.th === 'coral' && r4.standIn === 'philsea' && JSON.stringify(r4.box) === JSON.stringify([5000, 1500, 5640, 2100]),
-    'R4: theatre is coral, stand-in is philsea, box from the Philippine Sea', r4);
+  T.ok(r4.th === 'coral' && !r4.standIn && r4.box[0] === 7000 && r4.box[1] === 1500,
+    'R4: theatre is coral, no stand-in, box from the Coral Sea', r4);
   T.ok(r4.side === 'red' && r4.region === 'Australia and the Coral Sea', 'R4: Red, region is Australia and the Coral Sea', r4);
   T.ok(JSON.stringify(r4.obj) === JSON.stringify(['win:sinkCount', 'bonus:sinkTag', 'lose:subsLost']),
     'R4: sink 4 ships, bonus sink the SSN, lose 3 subs', r4.obj);
