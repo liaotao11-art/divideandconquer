@@ -62,11 +62,12 @@ R4 currently has its points in Philippine Sea world coordinates with `standIn:'p
 
 | Type | Outline name | Description | Levels |
 | --- | --- | --- | --- |
-| `reach` | Escort or escape | Named units (by tag or type) reach a zone or map edge by a time. Count variant: "at least N of type reach". | B5, B9, R5, R6 bonus, G2, G5, G9 |
+| `reach` | Escort or escape | Extension of the existing `escape` type with zone and count semantics. Named units (by tag or type) reach a zone or map edge by a time. Count variant: "at least N of type reach". | B5, B9, R5, R6 bonus, G5, G9 |
 | `destroyTarget` | Destroy targets | Named ground targets destroyed (runways, fuel farms, radars, aircraft on ground). Built on the existing tagged-unit approach (like B4's `shootDownN` on `RDRC`), but as a semantic type for clarity. | R8, R9, G6, G8, G10 |
 | `eliminate` | Eliminate | All command assets of a named side destroyed → waves stop, 20-min last-stand clock. Last unit lost or clock expires → side eliminated. Victory when 2 sides are eliminated. | B12, R12, G12 |
 | `landTroops` | Land troops / deny troops | For the attacker: N troops ashore by time T. For the defender: keep enemy under N. Wraps `S.land.ashore` / `onShore()`. | B11 (deny), R11 (land), G11 (land) |
-| `makeBothPay` | Make both pay | Each enemy side has lost at least N units by time T. Split the kill log by victim side (new: currently the kill log doesn't split by victim side). | G3 |
+
+Note: G2 already uses `escape` with `n:6` and `shootDown` tags (AND'd objectives). G3 already uses `attrition` with `sides:['red','blue'], n:15`. Neither needs a new objective type.
 
 ### Objective modifiers and enhancements (8)
 
@@ -77,7 +78,7 @@ These are changes to `stepObjectives` and the level data format, not standalone 
 | **Either-or objectives** | `{type:'sinkTag', tags:['liaoning'], or:{type:'sinkN', ty:'escort', n:3}}` — win if either is met | B6 ("sink the Liaoning **or** 3 of its escorts") |
 | **"Out of action" threshold** | `{type:'damage', tag:'X', threshold:0.8}` — the target has taken 80% damage (not necessarily sunk) | B6 lose ("both Izumo-class out of action"), R5 win ("put the carrier out of action"), B10 bonus ("put Habakkuk out of action") |
 | **Time-window conditions** | `{type:'sinkN', ..., after:120, before:180}` — counts only during minutes 120–180 | B8 bonus ("during the truce"), R7 bonus ("during the truce"), R10 bonus ("after the truce breaks") |
-| **Mid-level triggers** | `triggers:[{when:'met', obj:0, add:[...newObjectives]}]` — when win objective 0 is met, add new objectives | B5 ("then bring both B-1Bs home"), R5 ("then bring 4 H-6Js home"), G2 ("then get 6 jets off the map edge") |
+| **Mid-level triggers** | `triggers:[{when:'met', obj:0, add:[...newObjectives]}]` — when win objective 0 is met, add new objectives | B5 ("then bring both B-1Bs home"), R5 ("then bring 4 H-6Js home") |
 | **`reach` with count** | `{type:'reach', ty:'H6K', n:4, zone:'home'}` — at least N of a type reach a zone | R5 ("bring 4 H-6Js home") |
 | **`loseNone` by type** | Already exists (`{type:'loseNone', side:'blue', ty:'EA18G'}`). Used in: | B9 bonus ("lose no ship" → `ty:'ship'`), G6 bonus ("lose no An-225"), G10 bonus ("lose no arsenal ship") |
 | **Side-specific `shootDownN`** | `{type:'shootDownN', tag:'radar_plane', n:2, victimSide:'blue'}` — only counts kills of units from that side | G8 ("2 Blue and 2 Red radar planes") |
@@ -91,31 +92,29 @@ These are changes to `stepObjectives` and the level data format, not standalone 
 | `LOCK` | Canal lock: a fixed ground target, 3 hp | G6 |
 | `PORT` | Port facility: a fixed ground target, 3 hp | R7, G10 |
 | `PARK` | Parked aircraft: a fixed target representing bombers/tankers on the ground, 1 hp per aircraft, destroyed by bombs or cruise missiles | R8 ("destroy 4 bombers on the ground") |
-| `RDRS` | Radar site: same as `RDRC` (coastal radar) but placed on islands | G8 (Miyako and Yonaguni) |
-
-Existing types reused: `SITE_A` (airstrip), `RDRC` (coastal radar), `SAM` (SAM battery).
+Existing types reused: `SITE_A` (airstrip), `RDRC` (coastal radar, also used for island radar sites in G8), `SAM` (SAM battery).
 
 ## New mechanics
 
 ### Pack ice (Arctic theatre only)
 
 - **Ice polygons** in `THEATRE_LAND.arctic.ice`: simplified polygons from the late-July ice extent, north of about 67°N.
-- **Ships cannot enter ice:** `clampShip` and `shipRoute` treat ice polygons as land. The existing sea-lane router already avoids land polygons.
-- **Submarines under ice are hidden from surface sensors.** `stepSonarPic` (not `seenBy`): a submarine inside an ice polygon is not held by surface sonar, radar, or aircraft sensors. Only other submarines can detect it. When a submarine fires from under ice, it is revealed for 60 seconds (the torpedo gives away position).
+- **Ships cannot enter ice:** `stepShip` (line 14607) and `onLand` (line 22884) treat ice polygons as impassable, the same way they treat land. Ships approaching ice are stopped or rerouted.
+- **Submarines under ice are hidden from surface sensors.** `stepSonarPic` (line 10325): a submarine inside an ice polygon is not held by surface sonar, radar, or aircraft sensors. Only other submarines can detect it. When a submarine fires from under ice, it is revealed for 60 seconds (the torpedo gives away position).
 - **Aircraft fly over ice** normally. No effect on aircraft or missiles.
 - **Drawing:** ice as a translucent white overlay, visually distinct from land (which is tan/green) and sea (dark blue). Draw ice after sea, before land labels.
 
 ### Icebreaker lanes
 
 - **Arktika-class type (`ICEBRK`):** an unarmed ship, 4 knots in ice (`game.iceSpd`), Red side. Heavy hull: `hullK = 2` (twice a destroyer's hits to sink). `pts: 0` — not counted in strength budgets.
-- **Lane polygon:** As an icebreaker moves through ice, it leaves a strip about 2 nm wide. `shipRoute` treats lane polygons as open water. Each lane segment records the time the icebreaker passed.
+- **Lane polygon:** As an icebreaker moves through ice, it leaves a strip about 2 nm wide. The ice-avoidance check treats lane polygons as open water. Each lane segment records the time the icebreaker passed.
 - **Refreeze:** 60 game minutes after the icebreaker passed each segment, that segment refreezes (removed from the lane list). Ships inside a refreezing segment are pushed to the nearest open water.
 - **Escort:** At 3:00, the two icebreakers arrive with Type 052D + Type 054A escorts close behind in the lane, and a Type 093 ahead under the ice.
 - **Air cover:** J-16s from Anadyr and a KJ-500 patrol over the lanes; HQ-9B batteries in Chukotka cover the first stretch off the coast.
 
 ### Ballistic missile salvos as waves
 
-`levelStart` zeroes the war's missile stocks (`asbmLeft`, `df26Left`). Levels that use DF-21D or DF-26B need a **salvo wave kind**: `{kind:'salvo', missile:'DF21D', n:4, at:90}` — at game minute 90, set the missile stock and trigger a salvo. The salvo uses the existing Rocket Force targeting code (`stepRocketForce`, `asbmFire`, `df26Fire`). Three levels need this: R5 (DF-21D at 1:30), B8 (DF-26B every 40 min), R9 (DF-26B every 30 min).
+`levelStart` zeroes the war's missile stocks (`S.asbmLeft`, `S.df26Left`). Levels that use DF-21D or DF-26B need a **salvo wave kind**: `{kind:'salvo', missile:'DF21D', n:4, at:90}` — at game minute 90, set the missile stock and trigger a salvo. The salvo uses the existing Rocket Force code: `asbmLaunch` (line 7916) fires ballistic missile salvos, `rfReady` (line 7927) checks readiness, and `rfLand` (line 8004) targets fixed land sites with DF-26B. Three levels need this: R5 (DF-21D at 1:30), B8 (DF-26B every 40 min), R9 (DF-26B every 30 min).
 
 ### The invasion framework (Level 11)
 
@@ -123,11 +122,11 @@ Level 11 for all three campaigns uses the war's full map (`theatre:'strait'` / `
 
 **Startup path:**
 1. `levelStart` wipes `S.land = null` as usual.
-2. The level's setup code (after `levelStart`) initializes `S.land` by calling the same initializer the war uses: `initLanding(cfg)` with the invasion config (beach positions, troop counts, echelons).
+2. The level's setup code (after `levelStart`) initializes `S.land` by calling `spawnLanding` (line 4102) with the invasion config (beach positions, troop counts, echelons). This is the same function the war uses.
 3. `stepLanding` and `planLift` run in `stepBody` as they do in the war.
 
 **What's new:**
-- `initLanding(cfg)` as a reusable function (extract from the war's `newGame` path).
+- `spawnLanding` is already a standalone function. The level setup calls it with the right config after `levelStart`.
 - G11's **Ka-29 naval infantry landing on Penghu** is new: Ka-29 helicopters ferry naval infantry from Ulyanovsk carrier group to Penghu's beaches. This needs a small landing zone separate from Taiwan's main beaches. The landing mechanic works the same, with a helicopter ferry instead of an amphibious assault.
 - `holdAir` over a subzone (Penghu for G11, the whole strait for B11/R11).
 - `denyTroops` as the defender's version of `landTroops`.
@@ -165,17 +164,17 @@ Extend `tools/theatre.mjs` to handle the antimeridian for the Arctic theatre: un
 
 **Files:** `divide-and-conquer.html` (THEATRES entries for `ecs` and `s-japan`), `tools/theatre.mjs` (antimeridian support).
 **Functions:** `thPt` (verify it works with unwrapped longitudes), `setBox`.
-**Tests:** Extend `t13` with land/sea/camera checks for `ecs` and `s-japan`. Verify Miyako and Yonaguni are over sea in the ECS theatre.
+**Tests:** Extend `t13` with land/sea/camera checks for `ecs` and `s-japan`. Verify Miyako and Yonaguni are over **land** in the ECS theatre (they're in the war's `ryukyus` polygon at line 2705).
 
-### Step 2: 6 Natural Earth theatres (Act II levels need them)
+### Step 2: 4 Natural Earth theatres (Act II levels need them)
 
-Build 6 theatres with `tools/theatre.mjs`: `coral`, `malacca`, `indian`, `horn`, `panama`, `s-ocean`. Run the tool, embed land data between `THEATRE_LAND` markers, add `THEATRES` entries with labels.
+Build 4 theatres with `tools/theatre.mjs`: `coral`, `malacca`, `indian`, `horn`. Run the tool, embed land data between `THEATRE_LAND` markers, add `THEATRES` entries with labels. (`panama` and `s-ocean` are built in Step 7, when G6 and G7 need them.)
 
 **R4 re-authoring:** Convert R4's points from Philippine Sea world coordinates to `thPt('coral', lon, lat)` and remove its `standIn`.
 
 **Files:** `tools/theatre.mjs`, `divide-and-conquer.html` (THEATRE_LAND markers, THEATRES entries, R4's LEVELS entry).
 **Functions:** `thPt` for each new theatre.
-**Tests:** `t13` extended with land/sea/camera checks for each new theatre. R4 runs on `coral` without `standIn` and ends with a result.
+**Tests:** `t13` extended with land/sea/camera checks for `coral`, `malacca`, `indian`, `horn`. R4 runs on `coral` without `standIn` and ends with a result.
 
 ### Step 3: New objective types — `reach`, `destroyTarget`, mid-level triggers
 
@@ -189,7 +188,7 @@ Build the 3 objective types and 4 modifiers needed by Act II levels:
 6. **Time-window conditions:** `after` and `before` fields on any objective. Kills/events count only during the window.
 7. **Side-specific `shootDownN`:** A `victimSide` field on `shootDownN`. Counts only kills of units from that side.
 
-**New site types:** `FUEL`, `PORT`, `LOCK`, `PARK`, `RDRS` added to `TYPE`.
+**New site types:** `FUEL`, `PORT`, `LOCK`, `PARK` added to `TYPE`. (G8's island radars use existing `RDRC`.)
 
 **Files:** `divide-and-conquer.html` (TYPE entries, `stepObjectives`, `objWords`).
 **Functions:** `stepObjectives` (new types and modifiers), `objWords` (descriptions).
@@ -199,15 +198,15 @@ Build the 3 objective types and 4 modifiers needed by Act II levels:
 
 Add the `salvo` wave kind: `{kind:'salvo', missile:'DF21D', n:4, at:90}`. When the wave fires, it sets the missile stock and the existing Rocket Force code targets and fires. Works with the wave scheduler.
 
-**Files:** `divide-and-conquer.html` (wave scheduler, `stepRocketForce` integration).
-**Functions:** Wave scheduler's `kind:'salvo'` handler.
+**Files:** `divide-and-conquer.html` (wave scheduler, `asbmLaunch`/`rfLand` integration).
+**Functions:** Wave scheduler's `kind:'salvo'` handler, using `asbmLaunch` and `rfLand`.
 **Tests:** Extend `t32-objectives` or new `t33-salvos`: verify a salvo wave sets the stock and fires.
 
 ### Step 5: Act II levels — Blue 5–8
 
 | Level | Theatre | Key features |
 | --- | --- | --- |
-| B5 Long Reach | `coral` | B-1Bs with LRASM, mid-level trigger ("bring both B-1Bs home" via `reach`), Grey A380 raid at 2:00 |
+| B5 Long Reach | `coral` | B-1Bs with LRASM, mid-level trigger ("bring both B-1Bs home" via `reach`), Grey A380 raid at 2:00. Fail condition: enemy ships enter a zone near Darwin (cruise-missile range) — `{type:'reach', side:'red', zone:'darwin', lose:true}` |
 | B6 Northern Watch | `s-japan` | 3-sided: Izumo/Kaga + F-35B, Japan's E-767 and F-15J; Red Liaoning group; Grey CL-1201 raids whoever is losing. Either-or win ("sink the Liaoning **or** 3 escorts"). "Out of action" lose condition. Tracking bonus (30 min — `protectUntil` variant or custom) |
 | B7 Two Carriers, One Torpedo | `indian` | Submarines: 2 Virginia SSN, P-8A, MH-60R vs Shandong + Grey Ulyanovsk. Either-or win ("sink either carrier"). 3-sided |
 | B8 Shield | `philsea` | DF-26B salvos (every 40 min), Grey arsenal ships, Red-Blue truce 2:00–3:00. Time-window bonus ("sink an arsenal ship during the truce") |
@@ -236,7 +235,7 @@ Build `panama` (G6 needs it) and `s-ocean` (G7 needs it) with `tools/theatre.mjs
 | G5 Sea Trials | `malacca` | Ulyanovsk CSG 1 through the strait; `reach` objective (3 named ships through) |
 | G6 Mriya Rising | `panama` | CL-1201 + An-225 waves, `destroyTarget` (canal locks and radars), `LOCK` target type, package choice |
 | G7 The Floating Island | `s-ocean` | Habakkuk's full complement, 3-sided; `protectUntil` on Habakkuk (survives 4:00) |
-| G8 Lights Out | `ecs` | Hunt radar planes: side-specific `shootDownN` (2 Blue, 2 Red); `destroyTarget` on `RDRS` at Miyako and Yonaguni |
+| G8 Lights Out | `ecs` | Hunt radar planes: side-specific `shootDownN` (2 Blue, 2 Red); `destroyTarget` on `RDRC` at Miyako and Yonaguni |
 
 **Files:** `tools/theatre.mjs`, `divide-and-conquer.html` (2 theatres, 4 LEVELS entries, TECH).
 **Tests:** `t13` extended with `panama` and `s-ocean`. `t14` extended with G5–G8.
@@ -247,7 +246,7 @@ Build 3 theatres: `e-pacific`, `c-pacific`, `s-pacific`. Then 6 levels:
 
 | Level | Theatre | Key features |
 | --- | --- | --- |
-| B9 Pacific Crossing | `e-pacific` | 2 CSGs sailing west, `reach` to west edge; `loseNone` bonus (ty: ship) |
+| B9 Pacific Crossing | `e-pacific` | 2 CSGs sailing west, `reach` to west edge; `loseNone` bonus — filter by class not type, e.g. `{type:'loseNone', side:'blue', cls:'capital'}` to mean "lose no carrier or cruiser" rather than a single TYPE key |
 | B10 Hunt the Floating Island | `s-ocean` | Habakkuk hiding; `sinkN` on arsenal ships; "out of action" bonus on Habakkuk |
 | R9 Second Island Chain | `philsea` | DF-26B salvos every 30 min, `destroyTarget` on Andersen |
 | R10 Uneasy Alliance | `s-pacific` | Red-Blue truce 0:30–3:00 vs Habakkuk; time-window bonus ("sink a Blue destroyer after the truce breaks") |
@@ -261,8 +260,8 @@ Build 3 theatres: `e-pacific`, `c-pacific`, `s-pacific`. Then 6 levels:
 
 Build the `arctic` theatre from Natural Earth, with antimeridian unwrapping. Add:
 1. Ice polygons in `THEATRE_LAND.arctic.ice` (late-July extent, north of ~67°N).
-2. `clampShip` and `shipRoute` ice avoidance.
-3. `stepSonarPic` ice check: submarines under ice hidden from surface sensors.
+2. `stepShip` (line 14607) and `onLand` (line 22884) ice avoidance: treat ice as impassable terrain.
+3. `stepSonarPic` (line 10325) ice check: submarines under ice hidden from surface sensors.
 4. Ice drawing (translucent white overlay).
 5. `ICEBRK` type: icebreaker with `game.iceSpd`, `hullK = 2`, unarmed.
 6. Lane cutting: icebreaker movement creates lane strips.
@@ -271,24 +270,24 @@ Build the `arctic` theatre from Natural Earth, with antimeridian unwrapping. Add
 
 **Russian bases:** Anadyr and Provideniya Bay airfields + HQ-9B as Red units.
 
-**Files:** `tools/theatre.mjs` (Arctic + ice extent data), `divide-and-conquer.html` (THEATRE_LAND.arctic, TYPE.ICEBRK, ice logic in clampShip/shipRoute/stepSonarPic, lane mechanic, drawing, Russian bases).
-**Functions:** `clampShip`, `shipRoute`, `stepSonarPic`, `drawIce`, `stepIceLanes`.
+**Files:** `tools/theatre.mjs` (Arctic + ice extent data), `divide-and-conquer.html` (THEATRE_LAND.arctic, TYPE.ICEBRK, ice logic in stepShip/onLand/stepSonarPic, lane mechanic, drawing, Russian bases).
+**Functions:** `stepShip`, `onLand`, `stepSonarPic`, `drawIce`, `stepIceLanes`.
 **Tests:** New `t35-ice`: ships blocked by ice; submarines hidden under ice, revealed on firing; icebreaker cuts lane; ships use lane; lane refreezes after 60 min; ship pushed out on refreeze; drawing renders without error.
 
 ### Step 10: The invasion levels (B11, R11, G11)
 
-Extract `initLanding(cfg)` from the war's `newGame` path. The Level 11s set up landing after `levelStart`:
+The Level 11s set up landing after `levelStart` by calling `spawnLanding` (line 4102):
 
 | Level | Key features |
 | --- | --- |
-| B11 Falcon Sweep | Blue defends: 3 CSGs + Taiwan + Kadena/Andersen/Japan in waves. Red invades. Grey raids whoever leads. `denyTroops` win: Red < 5,000 ashore AND Blue holdAir > 50%. `landTroops` lose: Red succeeds |
+| B11 Falcon Sweep | Blue defends: 3 CSGs + Taiwan + Kadena/Andersen/Japan in waves. Red invades. Grey raids whoever leads. Blue wins if Red fails EITHER landing threshold (< 5,000 ashore) OR air threshold (< 50% holdAir) by 6:00. Expressed as two lose conditions on Red: `{type:'landTroops', side:'red', n:5000}` and `{type:'holdAir', side:'red', pct:50}` — Red must achieve **both** to win; failing either means Blue held. `landTroops` lose: Red achieves both |
 | R11 Joint Island Landing | Red attacks: 3 carrier groups, SAGs, Rocket Force, landing force. `landTroops` win: 5,000 ashore AND holdAir > 50%. `denyTroops` lose: landing fails |
 | G11 Take Penghu | Grey attacks Penghu only (smaller landing): Ka-29 naval infantry from Ulyanovsk. `landTroops` win: 800 ashore AND holdAir over Penghu > 50%. Separate landing zone on Penghu |
 
 All use `theatre:'strait'` (the war's full map), 6:00 time limit, forces up to the on-map cap with waves every 30 min.
 
-**Files:** `divide-and-conquer.html` (LEVELS entries, `initLanding` extraction, `holdAir` subzone support, `landTroops`/`denyTroops` objective types).
-**Functions:** `initLanding`, `stepObjectives` (landTroops/denyTroops), `stepLanding`.
+**Files:** `divide-and-conquer.html` (LEVELS entries, `holdAir` subzone support, `landTroops`/`denyTroops` objective types).
+**Functions:** `spawnLanding` (already exists), `stepObjectives` (landTroops/denyTroops), `stepLanding`.
 **Tests:** New `t36-invasion`: landing mechanics work in a level context; troops reach shore; `holdAir` measured over subzone; `denyTroops` and `landTroops` objectives fire correctly.
 
 ### Step 11: The final battle (B12, R12, G12) and elimination
@@ -314,10 +313,11 @@ Build the 3 Level 12s on the Arctic theatre:
 
 ### Step 12: Full test suite and Gate 5
 
-- **`t14` extended** with all 36 levels: each builds, runs hands-off with 3 seeds, ends with a result.
+- **`t14` extended** with all 36 levels: each builds, runs **hands-off** with 3 seeds AND with a **scripted player** (like t14's existing PLAYER function at line 496), and ends with a result. The scripted player issues obvious orders toward the win objective every 5 game minutes: for `reach` levels, order tagged units toward the zone; for `holdAir`, send fighters at the nearest hostile within 120 nm; for `sinkN`, send strike aircraft at the named targets. Each level's script is a simple function, not a full AI.
 - **`t13` extended** with all 12 new theatres (10 Natural Earth + 2 war-coordinate): land/sea checks, camera fit, ship routing.
 - **New tests:** t32 (objectives), t33 (salvos), t35 (ice), t36 (invasion), t37 (eliminate).
 - **Existing tests hold:** t01–t31 all pass.
+- **On-map cap and wave queuing:** Already built (`LV_CAP` at line 10655, `capRoom` at line 10682, `waveBases` at line 10688, `waveWhere` at line 10698). Waves hold in `'queued'` state when the cap is reached and divert when a named base is destroyed. No new code needed; levels just use the existing wave scheduler.
 - **Full suite** (all test files, 150-min war soaks, 120-min three-way soaks): gate passed.
 
 ## Risks
@@ -340,22 +340,24 @@ Build the 3 Level 12s on the Arctic theatre:
 3. **G11 Ka-29 naval infantry landing on Penghu:** How many Ka-29s, how many trips, how many troops per trip? The Ka-29 carries 16 troops. If 800 troops needed, that's 50 trips. With say 8 Ka-29s, that's about 6 trips each over 6 hours, which is tight. Need numbers from the designer.
 4. **R8 "bombers on the ground":** These are `PARK` targets representing B-1Bs and tankers on the runway at Diego Garcia. Are they always parked (from the start), or do they take off and can be caught on the ground only early? Recommend: always parked (they represent the base's strategic value, not a scramble race).
 5. **The Arctic's Little Diomede:** The outline says it "is contested and works as a radar site for whoever holds it." What mechanic makes it contestable? First to put troops on it? Or does it start neutral and the first radar placed there claims it? Recommend: starts neutral; the first side to place a unit within 5 nm claims its radar.
+6. **"Out of action" threshold:** The plan adds a `{type:'damage', tag:'X', threshold:0.8}` modifier for objectives like "put the carrier out of action." There is no existing carrier mission-kill concept — the game only has "sunk" (HP = 0). This would need a way to check a tagged unit's current HP as a fraction of its max. Is 80% damage the right threshold, or should "out of action" mean something else (e.g., flight deck destroyed, no aircraft can land)?
+7. **B9 `loseNone` class filter:** B9's bonus is "lose no ship." The existing `loseNone` filters by `ty` (a single TYPE key like `'CVN'`). B9 needs to match any ship class. Options: (a) add a `cls` field that matches a category (capital, escort, sub); (b) use `ty:'ship'` as a wildcard meaning any ship; (c) use a tag on all ships at level setup. Recommend (b): `ty:'ship'` matches any unit where `TYPE[u.type].ship` is truthy.
 
 ## Order of work
 
 ```
 Step 1  → ECS and Southern Japan theatres (war-coordinate), theatre tool prep
-Step 2  → 6 Natural Earth theatres (coral, malacca, indian, horn, panama, s-ocean), R4 fix
+Step 2  → 4 Natural Earth theatres (coral, malacca, indian, horn), R4 fix
 Step 3  → New objective types (reach, destroyTarget, triggers, modifiers, site types)
 Step 4  → Ballistic missile salvos
 Step 5  → Blue 5–8 (Act II)
 Step 6  → Red 5–8 (Act II)
-Step 7  → Grey 5–8 (Act II), 2 more theatres (panama, s-ocean)
-Step 8  → 6 Act III levels (9–10), 3 more theatres (e-pacific, c-pacific, s-pacific)
+Step 7  → Grey 5–8 (Act II), 2 theatres (panama, s-ocean)
+Step 8  → 6 Act III levels (9–10), 3 theatres (e-pacific, c-pacific, s-pacific)
 Step 9  → Arctic theatre + ice + icebreakers
 Step 10 → 3 × Level 11 (Taiwan Strait invasion)
 Step 11 → 3 × Level 12 (the final battle, Arctic, elimination)
-Step 12 → Full test suite, Gate 5
+Step 12 → Full test suite (hands-off + scripted), Gate 5
 ```
 
 Each step commits after its tests pass. Gate 5 is the full suite.
