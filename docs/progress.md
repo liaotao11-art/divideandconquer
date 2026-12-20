@@ -221,10 +221,22 @@
 - 6 Dec 2026, pack: the WZ-7's drawing retraced from a plan view, and `src/pack/forces-icebreaker.js` (the Arktika class,
   Red's two icebreakers for the final battle, off-budget). Nine pack files now; inline the new one last.
 
+## Phase 4 step 5: Act I levels (done 14 December 2026)
+- **R2, Blind the Eagle (Luzon Strait):** Red hunts Blue's E-3 and tankers with J-16 PL-17 and J-20/GJ-11 waves.
+- **R4, Wolves in the Timor Sea (Coral Sea, stand-in Philippine Sea):** Red's 4 Type 039A, a Type 093 and 2 KQ-200 against Blue's 4-oiler convoy with 2 Burkes, a Virginia and P-8As from Darwin.
+- **B3, Island Shield (South China Sea):** defend Pratas's garrison (Sky Bow batteries, Kee Lung/Cheng Kung destroyers, F-16V/F-CK-1 waves) against Red's J-16 YJ-83K, H-6J and CJ-10 strikes. Sites mechanic: a named ground target struck by land-attack missiles, out of action after 4 hits.
+- **R3, Coastal Shield (Yellow Sea):** protect 3 HQ-9B batteries and 3 Shandong airfields against Blue's B-1B JASSM, Tomahawk destroyers and F-35A SEAD. `protectUntil` now takes `n` (keep at least n of the tagged units). Fixed: B-1Bs in levels now use `levelHome`/`bomberMove` instead of the war's `stepBomber`, so they fire JASSMs at hostile ground targets and RTB correctly. DDGs placed at confirmed water coordinates.
+- **B4, Lights Out on the Coast (Yellow Sea):** Blue SEAD with 4 EA-18G (AARGM-ER), 8 F/A-18E, 4 F-35C against 2 HQ-9B batteries, 4 coastal radars, 8 J-16 and 2 J-16D. `shootDownN` objective for radars and SAMs. `loseNone` bonus for Growlers.
+- **Text truncation removed (20 December):** inspector header, sidebar roster chips, status strip labels, inspector list items and map tags no longer truncate text with ellipsis. Ship and submarine callsigns keep their full prefix ("USS George Washington", not "George Washington").
+- Tests: `t14` 168 passed; `t04` soaks 10 passed; `t01` 54 passed.
+
+## Gate 4 passed (20 December 2026, tag `gate-4`)
+- The tag is in the local repository only (the remote refuses tag pushes from this session).
+- The full suite: all 31 test files pass (t01–t31), including 150-minute war soaks, 120-minute three-way soaks, golden traces, all 12 Act I levels, campaign progress, tech filter, veterans, the Armory, intel cards, identification, air zoom, Grey levels, flying carriers, lasers, railguns, Grey ships, vulture targeting, Grey player, strike groups, Grey screens and veterancy.
+- Act I is complete for all three sides: B1–B4, R1–R4, G1–G4.
+
 ## Next
-- **Aircraft sizing is settled by the outline** ("Seeing aircraft at every zoom", "Ship, land and site markers", "Seeing missiles at every zoom"; the demo is `docs/demos/`, guide in its README). The sizing mock-ups (`tools/air-icon-options.mjs`, `docs/air-icons-*.png`) are retired, and so is `airIconK` once the ×2.8 drawings go in. The pause is over (the designer resumed on 11 December). Each new rule's phase is to be agreed with the designer before it is planned.
-- The designer's playtest of Blue 1, Red 1 and Blue 2 from the menu (try the package choice, groups 1–9, Sweep, Escort and Return).
-- Phase 4 step 4 (veterans and ranks) is **done**; next is step 5 (B3, B4, R2, R3, R4) and gate 4.
+- **Phase 5: Content.** All 36 levels, 13 new theatres and sea ice. The largest phase.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
