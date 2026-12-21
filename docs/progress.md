@@ -275,9 +275,12 @@
   - Tests: `tests/t37-eliminate.mjs` (22 checks, all pass): cmdAsset counts per side, last-stand clock fires on 20-min and on all-units-gone, wave cutoff marks pending waves lost, hardCap ends the sim by kill-ranking, hands-off all three L12s play to a finish.
   - **t14 full run:** 268/268 pass. B12 hands-off: Blue wins at 10:00 by kill-lead. R12 and G12 hands-off: lose at 10:00 by kill-lead (Blue leads). All three L12s now have no ship-on-land violations.
 
+- **Step 12 / Gate 5:** full test suite green. `node tests/run-all.mjs --fast` runs all 35 test files with 1,121 checks passing (t01–t37). Soaks pass at 40 min; t14 (268 checks) covers every B1–B12/R1–R12/G1–G12 hands-off; t07 golden traces unchanged. Tag `gate-5` set locally (remote tag push refused by the git proxy; the branch tip at `5c6f08a` + Arktika fix at `14038af` is what Gate 5 covers, and the local tag names it).
+
 ## Next
-- **Phase 5 Step 12:** full test suite + Gate 5.
 - Intel card text display fix (user-requested): show full names instead of truncated text (e.g. "George Washington (Carrier Strike Group 5)").
+- Phase 6: HUD and debrief polish, Armory expansion, hand playtest.
+- Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
