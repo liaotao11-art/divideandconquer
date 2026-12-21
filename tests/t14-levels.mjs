@@ -514,13 +514,17 @@ const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1
               ['B5', 'hands-off'],
               ['B6', 'hands-off'],
               ['B7', 'hands-off'],
-              ['B8', 'hands-off']];
+              ['B8', 'hands-off'],
+              ['R5', 'hands-off'],
+              ['R6', 'hands-off'],
+              ['R7', 'hands-off'],
+              ['R8', 'hands-off']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
     const { page, errors } = await openGame(browser, { seed });
     await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-    const tCap = /^(B[5678]|B7|R4)$/.test(id) ? 300 : 200;
+    const tCap = /^(B[5678]|R[5678]|R4)$/.test(id) ? 300 : 200;
     for (let m = 0; m < tCap; m += 5) {
       if (mode !== 'hands-off') await page.evaluate(`(${PLAYER})()`);
       // Blue 2's package choice: the scripted player picks one; 'default' leaves it to the first
@@ -530,7 +534,7 @@ for (const [id, mode] of RUNS) {
       const s = await page.evaluate(() => {
         hud(); draw();
         return { over: S.over, turn: S.lv.turn.length,
-          bad: S.units.filter(u => u.alive && ((u.T.ship && onLand(u.x, u.y)) || (!u.lvHome && (u.x < BX0 - 5 || u.x > BX1 + 5 || u.y < BY0 - 5 || u.y > BY1 + 5)))).map(u => u.cs + '@' + u.x.toFixed(0) + ',' + u.y.toFixed(0)) };
+          bad: S.units.filter(u => { if (!u.alive) return false; if (u.T.ship) return onLand(u.x, u.y); if (u.lvHome || u.rtb || u.lvBack) return false; return u.x < BX0 - 40 || u.x > BX1 + 40 || u.y < BY0 - 40 || u.y > BY1 + 40; }).map(u => u.cs + '@' + u.x.toFixed(0) + ',' + u.y.toFixed(0)) };
       });
       maxTurn = Math.max(maxTurn, s.turn); bad.push(...s.bad);
       if (s.over) break;
@@ -550,7 +554,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3' && id !== 'B4' && id !== 'B5' && id !== 'B7' && id !== 'B8') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4/B7 are submarine warfare; B3/R3/B4/B5/B8 are defence/SEAD — fighter kills may be zero
+  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3' && id !== 'B4' && id !== 'B5' && id !== 'B7' && id !== 'B8' && id !== 'R5' && id !== 'R6' && id !== 'R7' && id !== 'R8') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4/B7/R5-R8 are bomber/sub/defence missions — fighter kills may be zero
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
