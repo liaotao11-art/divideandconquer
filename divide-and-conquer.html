@@ -4714,6 +4714,36 @@ function landSpot(x, y, d, half){
   for(let k=0; k<40 && !seaSlot(x, y, half||1); k++){ x -= d[0]; y -= d[1]; }
   return [x, y];
 }
+// Grey's Ka-29 helicopter ferry in G11 (Take Penghu, the outline's Grey Act III): 10 Ka-29s shuttle
+// from a Grey mothership (anchored just west of Penghu) to a Penghu landing zone, delivering 160 troops
+// a wave over 5 waves for 800 troops total. Simplified model: a wave is credited every `waveMin`
+// minutes while at least one Ka-29 is alive; after `waves` deliveries, the ferry is done.
+const GREY_FERRY = {troopsPerWave: 160, waves: 5, waveMin: 30, firstAt: 15};
+function spawnGreyFerry(L){
+  const F = S.greyFerry = {active: true, delivered: 0, waves: 0, nextAt: GREY_FERRY.firstAt, done: false};
+  // Place 10 Ka-29s near the Grey mothership, if the level gave one
+  const motherTag = L.greyMother || 'habakkuk';
+  const mother = S.units.find(u=>u.alive && u.lvTag === motherTag);
+  const base = mother ? [mother.x + 4, mother.y] : [L.greyFerryBase ? L.greyFerryBase[0] : 0, L.greyFerryBase ? L.greyFerryBase[1] : 0];
+  for(let i=0;i<10;i++){
+    const u = levelAdd('KA29', base[0] + (i-5)*2, base[1], {side:'grey', hdg:0, grp:'Ferry'});
+    u.ferry = true;
+  }
+  return F;
+}
+// Credits Ka-29 ferry deliveries each step. One wave lands every GREY_FERRY.waveMin minutes while
+// at least one Ka-29 is still alive; after GREY_FERRY.waves, the ferry closes down.
+function stepGreyFerry(){
+  const F = S.greyFerry; if(!F || !F.active || F.done) return;
+  const haveKa29 = S.units.some(u=>u.alive && u.type === 'KA29' && u.ferry);
+  if(!haveKa29){ F.active = false; return; }
+  if(S.t < F.nextAt) return;
+  F.waves++; F.delivered += GREY_FERRY.troopsPerWave;
+  S.ashore = S.ashore || {}; S.ashore.grey = (S.ashore.grey || 0) + GREY_FERRY.troopsPerWave;
+  F.nextAt = S.t + GREY_FERRY.waveMin;
+  if(F.waves >= GREY_FERRY.waves){ F.done = true; F.active = false; }
+}
+
 function spawnLanding(){
   const L = S.land = {troops0:0, ashore:0, lost:0, back:0, groups:[], said:{}};
   let nLst = 0, nFerry = 0;
@@ -4805,7 +4835,8 @@ function stepLandingShip(u, dt){
       u.wp = null;
       const k = Math.min(u.troops, u.troops0 / u.T.unload * dt);
       u.troops -= k; g.ashore += k; S.land.ashore += k;
-      if(u.troops < 0.5){ g.ashore += u.troops; S.land.ashore += u.troops; u.troops = 0; u.phase = 'out'; }
+      S.ashore = S.ashore || {}; S.ashore[u.side] = (S.ashore[u.side] || 0) + k;
+      if(u.troops < 0.5){ g.ashore += u.troops; S.land.ashore += u.troops; S.ashore[u.side] = (S.ashore[u.side] || 0) + u.troops; u.troops = 0; u.phase = 'out'; }
     }
     if(u.phase==='out' && Math.hypot(u.x - u.spot[0], u.y - u.spot[1]) < shipLen(u)/2 + 3){
       // backing off her beach stern first, still in line with the ships beside her, until she is
@@ -11005,6 +11036,95 @@ const LEVELS = {
     bonus:[{type:'sinkN', tag:'blcv', n:1, what:'a Blue carrier'}],
     lose:[{type:'sinkN', tag:'uly', n:2, what:'2 Ulyanovsks sunk'}],
     unlocks:['ULY']},
+  // --- Level 11s: invasions ---
+  // B11 Falcon Sweep: Blue defends Taiwan against the PLA invasion while Grey raids on the side.
+  // Blue wins if Red fails EITHER its landing threshold (< 5,000 ashore) OR its air threshold
+  // (< 50% holdAir over the strait) by 6:00. The lose is a compound-all: both must be met for Blue to lose.
+  B11:{id:'B11', name:'Falcon Sweep', player:'blue', act:3, theatre:'strait', sides:['blue', 'red', 'grey'],
+    region:'Taiwan Strait',
+    brief:'Red is coming across in force. Three carrier strike groups stand off the island, F-22s and F-15EXs fly from Kadena and Andersen, and Taiwan\u2019s F-16Vs are up. Grey Team ships lurk east of the island, picking off whoever is leading. Stop the landing by 6:00: either fewer than 5,000 troops ashore or deny Red the air over the strait.',
+    invade:'red',
+    points:{csg1:[300, 340], csg1esc:[310, 345], csg2:[380, 300], csg2esc:[388, 305], csg3:[420, 240], csg3esc:[428, 245],
+            grey:[500, 160], greyesc:[505, 165]},
+    zones:{strait:{x0:80, y0:150, x1:200, y1:280, name:'the strait'},
+           penghu:{x0:130, y0:195, x1:155, y1:215, name:'Penghu'}},
+    start:{blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'csg1', form:'csg', tag:'blcv1', label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:30, F35C:8, EA18G:4, E2D:3}, at:'csg1', deck:1, label:'CSG 5 air wing'},
+                 {group:'b-csg1', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'csg2', form:'csg', tag:'blcv2', label:'CSG 1'},
+                 {group:'b-csg1', take:{F18:30, F35C:8, EA18G:4, E2D:3}, at:'csg2', deck:1, label:'CSG 1 air wing'},
+                 {group:'b-csg3', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'csg3', form:'csg', tag:'blcv3', label:'CSG 3'},
+                 {group:'b-csg3', take:{F18:30, F35C:8, EA18G:4, E2D:3}, at:'csg3', deck:1, label:'CSG 3 air wing'}],
+           red:[],
+           grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'grey', tag:'habk', label:'Habakkuk'},
+                 {group:'g-habakkuk', take:{AS01:4}, at:'greyesc', tag:'arsl', label:'Grey arsenal ships'},
+                 {group:'g-habakkuk', take:{X32:20, M4000:20, MIG29K:10}, at:'grey', deck:1, label:'Habakkuk air wing'}]},
+    waves:{red:[{at:30, units:{J20:6}, from:'west', every:60, count:5, label:'J-20 escort'},
+                {at:30, units:{FLK:8}, from:'west', every:30, count:10, label:'J-16 strike'},
+                {at:60, units:{H6K:4}, from:'west', every:90, count:4, label:'H-6K raid'}],
+           blue:[{at:60, units:{F22:4}, from:'north', every:60, count:5, label:'F-22A sweep'}],
+           grey:[{at:90, units:{SU47:6}, to:'deck', every:90, count:4, label:'Grey raid'}]},
+    home:{blue:'east', red:'west', grey:'east'}, ai:{red:'aggressive', grey:'raider'},
+    win:[{type:'protectUntil', tags:['blcv1', 'blcv2', 'blcv3'], n:2, until:360, what:'two of the three carriers still afloat at 6:00'}],
+    bonus:[{type:'sinkN', tag:'arsl', n:2, what:'two Grey arsenal ships'}],
+    lose:[{all:[{type:'landTroops', side:'red', n:5000, by:360}, {type:'holdAir', side:'red', zone:'strait', share:0.5, until:360}],
+          what:'Red put 5,000 ashore AND held the air'}],
+    unlocks:['SM6']},
+  // R11 Joint Island Landing: Red crosses the strait with the whole lift. Grey raids Blue on the side.
+  // Red wins by putting 5,000 ashore AND holding the air; Red loses if the landing is denied.
+  R11:{id:'R11', name:'Joint Island Landing', player:'red', act:3, theatre:'strait', sides:['red', 'blue', 'grey'],
+    region:'Taiwan Strait',
+    brief:'The lift is under way. Three carrier strike groups cover it, SAGs stand close in, and Rocket Force fires DF-21Ds across. Blue has F-22As and F-15EXs up, and a Burke screen. Grey Team raids whichever side is leading. Put 5,000 ashore and hold the air by 6:00.',
+    invade:'red',
+    points:{lcv:[100, 220], lcvesc:[108, 225], sag:[140, 170], sagesc:[148, 175],
+            blcsg:[380, 200], blcsgesc:[388, 205],
+            greyarsl:[480, 160]},
+    zones:{strait:{x0:80, y0:150, x1:200, y1:280, name:'the strait'}},
+    start:{red:[{group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'lcv', form:'csg', tag:'redcv', label:'Liaoning group'},
+                {group:'r-liaoning', take:{J15:24}, at:'lcv', deck:1, label:'Liaoning air wing'},
+                {group:'r-sag1', take:{T55:2, T52:4, T54A:2}, at:'sag', order:{at:'sag'}, label:'SAG 1'}],
+           blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'blcsg', form:'csg', tag:'blcv', label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:30, F35C:8, EA18G:4, E2D:3}, at:'blcsg', deck:1, label:'CSG 5 air wing'}],
+           grey:[{group:'g-habakkuk', take:{AS01:3}, at:'greyarsl', tag:'arsl', label:'Grey arsenal ships'},
+                 {group:'g-uly1', take:{YAK44:2}, at:'greyarsl', order:{kind:'orbit', at:'greyarsl'}, label:'Yak-44E spotters'}]},
+    waves:{red:[{kind:'salvo', missile:'DF21', n:4, at:30, every:60, count:4},
+                {at:30, units:{FLK:6}, from:'west', every:30, count:10, label:'J-16 strike'},
+                {at:60, units:{J20:4}, from:'west', every:60, count:5, label:'J-20 escort'}],
+           blue:[{at:60, units:{F22:4}, from:'north', every:60, count:5, label:'F-22 sweep'}],
+           grey:[{at:60, units:{MIG29K:4}, from:'east', every:60, count:5, label:'MiG-29K harass'}]},
+    home:{red:'west', blue:'east', grey:'east'}, ai:{blue:'defensive', grey:'raider'},
+    win:[{type:'landTroops', side:'red', n:5000, by:360, what:'5,000 troops ashore'}],
+    bonus:[{type:'holdAir', side:'red', zone:'strait', share:0.5, until:360, what:'air over the strait held'}],
+    lose:[{type:'denyTroops', side:'red', n:5000, by:360, what:'the landing failed'},
+          {type:'protect', tag:'redcv', what:'the Liaoning'}],
+    unlocks:['PK_YJ21']},
+  // G11 Take Penghu: Grey grabs a foothold. Ka-29 helicopter ferry delivers 800 troops to Penghu over
+  // five 30-minute waves. Blue and Red both oppose; Grey wins with 800 ashore and the air over Penghu held.
+  G11:{id:'G11', name:'Take Penghu', player:'grey', act:3, theatre:'strait', sides:['grey', 'blue', 'red'],
+    region:'Taiwan Strait',
+    brief:'An Ulyanovsk group and Habakkuk are west of Penghu, ten Ka-29s already turning. A Blue CSG and Taiwan\u2019s F-16Vs are up to stop you; Red fires DF-21Ds. Put 800 troops ashore on Penghu by 4:00 and hold the air over Penghu.',
+    invade:'grey',
+    points:{habakkuk:[120, 200], habesc:[125, 205], uly:[115, 215], ulyesc:[120, 220],
+            blcsg:[320, 220], blcsgesc:[328, 225]},
+    zones:{penghu:{x0:130, y0:195, x1:155, y1:215, name:'Penghu'}},
+    start:{grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'habakkuk', tag:'habakkuk', label:'Habakkuk'},
+                 {group:'g-habakkuk', take:{AS01:2}, at:'habesc', tag:'arsl', label:'arsenal ships'},
+                 {group:'g-habakkuk', take:{MIG29K:8, X32:12}, at:'habakkuk', deck:1, label:'Habakkuk air wing'},
+                 {group:'g-uly1', take:{ULY:1}, at:'uly', tag:'uly', label:'Ulyanovsk 1'},
+                 {group:'g-uly1', take:{AS01:2, ANCHAR:2}, at:'ulyesc', label:'ULY 1 escorts'},
+                 {group:'g-uly1', take:{YAK141:8, MIG144:8, YAK44:2}, at:'uly', deck:1, label:'ULY 1 air wing'}],
+           blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'blcsg', form:'csg', tag:'blcv', label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:30, F35C:8, E2D:2}, at:'blcsg', deck:1, label:'CSG 5 air wing'}],
+           red:[]},
+    waves:{red:[{kind:'salvo', missile:'DF21', n:4, at:30, every:60, count:3},
+                {at:60, units:{FLK:4}, from:'west', every:60, count:4, label:'J-16 raid'}],
+           blue:[{at:30, units:{F16:4}, from:'east', every:60, count:5, label:'Taiwan F-16Vs'}]},
+    home:{grey:'west', blue:'east', red:'west'}, ai:{blue:'defensive', red:'aggressive'},
+    greyMother:'habakkuk',
+    win:[{type:'landTroops', side:'grey', n:800, by:240, what:'800 troops ashore on Penghu'}],
+    bonus:[{type:'holdAir', side:'grey', zone:'penghu', share:0.5, until:240, what:'air over Penghu held'}],
+    lose:[{type:'denyTroops', side:'grey', n:800, by:240, what:'the ferry failed'},
+          {type:'protect', tag:'habakkuk', what:'Habakkuk'}],
+    unlocks:['PK_MERIDIAN']},
   G10:{id:'G10', name:'Arsenal Night', player:'grey', act:3, theatre:'horn', sides:['grey', 'blue', 'red'],
     region:'Horn of Africa and the Red Sea',
     brief:'Four arsenal ships with Yak-44E spotters and twelve MiG-29Ks are in the Gulf of Aden. Blue has Camp Lemonnier in Djibouti with eight F-35As and a Burke destroyer group offshore. Red has its Djibouti base with two HQ-9B batteries and two Type 052D destroyers. At 1:00 a CL-1201 arrives with YF-23s and Su-47s. Knock out both bases by 4:00: Camp Lemonnier\u2019s runway, Red\u2019s port and both fuel farms.',
@@ -11108,6 +11228,11 @@ function levelStart(id){
   vetPool(L);                                                  // the core-force pool, before units are placed: levelAdd pops from it
   const tb = document.getElementById('toast'); if(tb) tb.innerHTML = '';      // the war's opening messages are not this level's
   for(const side in L.start) for(const e of L.start[side]) levelPlace(L, side, e);
+  // if the level's invader is Red (the PLA invading Taiwan), the war's own landing force is spawned
+  // as it is for a Phase-0 war. For Grey, we spawn a Ka-29 helicopter ferry instead (see stepGreyFerry).
+  S.ashore = {};
+  if(L.invade === 'red'){ spawnLanding(); }
+  else if(L.invade === 'grey'){ spawnGreyFerry(L); }
   levelRadars();
   for(const u of S.units) if(u.side === L.player) techFilter(u, L.id);   // the campaign's unlocks so far (carrier groups are placed apart)
   S.lv.obj = L.win.map(o=>Object.assign({role:'win', state:'open', held:0}, o))
@@ -12131,6 +12256,21 @@ function stepObjectives(dtMin){
       // a unit has lost a fraction of its HP: threshold 0.8 means 80% damage; a dead unit counts as fully damaged
       const u = S.units.find(x=>x.lvTag === o.tag);
       if(u){ o.pct = !u.alive ? 1 : (u.hp > 0 ? (u.hits || 0) / u.hp : 0); if(o.pct >= o.threshold) o.state = 'met'; }
+    } else if(o.type === 'landTroops'){
+      // the named side has put n troops ashore. S.ashore[side] is the universal counter: the PLA
+      // landing (spawnLanding) writes to it alongside S.land.ashore, and the Ka-29 ferry (stepGreyFerry)
+      // writes to it for Grey.
+      o.got = (S.ashore && S.ashore[o.side]) || 0;
+      if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
+    } else if(o.type === 'denyTroops'){
+      // the named side's landing force is prevented from meeting its threshold. For a lose condition
+      // from the invading side's view, met means the landing has definitively failed: she is still
+      // short, her lift is no longer coming in, and (with `by`) time has run out.
+      o.got = (S.ashore && S.ashore[o.side]) || 0;
+      const inc = (o.side === 'grey' && S.greyFerry && S.greyFerry.active)
+               || (o.side !== 'grey' && landOn() && landingPending());
+      if(o.got < o.n && !inc) o.state = 'met';
+      else if(o.by != null && S.t >= o.by && o.got < o.n) o.state = 'met';
     }
     // either-or: the main objective or the alternative, whichever is met first
     if(o._altOf && o.state === 'met') o._altOf.state = 'met';
@@ -12868,10 +13008,12 @@ function stepBody(dtMin){
   if(S.grey) stepGreyScaffold();                         // PLACEHOLDER: the Phase 0 three-way skirmish's waves
   if(S.lv) stepLevel(dtMin);                             // a level: its turnarounds, waves, orders and objectives
   stepIceLanes();                                        // the Arctic's lanes: cut fresh behind the icebreakers, dropped and ships pushed out as segments refreeze
+  if(S.greyFerry) stepGreyFerry();                       // Grey's Ka-29 ferry (G11)
   stepMines(dtMin);
   if(!S.tutHold){ stepRedGroup(); stepSweeps(); stepSurface(); }
   if(!S.range) stepGrowlerRotation();
   stepLanding();
+  if(S.lv && landOn()) planWaves();                       // in a level, release each landing wave on its own timer (no war plan drives them here)
   flushNotes();
 
   // Cull any unit that has drifted far off-map (aircraft that exited but weren't cleaned up)

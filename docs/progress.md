@@ -243,6 +243,16 @@
 - **Step 6:** Act II levels R5–R8.
 - **Step 7:** Act II Grey levels G5–G8.
 - **Step 8** (commit `c7b9803`): the three further Natural Earth theatres (`e-pacific`, `c-pacific`, `s-pacific`) and the six Act III levels (B9, B10, R9, R10, G9, G10). t14 passes 241 checks on all 30 levels so far.
+- **Step 10:** the invasion levels (B11, R11, G11).
+  - New objective types: `landTroops` (the named side has put `n` troops ashore by `by`) and `denyTroops` (that side's landing force has failed to meet the threshold — either her lift is gone and she is still short, or `by` has passed).
+  - `S.ashore[side]` is a universal troops-ashore counter: the war's `spawnLanding` writes to it alongside `S.land.ashore`, and the Grey Ka-29 ferry writes to it for Grey.
+  - **B11 Falcon Sweep:** Blue defends. 3 Blue CSGs (b-csg5, b-csg1, b-csg3), Grey arsenal raid, Red invading via `invade:'red'`. Compound-all `lose`: fires only when Red both puts 5,000 ashore AND holds the strait's air over 50% by 6:00. A sunk CSG is an immediate lose on the Liaoning's sister `protect`, same as the war.
+  - **R11 Joint Island Landing:** Red invades. 3 carrier groups + SAGs + Rocket Force salvos + landing force (the war's own, spawned by `spawnLanding`). Win: `landTroops` 5,000 by 6:00. Lose: `denyTroops` 5,000 by 6:00 or the Liaoning sunk. Hands-off plays through the lift and wins at 5:28–5:29 in all three seeds (ashore just over 5,000).
+  - **G11 Take Penghu:** Grey ferries troops. New `spawnGreyFerry(L)` and `stepGreyFerry()`: 10 Ka-29s, 160 troops a wave, every 30 min, 5 waves for 800 total. The ferry closes when the Ka-29s are gone or the waves are done. `GREY_FERRY` holds the constants. Win: 800 ashore on Penghu AND hold the air over Penghu by 4:00.
+  - **Fix to the war's landing timing in a level:** `spawnLanding` sets each landing ship's `u.stage = 'wave'` so a war's `planLift`/`planWaves` can release each group on its own 25-minute clock. In a level `stepPlan` is gated behind `!S.tutHold`, so those releases never ran — the lift sat in port for the whole 6 hours. Added an unconditional `planWaves()` call in `stepBody` when `S.lv && landOn()`, which only releases staged waves (its other `planAi('red')` guard and `S.waveNext` throttle still apply). The baseline golden traces (t07) are unchanged, as the new line is a no-op in the war.
+  - **Tests:** `tests/t36-invasion.mjs` (21 checks, all pass): all three Level 11s build; B11/R11 spawn `S.land`; G11 spawns `S.greyFerry` and 10 Ka-29s; `landTroops`/`denyTroops` fire on the right thresholds; the Grey ferry delivers 160 troops per wave × 5 waves = 800 and stops when the Ka-29s are down; `holdAir` over a subzone responds to additions; B11's compound-all lose is a `_compound` with two subs.
+  - **t14 full run:** 255/255 pass with the three new levels at 360 min. B11 lost at 3:02 (CVN sunk by Grey raid). R11 won at 5:28–5:29. G11 won at 2:15 (ferry delivered the 800). R11 is in the kills-exclusion list in t14, like the other bomber/sub/defence/landing missions: Red is busy landing, not scoring air-to-air kills.
+
 - **Step 9:** the Arctic theatre, pack ice and icebreaker lanes.
   - `tools/theatre.mjs` adds the arctic theatre, with longitudes written unwrapped past 180 (Nome at 194.6, Provideniya Bay at 186.8). The existing shift loop in `build()` picks up Natural Earth's two antimeridian halves without any extra plumbing. `thPt` in the game unwraps negative longitudes for theatres whose `lon0 > 0`.
   - Ice is hand-authored in `THEATRES.arctic.ice` as a single closed ring at about 67.4–69.4°N (open water lies both south of it, for Red and Blue's ships, and north of it, where the Grey Team falls back on the pack). Natural Earth has no sea-ice layer and NSIDC isn't on the proxy allowlist, so the ice is a constructed placeholder — the outline's cited source puts late-July ice north of 70°N around Alaska, and the box tops out at 70°, so the plan's 67° edge is what puts ice on the map.
@@ -254,7 +264,6 @@
   - Tests: `tests/t35-ice.mjs` (26 checks, all pass): polygon load, antimeridian, surface ship blocked at the ice edge, icebreaker slows and cuts lanes, DDG follows a lane, lane expires and pushes ship out, surface sonar misses the sub, sub sonar holds her, firing reveals her, `draw()` runs clean. `t13` still passes 102/102; `t14` still passes 241/241; `t04` 150-min soaks pass.
 
 ## Next
-- **Phase 5 Step 10:** the invasion levels (B11, R11, G11).
 - **Phase 5 Step 11:** the final battle on the Arctic theatre (B12, R12, G12).
 - **Phase 5 Step 12:** full test suite and Gate 5.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
@@ -315,3 +324,4 @@
 - Ice is kept out of `LAND()` on purpose: it only blocks surface ships, never submarines or routing or coastline ownership. New code that reaches for ice does it through `onIce` / `onIcePoly` / `inLane`, not through `LAND()`.
 - Ship ice-block uses a centre-point test in `moveTo`, not the hull-room tests in `seaSlot`/`seaRoom`: a 2*LANE_R (8 nm) lane is too narrow for a destroyer's 12 nm hull to pass a hull-room test, so the escort would never follow the icebreaker.
 - A sub's `subFired` timestamp uses `!= null`, not `&&`: at level start `S.t === 0`, so `u.subFired = 0` is falsy and would mask the reveal window.
+- In a level, the war's `stepPlan` is gated out by `S.tutHold`, so its `planWaves`/`planLift` never run. Without a separate call, each landing group sits in port its whole battle (`u.stage = 'wave'`, `u.inPort`, `u.wp = null`). `stepBody` makes one unconditional `planWaves()` call when `S.lv && landOn()`; the other guards in `planWaves` keep it a no-op in the war, so the baseline golden traces stay byte-identical.
