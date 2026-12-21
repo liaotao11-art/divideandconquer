@@ -40,6 +40,12 @@ export const THEATRES = {
   // the Horn of Africa and the Red Sea: Djibouti, Bab-el-Mandeb
   horn:     { name: 'Horn of Africa', lon: [41, 52], lat: [9, 17], x0: 9000, y0: -1500, margin: [4, 2],
               tag: (lon, lat) => lon < 44 ? 'dj' : lat < 12 ? 'so' : 'ye' },  // Djibouti west of 44°E; Somalia south of 12°N; Yemen north
+  // Panama and the Caribbean: the canal, both locks
+  panama:   { name: 'Panama and the Caribbean', lon: [-83, -72], lat: [6, 14], x0: 11000, y0: 1500, margin: [4, 2],
+              tag: (lon, lat) => lon > -78 ? 'co' : lat > 10 ? 'cr' : 'pa' },  // Colombia east of 78°W; Costa Rica north of 10°N; Panama otherwise
+  // the Southern Ocean: south of Australia
+  'socean': { name: 'Southern Ocean', lon: [110, 121], lat: [-50, -40], x0: 11000, y0: -1500, margin: [4, 2],
+              tag: () => 'au' },                                                // open ocean, nearest sovereign is Australia
 };
 const TOL = 0.4;           // nm: the simplified coast stays within this of the real one
 const MIN_AREA = 0.15;     // square nm: smaller rocks are left out

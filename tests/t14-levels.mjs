@@ -518,13 +518,17 @@ const RUNS = [['B1', 'hands-off'], ['B1', 'scripted'], ['R1', 'hands-off'], ['R1
               ['R5', 'hands-off'],
               ['R6', 'hands-off'],
               ['R7', 'hands-off'],
-              ['R8', 'hands-off']];
+              ['R8', 'hands-off'],
+              ['G5', 'hands-off'],
+              ['G6', 'hands-off'],
+              ['G7', 'hands-off'],
+              ['G8', 'hands-off']];
 for (const [id, mode] of RUNS) {
   const res = [], bad = [], errs = [], clocks = [], types = new Set(); let maxTurn = 0, mineShot = true; const tally = [];
   for (const seed of [1, 2, 3]) {
     const { page, errors } = await openGame(browser, { seed });
     await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-    const tCap = /^(B[5678]|R[5678]|R4)$/.test(id) ? 300 : 200;
+    const tCap = /^(B[5678]|R[5678]|G[5678]|R4)$/.test(id) ? 300 : 200;
     for (let m = 0; m < tCap; m += 5) {
       if (mode !== 'hands-off') await page.evaluate(`(${PLAYER})()`);
       // Blue 2's package choice: the scripted player picks one; 'default' leaves it to the first
@@ -554,7 +558,7 @@ for (const [id, mode] of RUNS) {
     const want = mode === 'pick F-35A' ? 'F35' : mode === 'hands-off' ? null : 'F22';
     if (want) T.ok(types.size === 1 && types.has(want), `B2 ${mode}: the waves bring ${want === 'F35' ? 'F-35As' : 'F-22As'}`, [...types]);
   }
-  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3' && id !== 'B4' && id !== 'B5' && id !== 'B7' && id !== 'B8' && id !== 'R5' && id !== 'R6' && id !== 'R7' && id !== 'R8') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4/B7/R5-R8 are bomber/sub/defence missions — fighter kills may be zero
+  if (id !== 'B2' && id !== 'R2' && id !== 'R4' && id !== 'B3' && id !== 'R3' && id !== 'B4' && id !== 'B5' && id !== 'B7' && id !== 'B8' && id !== 'R5' && id !== 'R6' && id !== 'R7' && id !== 'R8' && id !== 'G5' && id !== 'G6' && id !== 'G7' && id !== 'G8') T.ok(mineShot, `${id} ${mode}: the player's side scores kills in every run (kills: ${tally.join('; ')})`);   // R2's goal is high-value targets; R4/B7/R5-R8/G5-G8 are bomber/sub/defence missions — fighter kills may be zero
   T.ok(!bad.length, `${id} ${mode}: no ship on land, nothing outside the box but jets leaving over their home edge`, bad.slice(0, 5));
   if (id === 'R1') T.ok(maxTurn > 0, `R1 ${mode}: Red's jets go home to Hainan to turn round`, { maxTurn });
   T.ok(!errs.length, `${id} ${mode}: no page or step errors`, errs.slice(0, 3));
