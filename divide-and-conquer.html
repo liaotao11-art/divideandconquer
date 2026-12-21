@@ -10403,6 +10403,104 @@ const LEVELS = {
     bonus:[{type:'sinkEach', side:'grey', sides:['blue', 'red'], what:'a submarine from each side'}],
     lose:[{type:'protect', tag:'k278', what:'the Komsomolets'}],
     unlocks:['K278', 'ANCHAR', 'KA29', 'YJ18', 'HHQ16', 'HHQ10']},
+  // ---- Act II Blue levels (Phase 5)
+  B5:{id:'B5', name:'Long Reach', player:'blue', act:2, theatre:'coral', sides:['blue', 'red', 'grey'],
+    region:'Australia and the Coral Sea',
+    brief:'An E-3 and two KC-135s are flying out of Darwin with four F-15EXs. At 0:30, two B-1Bs armed with LRASM take off for a Red surface group — a Type 055, two Type 052Ds and a Type 054A — heading south through the Timor Sea towards Darwin. At 1:30, two more B-1Bs follow. At 2:00, an unknown A380 carrier launches F-20s and X-47Bs at your bombers. Sink the 055 and two of its escorts before they reach cruise-missile range of Darwin, then bring both B-1Bs home.',
+    points:{darwin:thPt('coral', 130.85, -12.45), awacs:thPt('coral', 129.5, -12.0), tank:thPt('coral', 130.0, -12.2), cap:thPt('coral', 129.8, -12.0),
+            red055:thPt('coral', 126.0, -9.5), redsag:thPt('coral', 126.3, -9.7), reddest:thPt('coral', 130.5, -12.0),
+            a380:thPt('coral', 134.0, -10.0)},
+    fields:{blue:[{name:'Darwin, NT', x:thPt('coral', 130.85, -12.45)[0], y:thPt('coral', 130.85, -12.45)[1]}]},
+    zones:{darwin:{x0:thPt('coral', 130.0, -12.8)[0], y0:thPt('coral', 130.0, -12.8)[1], x1:thPt('coral', 131.5, -12.0)[0], y1:thPt('coral', 131.5, -12.0)[1], name:'Darwin'},
+           cmlr:{x0:thPt('coral', 128.5, -13.5)[0], y0:thPt('coral', 128.5, -13.5)[1], x1:thPt('coral', 132.5, -11.0)[0], y1:thPt('coral', 132.5, -11.0)[1], name:'cruise-missile range of Darwin'}},
+    start:{blue:[{group:'b-kadena', take:{AWACS:1}, at:'awacs', tag:'e3', order:{kind:'orbit', at:'awacs'}},
+                 {group:'b-alaska', take:{TKR:2}, at:'tank', order:{kind:'orbit', at:'tank'}},
+                 {group:'b-kadena', take:{F15EX:4}, at:'cap', order:{kind:'cap', at:'awacs'}},
+                 {take:{SITE_A:1}, at:'darwin', tag:'runway', label:'Darwin runway'}],
+           red:[{group:'r-sag1', take:{T55:1}, at:'red055', tag:'sag', sail:'reddest', label:'Type 055 Nanchang'},
+                {group:'r-sag1', take:{T52:2}, at:'redsag', tag:'sag', sail:'reddest', label:'Type 052D escorts'},
+                {group:'r-sag1', take:{T54A:1}, at:'redsag', tag:'sag', sail:'reddest', label:'Type 054A frigate'}]},
+    waves:{blue:[{at:30, units:{B1B:2}, from:'darwin', tag:'b1b', opts:{load:'LRASM'}, label:'B-1B first pair'},
+                 {at:90, units:{B1B:2}, from:'darwin', tag:'b1b', opts:{load:'LRASM'}, label:'B-1B second pair'}],
+           grey:[{at:120, units:{A380:1, F20:4, X47B:4}, to:'east', tag:'a380', order:{at:'awacs'}, label:'Grey A380 raid'}]},
+    home:{blue:'field', red:'west', grey:'east'}, ai:{grey:'raider'},
+    win:[{type:'sinkN', tag:'sag', n:3, by:240, what:'the 055 and 2 escorts'}],
+    triggers:[{obj:0, add:[{type:'reach', tag:'b1b', zone:'darwin', by:300, what:'bring both B-1Bs home'}]}],
+    lose:[{type:'destroyTarget', tag:'runway', n:1, what:'Darwin\u2019s runway'}],
+    unlocks:['B1B', 'LRASM', 'JASSM', 'F15EX']},
+  B6:{id:'B6', name:'Northern Watch', player:'blue', act:2, theatre:'s-japan', sides:['blue', 'red', 'grey'],
+    region:'Southern Japan',
+    brief:'The Izumo and Kaga are in the Osumi Strait south of Kyushu, with twenty F-35Bs, four Aegis destroyers and two E-767s overhead. F-15Js from Kyushu arrive every forty minutes. The Liaoning carrier group is heading for the Strait from the west. A Grey CL-1201 is shadowing from the Pacific side, ready to strike whoever is losing. Sink the Liaoning or three of its escorts by 4:00. Keep the CL-1201 tracked for thirty minutes for the bonus. If both Izumo-class carriers are out of action, the level is lost.',
+    points:{izumo:[720, -240], kaga:[700, -250], esc:[710, -260], e767:[680, -340], cap:[690, -270],
+            liaoning:[340, -310], redsag:[360, -320], redcap:[370, -300],
+            cl1201:[800, -180]},
+    fields:{blue:[{name:'Nyutabaru, Kyushu', x:720, y:-380}]},
+    zones:{osumi:{x0:660, y0:-280, x1:780, y1:-190, name:'the Osumi Strait'}},
+    start:{blue:[{take:{IZUMO:1}, at:'izumo', tag:'izumo', label:'JS Izumo'},
+                 {take:{IZUMO:1}, at:'kaga', tag:'izumo', label:'JS Kaga'},
+                 {group:'b-japan', take:{DDGJ:4}, at:'esc', label:'Aegis destroyer escort'},
+                 {group:'b-japan', take:{E767:2}, at:'e767', order:{kind:'orbit', at:'e767'}, label:'E-767 AEW'},
+                 {group:'b-japan', take:{F35B:20}, at:'izumo', order:{kind:'cap', zone:'osumi'}, label:'F-35B wing'}],
+           red:[{take:{CV:1, T55:1, T52:2, T54A:1}, at:'liaoning', tag:'liaoning', form:'csg', cs:'Liaoning', nm:'the Liaoning'},
+                {group:'r-shandong', take:{J15:16}, at:'liaoning', deck:1, order:{kind:'sweep', zone:'osumi'}},
+                {group:'r-plaaf', take:{FLK:8}, at:'redcap', order:{kind:'cap', at:'liaoning'}, label:'J-16 escort'}],
+           grey:[{group:'g-cl1201-2', take:{CL1201:1}, at:'cl1201', tag:'cl1201', order:{kind:'orbit', at:'cl1201'}}]},
+    waves:{blue:[{at:40, every:40, count:4, units:{F15J:6}, from:'north', order:{kind:'cap', zone:'osumi'}, label:'F-15J reinforcements'}]},
+    home:{blue:'field', red:'west', grey:'east'}, ai:{red:'raider', grey:'raider'},
+    win:[{type:'sinkN', tag:'liaoning', n:1, by:240, what:'the Liaoning', or:{type:'sinkN', tag:'liaoning', n:3, by:240, what:'3 of the Liaoning\u2019s escorts'}}],
+    bonus:[{type:'loseNone', side:'grey', what:'the CL-1201 stays airborne'}],
+    lose:[{type:'sinkN', tag:'izumo', n:2, what:'both Izumo-class carriers'}],
+    unlocks:['F15J', 'F35B', 'IZUMO', 'DDGJ', 'E767']},
+  B7:{id:'B7', name:'Two Carriers, One Torpedo', player:'blue', act:2, theatre:'indian', sides:['blue', 'red', 'grey'],
+    region:'Indian Ocean',
+    brief:'Two Virginia-class submarines, a Burke destroyer with two MH-60Rs and four P-8As from Diego Garcia against two enemy carrier groups passing through the Indian Ocean. Red has the Shandong heading for Djibouti with KQ-200 sub-hunters. The Grey Team has a full Ulyanovsk strike group. The two are fighting each other, too. Sink either carrier by 4:00. Sink both for the bonus. Lose both submarines and the level is lost.',
+    points:{ssn1:thPt('indian', 73.0, -6.0), ssn2:thPt('indian', 74.0, -5.5), ddg:thPt('indian', 72.0, -7.0), p8:thPt('indian', 72.5, -7.3),
+            shandong:thPt('indian', 76.0, -3.0), redesc:thPt('indian', 75.5, -3.3), kq:thPt('indian', 75.0, -4.0),
+            uly:thPt('indian', 70.5, -4.0), greyesc:thPt('indian', 70.0, -4.3)},
+    zones:{},
+    start:{blue:[{group:'b-csg5', take:{SSN:1}, at:'ssn1', tag:'ssn', label:'Virginia SSN 1'},
+                 {group:'b-csg1', take:{SSN:1}, at:'ssn2', tag:'ssn', label:'Virginia SSN 2'},
+                 {group:'b-csg5', take:{DDG:1, MH60R:2}, at:'ddg', label:'Burke with MH-60Rs'},
+                 {group:'b-kadena', take:{P8A:4}, at:'p8', order:{kind:'orbit', at:'ssn1'}, label:'P-8A patrol'}],
+           red:[{take:{CV:1, T55:1, T52:2, T54A:1}, at:'shandong', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'redcv'},
+                {group:'r-shandong', take:{J15:16}, at:'shandong', deck:1, order:{kind:'sweep', at:'uly'}},
+                {group:'r-plaaf', take:{KQ200:2}, at:'kq', order:{kind:'orbit', at:'shandong'}, label:'KQ-200 sub-hunters'}],
+           grey:[{group:'g-uly1', take:{ULY:1}, at:'uly', tag:'greycv', label:'the Ulyanovsk'},
+                 {group:'g-uly1', take:{AS01:2}, at:'greyesc', tag:'greycv', label:'Arsenal ship escorts'},
+                 {group:'g-uly1', take:{ANCHAR:2}, at:'greyesc', label:'Anchar submarines'},
+                 {group:'g-uly1', take:{MIG144:8, YAK141:6}, at:'uly', order:{kind:'sweep', at:'shandong'}, label:'Grey air wing'}]},
+    home:{blue:'south', red:'east', grey:'west'}, ai:{red:'raider', grey:'raider'},
+    win:[{type:'sinkN', tag:'redcv', n:1, by:240, what:'the Shandong', or:{type:'sinkN', tag:'greycv', n:1, by:240, what:'the Ulyanovsk'}}],
+    bonus:[{type:'_compound', all:[{type:'sinkN', tag:'redcv', n:1, what:'the Shandong'}, {type:'sinkN', tag:'greycv', n:1, what:'the Ulyanovsk'}], what:'both carriers sunk'}],
+    lose:[{type:'sinkN', tag:'ssn', n:2, what:'both submarines lost'}],
+    unlocks:['SSN', 'MK48', 'TLAM', 'P8A', 'MH60R', 'PK_MK54']},
+  B8:{id:'B8', name:'Shield', player:'blue', act:2, theatre:'philsea', sides:['blue', 'red', 'grey'],
+    region:'Philippine Sea and Guam',
+    brief:'Carrier Strike Group 1 with twelve Super Hornets, four F-35Cs and an E-2D is in the Philippine Sea east of Guam. Andersen\u2019s twenty-four F-22As hold the air. A Burke with SM-3 arrives every hour. Red fires DF-26B salvos every forty minutes and has a Type 093 lurking. The Grey Team has two arsenal ships, aimed by Yak-44Es, firing on you both. From 2:00 to 3:00, Red holds fire and hunts the arsenal ships alongside you. Keep the carrier and Andersen\u2019s runway alive for four hours.',
+    points:{cv:[5233, 1740], andersen:[5344, 1824], cap:[5262, 1770], e2d:[5280, 1780],
+            as1:[5524, 1920], as2:[5540, 1890], yak:[5510, 1860],
+            t093:[5160, 1800]},
+    fields:{blue:[{name:'Andersen AFB, Guam', x:5344, y:1824}]},
+    zones:{guam:{x0:5300, y0:1800, x1:5380, y1:1860, name:'Guam'}},
+    truces:[{a:'blue', b:'red', from:120, until:180}],
+    start:{blue:[{group:'b-csg1', take:{CVN:1, CG:1, DDG:2}, at:'cv', form:'csg'},
+                 {group:'b-csg1', take:{F18:12}, at:'cv', deck:1, order:{kind:'cap', zone:'guam'}},
+                 {group:'b-csg1', take:{F35C:4}, at:'cv', deck:1, order:{kind:'cap', zone:'guam'}},
+                 {group:'b-csg1', take:{E2D:1}, at:'e2d', order:{kind:'orbit', at:'e2d'}},
+                 {group:'b-kadena', take:{F22:20}, at:'andersen', order:{kind:'cap', zone:'guam'}, label:'Andersen F-22As'},
+                 {take:{SITE_A:1}, at:'andersen', tag:'andersen', label:'Andersen AFB runway'}],
+           red:[{group:'r-subs', take:{T093:1}, at:'t093', label:'Type 093 submarine'}],
+           grey:[{group:'g-habakkuk', take:{AS01:1}, at:'as1', tag:'arsl', label:'Arsenal ship 1'},
+                 {group:'g-habakkuk', take:{AS01:1}, at:'as2', tag:'arsl', label:'Arsenal ship 2'},
+                 {group:'g-uly1', take:{YAK44:2}, at:'yak', order:{kind:'orbit', at:'as1'}, label:'Yak-44E spotters'}]},
+    waves:{red:[{kind:'salvo', missile:'DF26', n:4, at:40, every:40, count:5}],
+           blue:[{at:60, every:60, count:3, units:{DDG:1}, from:'east', opts:{sm3:1}, label:'SM-3 destroyer'}]},
+    home:{blue:'field', red:'west', grey:'east'}, ai:{red:'raider', grey:'raider'},
+    win:[{type:'protectUntil', tags:['cv', 'andersen'], until:240, what:'the carrier and Andersen'}],
+    bonus:[{type:'sinkN', tag:'arsl', n:1, after:120, before:180, what:'an arsenal ship during the truce'}],
+    lose:[{type:'protect', tag:'cv', what:'the carrier'},
+          {type:'destroyTarget', tag:'andersen', n:1, what:'Andersen\u2019s runway'}],
+    unlocks:['SM6', 'PK_SM3']},
 };
 function lvDef(){ return S && S.lv ? LEVELS[S.lv.id] : null; }
 // a unit into a level: as addUnit makes it, less what the war sets on some types (Taiwan's jets start out on their way to
@@ -10423,7 +10521,7 @@ function levelAdd(ty, x, y, o){
 }
 function lvPoint(L, p){ return Array.isArray(p) ? p : L.points[p] || (L.zones[p] ? zoneMid(L.zones[p]) : null); }
 function zoneMid(z){ return [(z.x0 + z.x1)/2, (z.y0 + z.y1)/2]; }
-function lvInZone(u, z){ return u.x >= z.x0 && u.x <= z.x1 && u.y >= z.y0 && u.y <= z.y1; }
+function lvInZone(u, z){ return u.x >= Math.min(z.x0, z.x1) && u.x <= Math.max(z.x0, z.x1) && u.y >= Math.min(z.y0, z.y1) && u.y <= Math.max(z.y0, z.y1); }
 // a level's forces, checked against the groups they come from: a list of what is wrong, empty if nothing
 function levelRadars(){
   const bats = S.units.filter(u=>u.alive && u.T.sam && !u.T.ship);
@@ -10470,6 +10568,7 @@ function levelStart(id){
   S.cmd = null; S.fakes = []; S.tankers = []; S.aewNext = 0; S.aswNext = 0; S.grey = null; S.hulks = [];
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
+  S.truces = L.truces ? L.truces.map(t=>Object.assign({}, t)) : [];
   S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}, kc:{}};
   S.vmap = new Map();                                          // every unit's lasting identity this level, for veteran kill credit
   S.lv.waves = wavePlan(L);
@@ -11235,7 +11334,11 @@ function stepWaves(L, V){
     if(wv.state === 'arrived' || wv.state === 'lost') continue;
     if(wv.state === 'due' && S.t >= wv.due - WAVE_WARN) wv.state = 'warned';
     if(S.t < wv.due || held[wv.side]) continue;
-    if(wv.kind === 'salvo'){ fireSalvo(wv, L); wv.state = 'arrived'; wv.at = S.t; continue; }
+    if(wv.kind === 'salvo'){
+      const enemy = wv.side === 'blue' ? 'red' : wv.side === 'red' ? 'blue' : 'blue';
+      if(!hostile(wv.side, enemy)){ wv.due = S.t + 1; continue; }   // truce: delay until it ends
+      fireSalvo(wv, L); wv.state = 'arrived'; wv.at = S.t; continue;
+    }
     const pkg = wavePkg(wv), mine = wv.side === S.cfg.side;
     let air = 0, ship = 0; for(const t in pkg){ if(TYPE[t].ship || TYPE[t].sub) ship += pkg[t]; else air += pkg[t]; }
     const room = capRoom(wv.side);
@@ -11485,9 +11588,9 @@ function stepObjectives(dtMin){
       o.got = us.filter(x=>!x.alive).length; o.of = us.length;
       if(o.got >= o.n) o.state = 'met'; else if(o.by != null && S.t >= o.by) o.state = 'failed';
     } else if(o.type === 'damage'){
-      // a unit has lost a fraction of its HP: threshold 0.8 means 80% damage
+      // a unit has lost a fraction of its HP: threshold 0.8 means 80% damage; a dead unit counts as fully damaged
       const u = S.units.find(x=>x.lvTag === o.tag);
-      if(u){ o.pct = u.hp > 0 ? (u.hits || 0) / u.hp : 0; if(o.pct >= o.threshold) o.state = 'met'; }
+      if(u){ o.pct = !u.alive ? 1 : (u.hp > 0 ? (u.hits || 0) / u.hp : 0); if(o.pct >= o.threshold) o.state = 'met'; }
     }
     // either-or: the main objective or the alternative, whichever is met first
     if(o._altOf && o.state === 'met') o._altOf.state = 'met';
@@ -11995,7 +12098,7 @@ function stepBody(dtMin){
   S.t += dtMin;
   if(S.t - (S.pruned||0) > 5){                  // a long war leaves a lot of wreckage in the list
     S.pruned = S.t;
-    S.units = S.units.filter(u=>u.alive || u.side!=='red');
+    S.units = S.units.filter(u=>u.alive || u.side!=='red' || u.lvTag);
   }
   buildCaches();
 
