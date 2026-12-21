@@ -22222,7 +22222,15 @@ const ROLE_WORDS = {cap:'Over her own group', scout:'Tracking a Blue carrier', s
 function inspName(u){
   if(unknownContact(u)) return 'Unknown contact';
   if(u.T.sub) return u.nm || u.cs;
-  if(u.T.ship) return upFirst(shipName(u).replace(/^the /, ''));
+  if(u.T.ship){
+    const base = upFirst(shipName(u).replace(/^the /, ''));
+    // In a level, a carrier the player owns names her strike group in the parentheses instead of her hull number,
+    // so the full group name reads on the intel card (e.g. "George Washington (Carrier Strike Group 5)").
+    if(u.T.carrier && S && S.lv && u.lvGrp && S.lv.grp[u.lvGrp] && S.lv.grp[u.lvGrp].label){
+      return base.replace(/\s*\([^)]*\)\s*$/, '') + ' (' + S.lv.grp[u.lvGrp].label + ')';
+    }
+    return base;
+  }
   if(u.T.hva) return u.cs || u.T.n;
   if(u.side === 'red') return u.T.n + (u.bort ? ' '+bortTxt(u) : '');
   if(u.T.sam) return groundShort(u).replace(/^the /, '').replace(/^./, c=>c.toUpperCase());
@@ -22238,6 +22246,8 @@ function inspUnit(u){
   if(u.T.roc) return 'island air force';
   if(u.T.rocn) return 'the island\'s navy';
   if(u.lg != null && S.land && S.land.groups[u.lg]) return S.land.groups[u.lg].nm+' landing group';
+  // In a level, an escort or a submarine names the full strike group it sails with.
+  if((u.T.ship || u.T.sub) && !u.T.carrier && S && S.lv && u.lvGrp && S.lv.grp[u.lvGrp] && S.lv.grp[u.lvGrp].label) return S.lv.grp[u.lvGrp].label;
   if(u.T.ship && u.cvi != null && !u.T.carrier){ const cv = carriersOf(u.side)[u.cvi]; if(cv) return nameOf(cv).replace(/^the /, '')+'\'s group'; }
   return '';
 }
