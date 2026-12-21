@@ -263,9 +263,21 @@
   - `drawIce` draws a translucent white overlay with lanes cut clear, in world coordinates, called from `drawBackground`.
   - Tests: `tests/t35-ice.mjs` (26 checks, all pass): polygon load, antimeridian, surface ship blocked at the ice edge, icebreaker slows and cuts lanes, DDG follows a lane, lane expires and pushes ship out, surface sonar misses the sub, sub sonar holds her, firing reveals her, `draw()` runs clean. `t13` still passes 102/102; `t14` still passes 241/241; `t04` 150-min soaks pass.
 
+- **Step 11:** the final battle on the Arctic theatre (B12, R12, G12).
+  - New objective type `eliminate`: the named side has lost all its command assets (any unit with `cmdAsset: 1`), and either its 20-minute last-stand clock has run out or no combat units and no pending waves remain. A 10-minute hardCap backstop (`L.hardCap`) ranks sides by kill count and eliminates second/third place, so hands-off sims always end even when no side cracks another's command line within the window.
+  - `cmdAsset` flag added in `levelPlace` (both CSG and non-CSG spawn forms): CVNs are tagged in L12s, plus airfields (Nome, Kotzebue, Anadyr, Provideniya Bay) and Grey heavies (Habakkuk, Ulyanovsks, CL-1201). R12 also adds a Rocket Force HQ unit so Red has 6 command assets like Blue.
+  - Global wave cutoff at 8:00 (`L.waveCutoff`): any wave not yet arrived is marked lost, so reinforcements don't run forever.
+  - `planWaves()` in `stepBody` (already added in Step 10) runs for L12s so landing-ship waves actually release.
+  - **B12 Falcon's Dawn:** Blue defends from the Bering with four CSGs (b-csg5, b-csg1, b-csg3, b-csg9), Nome, Kotzebue and the Alaska reserve against Red from Anadyr/Provideniya Bay and a Grey arsenal strike group under the pack. Blue CSGs are in safe Bering centers with ±30 nm of open water.
+  - **R12 Great Awakening:** Red invades with 3 carrier groups (Shandong, Fujian, Liaoning), the Rocket Force HQ at Anadyr, and the two Russian airfields. Blue holds the Alaska side.
+  - **G12 Rime of Habakkuk:** Grey falls back under the pack with Habakkuk, two Ulyanovsks and a CL-1201; Blue pushes north from Nome, Red from Anadyr.
+  - **Russian icebreaker fix:** `from:'west'` put the Arktikas on Siberia's east coast (land) at spawn. Changed to `from:'north'`, which spawns them at (cx, BY0+6) inside the pack ice; their `T.ice` lets them move at `iceSpd` from there.
+  - Tests: `tests/t37-eliminate.mjs` (22 checks, all pass): cmdAsset counts per side, last-stand clock fires on 20-min and on all-units-gone, wave cutoff marks pending waves lost, hardCap ends the sim by kill-ranking, hands-off all three L12s play to a finish.
+  - **t14 full run:** 268/268 pass. B12 hands-off: Blue wins at 10:00 by kill-lead. R12 and G12 hands-off: lose at 10:00 by kill-lead (Blue leads). All three L12s now have no ship-on-land violations.
+
 ## Next
-- **Phase 5 Step 11:** the final battle on the Arctic theatre (B12, R12, G12).
-- **Phase 5 Step 12:** full test suite and Gate 5.
+- **Phase 5 Step 12:** full test suite + Gate 5.
+- Intel card text display fix (user-requested): show full names instead of truncated text (e.g. "George Washington (Carrier Strike Group 5)").
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
