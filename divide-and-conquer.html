@@ -8421,6 +8421,15 @@ function asbmOrder(t){
   sayMine(n+' '+K.name+'s at '+shipName(t)+': down in about '+Math.round(sv.t1 - S.t)+' min.', 'mine');
 }
 function stepAsbm(){
+  // in-flight missiles: process in every mode (levels included), so launched salvos reach their targets
+  for(const sv of (S.asbm||[])){
+    if(sv.done) continue;
+    if(!sv.midDone && sv.k !== 'YJ21' && S.t >= sv.t0 + (sv.t1 - sv.t0)*BMD.at){ sv.midDone = 1; engageMid(sv); }
+    if(!sv.engaged && S.t >= sv.t1 - 0.4){ sv.engaged = 1; engageAsbm(sv); }
+    if(S.t >= sv.t1){ sv.done = 1; impactAsbm(sv); }
+  }
+  if(S.asbm && S.asbm.length) S.asbm = S.asbm.filter(sv=>!sv.done || S.t - sv.t1 < 3);
+  if(S.flashes && S.flashes.length) S.flashes = S.flashes.filter(f=>S.t - f.t0 < 0.4);
   if(!S.cfg.csg) return;
   updateFix();
   const cv = carrierOf('blue'), rf = planK('red', 'rf', 'carrier');
@@ -8435,14 +8444,6 @@ function stepAsbm(){
     }
   }
   if(!S.tutHold) stepYJ21();
-  for(const sv of (S.asbm||[])){
-    if(sv.done) continue;
-    if(!sv.midDone && sv.k !== 'YJ21' && S.t >= sv.t0 + (sv.t1 - sv.t0)*BMD.at){ sv.midDone = 1; engageMid(sv); }
-    if(!sv.engaged && S.t >= sv.t1 - 0.4){ sv.engaged = 1; engageAsbm(sv); }
-    if(S.t >= sv.t1){ sv.done = 1; impactAsbm(sv); }
-  }
-  if(S.asbm && S.asbm.length) S.asbm = S.asbm.filter(sv=>!sv.done || S.t - sv.t1 < 3);
-  if(S.flashes && S.flashes.length) S.flashes = S.flashes.filter(f=>S.t - f.t0 < 0.4);
 }
 // ---- the Rocket Force with no carrier to shoot at, or none it can find. Under Bravo it is turned on the
 // island's fixed and semi-fixed radars and batteries, the Patriots and Tien Kung IIIs the drones did not
@@ -11154,9 +11155,18 @@ function wavePlan(L){
     const ai = side !== L.player, f = ai ? D.size : 1, fq = ai ? D.freq : 1;
     // more frequent waves over the same span of the level: the interval shortened, and as many more waves as fit in it
     const every = (w.every || 0)/fq, count = w.every ? Math.max(1, Math.round((w.count || 1)*fq)) : (w.count || 1);
-    for(let n=0;n<count;n++) out.push({k:side+i+'-'+n, side, n:n + 1, due:Math.round((w.at + n*every)*100)/100,
-      units:w.units ? waveScale(w.units, f) : null, choose:w.choose ? techChoose(w.choose, ai ? null : L.id).map(c=>waveScale(c, f)) : null, pick:null,
-      to:w.to || w.from, order:w.order || null, tag:w.tag || null, opts:w.opts || null, state:'due'});
+    for(let n=0;n<count;n++){
+      const entry = {k:side+i+'-'+n, side, n:n + 1, due:Math.round((w.at + n*every)*100)/100, state:'due'};
+      if(w.kind === 'salvo'){
+        entry.kind = 'salvo'; entry.missile = w.missile; entry.salvoN = w.n || 4; entry.target = w.target || null;
+      } else {
+        entry.units = w.units ? waveScale(w.units, f) : null;
+        entry.choose = w.choose ? techChoose(w.choose, ai ? null : L.id).map(c=>waveScale(c, f)) : null;
+        entry.pick = null; entry.to = w.to || w.from; entry.order = w.order || null;
+        entry.tag = w.tag || null; entry.opts = w.opts || null;
+      }
+      out.push(entry);
+    }
   });
   return out.sort((a, b)=>a.due - b.due);
 }
@@ -11197,12 +11207,35 @@ function waveWhere(L, wv){
   const b = B[0], named = b.kind === wv.to || b.name === wv.to;
   return {x:b.x, y:b.y, base:b, words:'at '+b.name, diverted:!named};
 }
+// a salvo wave: set the missile stock and fire at the best target the Rocket Force can find
+function fireSalvo(wv, L){
+  const isDF26 = /DF.?26/i.test(wv.missile), K = isDF26 ? DF26 : ASBM, n = wv.salvoN || K.salvo;
+  if(isDF26){ S.df26Left = Math.max(S.df26Left, n); S.df26Next = 0; } else { S.asbmLeft = Math.max(S.asbmLeft, n); S.asbmNext = 0; }
+  const enemy = wv.side === 'blue' ? 'red' : wv.side === 'red' ? 'blue' : 'blue';
+  let tx, ty, what;
+  if(wv.target && Array.isArray(wv.target)){ tx = wv.target[0]; ty = wv.target[1]; what = 'coordinates'; }
+  else if(wv.target === 'land'){
+    const t = S.units.filter(u=>u.alive && u.side === enemy && u.T.sam && !u.T.ship && (u.hits||0) < 2).sort((a,b)=>(b.mag||0) - (a.mag||0))[0];
+    if(t){ tx = t.x; ty = t.y; what = 'air defences'; } else { tx = (BX0+BX1)/2; ty = (BY0+BY1)/2; what = 'the area'; }
+  } else {
+    const cv = carriersOf(enemy).filter(c=>c.alive)[0];
+    if(cv){ tx = cv.x; ty = cv.y; what = cv.nm || 'a carrier'; }
+    else { const sh = S.units.filter(u=>u.alive && u.side === enemy && u.T.ship).sort((a,b)=>(b.T.hp||0) - (a.T.hp||0))[0];
+      if(sh){ tx = sh.x; ty = sh.y; what = sh.T.n; }
+      else { tx = (BX0+BX1)/2; ty = (BY0+BY1)/2; what = 'the area'; } }
+  }
+  const sv = asbmLaunch(tx, ty, n, isDF26 ? 'DF26' : null);
+  const side = wv.side.charAt(0).toUpperCase() + wv.side.slice(1);
+  say(side+' '+K.name+' launch: '+n+' at '+what+', impact in about '+Math.round(sv.t1 - S.t)+' min.', hostile(wv.side, S.cfg.side) ? 'bad' : 'good', 'hi');
+  return sv;
+}
 function stepWaves(L, V){
   const held = {};                                                         // a side with a wave queued keeps the rest in order behind it
   for(const wv of V.waves){
     if(wv.state === 'arrived' || wv.state === 'lost') continue;
     if(wv.state === 'due' && S.t >= wv.due - WAVE_WARN) wv.state = 'warned';
     if(S.t < wv.due || held[wv.side]) continue;
+    if(wv.kind === 'salvo'){ fireSalvo(wv, L); wv.state = 'arrived'; wv.at = S.t; continue; }
     const pkg = wavePkg(wv), mine = wv.side === S.cfg.side;
     let air = 0, ship = 0; for(const t in pkg){ if(TYPE[t].ship || TYPE[t].sub) ship += pkg[t]; else air += pkg[t]; }
     const room = capRoom(wv.side);
