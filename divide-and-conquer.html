@@ -11154,6 +11154,177 @@ const LEVELS = {
     bonus:[{type:'loseNone', side:'grey', ty:'AS01', what:'no arsenal ship lost'}],
     lose:[{type:'sinkN', tag:'arsl', n:3, what:'3 arsenal ships lost'}],
     unlocks:['PK_CPS']},
+  // B12 Falcon's Dawn: the three-way final battle. Blue defends Alaska from Nome and Kotzebue,
+  // Red pushes north from the Russian bases at Anadyr and Provideniya Bay, and the Grey Team
+  // falls back on the pack ice. Two sides must be eliminated: all their command assets destroyed
+  // and the 20-minute last-stand clock out, or their last combat units gone. Waves every 30 min
+  // stop globally at 8:00.
+  B12:{id:'B12', name:"Falcon's Dawn", player:'blue', act:3, theatre:'arctic', sides:['blue', 'red', 'grey'],
+    region:'Arctic and the Bering Strait',
+    brief:'The strait is open but the pack ice runs across the north. Blue has four carriers in the Bering, two air bases (Nome and Kotzebue) and the reserve at Elmendorf. Red is coming up from the Bering Sea with three carrier groups, and his bombers fly from Anadyr and Provideniya Bay in Chukotka. The Grey Team is out on the ice, with Habakkuk and three Ulyanovsks. Two Russian icebreakers come up for Red at 3:00. Eliminate the other two sides; waves stop everywhere at 8:00.',
+    points:{bl_csg1:[15460, -1140], bl_csg2:[15500, -1120], bl_csg3:[15440, -1160], bl_csg4:[15480, -1120],
+            nome:thPt('arctic', -165.41, 64.50), kotzebue:thPt('arctic', -162.6, 66.9),
+            r_csg1:[15200, -1105], r_csg2:[15220, -1095], r_csg3:[15180, -1115],
+            anadyr:thPt('arctic', 177.5, 64.73), provideniya:thPt('arctic', -173.23, 64.44),
+            r_df26:thPt('arctic', 177.5, 64.73),
+            g_sea:[15320, -1480], g_uly1:[15280, -1470], g_uly2:[15360, -1475], g_cl:[15340, -1460],
+            r_ice1:[15200, -1460]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
+    waveCutoff:480, hardCap:600,
+    start:{blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg1', form:'csg', tag:'bcv1', cmdAsset:1, label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg1', deck:1, label:'CSG 5 air wing'},
+                 {group:'b-csg1', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg2', form:'csg', tag:'bcv2', cmdAsset:1, label:'CSG 1'},
+                 {group:'b-csg1', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg2', deck:1, label:'CSG 1 air wing'},
+                 {group:'b-csg3', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg3', form:'csg', tag:'bcv3', cmdAsset:1, label:'CSG 3'},
+                 {group:'b-csg3', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg3', deck:1, label:'CSG 3 air wing'},
+                 {group:'b-csg9', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg4', form:'csg', tag:'bcv4', cmdAsset:1, label:'CSG 9'},
+                 {group:'b-csg9', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg4', deck:1, label:'CSG 9 air wing'},
+                 {take:{SITE_A:1}, at:'nome', tag:'nome', cmdAsset:1, label:'Nome air base'},
+                 {take:{SITE_A:1}, at:'kotzebue', tag:'kotzebue', cmdAsset:1, label:'Kotzebue air base'},
+                 {group:'b-alaska', take:{F22:8}, at:'nome', order:{kind:'cap', zone:'strait'}, label:'F-22A sweep'}],
+           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+                {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
+                {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
+                {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'},
+                {take:{SAM:2}, at:'anadyr', opts:{sys:'HQ9'}, label:'HQ-9B batteries'}],
+           grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'g_sea', tag:'ghab', cmdAsset:1, label:'Habakkuk'},
+                 {group:'g-habakkuk', take:{AS01:3, ANCHAR:4}, at:'g_sea', label:'Habakkuk group'},
+                 {group:'g-habakkuk', take:{X32:12, MIG29K:8}, at:'g_sea', deck:1, label:'Habakkuk air wing'},
+                 {group:'g-uly1', take:{ULY:1}, at:'g_uly1', tag:'guly1', cmdAsset:1, label:'Ulyanovsk 1'},
+                 {group:'g-uly1', take:{AS01:2, ANCHAR:2}, at:'g_uly1', label:'Ulyanovsk 1 escorts'},
+                 {group:'g-uly1', take:{F16XL:6, MIG144:6, YAK44:1}, at:'g_uly1', deck:1, label:'Ulyanovsk 1 air wing'},
+                 {group:'g-uly2', take:{ULY:1}, at:'g_uly2', tag:'guly2', cmdAsset:1, label:'Ulyanovsk 2'},
+                 {group:'g-uly2', take:{AS01:2, ANCHAR:2}, at:'g_uly2', label:'Ulyanovsk 2 escorts'},
+                 {group:'g-uly2', take:{F16XL:6, MIG144:6, YAK44:1}, at:'g_uly2', deck:1, label:'Ulyanovsk 2 air wing'},
+                 {group:'g-cl1201-1', take:{CL1201:1}, at:'g_cl', tag:'gcl', cmdAsset:1, order:{kind:'orbit', at:'g_cl'}, label:'CL-1201'},
+                 {group:'g-cl1201-1', take:{YF23:6, SU47:6}, at:'g_cl', deck:1, label:'CL-1201 air wing'}]},
+    waves:{blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep from Alaska'},
+                 {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
+           red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
+                {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
+                {at:60, units:{H6K:2}, from:'west', every:90, count:5, label:'H-6K strike'},
+                {at:180, units:{ARKTIKA:2}, from:'west', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}],
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
+    home:{blue:'east', red:'west', grey:'north'}, ai:{red:'aggressive', grey:'raider'},
+    win:[{type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'},
+         {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
+    lose:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'}],
+    unlocks:['*']},
+  // R12 Great Awakening: Red pushes north through the strait. Blue holds western Alaska, Grey holds
+  // the ice. Red's command assets are his three carriers, the Russian airfields at Anadyr and
+  // Provideniya Bay, and a Rocket Force forward HQ at Anadyr.
+  R12:{id:'R12', name:'Great Awakening', player:'red', act:3, theatre:'arctic', sides:['red', 'blue', 'grey'],
+    region:'Arctic and the Bering Strait',
+    brief:'Three carriers under way to the Chukchi Sea, Rocket Force forward at Anadyr, the Russian airfields open to you. Blue has four carriers and the air bases at Nome and Kotzebue; the Grey Team is north of the pack. Two Russian icebreakers come up for you at 3:00. Eliminate the other two sides; waves stop everywhere at 8:00.',
+    points:{r_csg1:[15200, -1110], r_csg2:[15220, -1095], r_csg3:[15180, -1115],
+            anadyr:thPt('arctic', 177.5, 64.73), provideniya:thPt('arctic', -173.23, 64.44),
+            bl_csg1:[15460, -1140], bl_csg2:[15500, -1120], bl_csg3:[15440, -1160], bl_csg4:[15480, -1120],
+            nome:thPt('arctic', -165.41, 64.50), kotzebue:thPt('arctic', -162.6, 66.9),
+            g_sea:[15320, -1480], g_uly1:[15280, -1470], g_cl:[15340, -1460],
+            r_ice1:[15200, -1460]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
+    waveCutoff:480, hardCap:600,
+    start:{red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+                {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
+                {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
+                {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'},
+                {take:{FUEL:1}, at:'anadyr', tag:'r_hq', cmdAsset:1, label:'Rocket Force forward HQ'},
+                {take:{SAM:2}, at:'anadyr', opts:{sys:'HQ9'}, label:'HQ-9B batteries'},
+                {group:'r-plaaf', take:{J20:8}, at:'anadyr', order:{kind:'cap', zone:'strait'}, label:'J-20 sweep'}],
+           blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg1', form:'csg', tag:'bcv1', cmdAsset:1, label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg1', deck:1, label:'CSG 5 air wing'},
+                 {group:'b-csg1', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg2', form:'csg', tag:'bcv2', cmdAsset:1, label:'CSG 1'},
+                 {group:'b-csg1', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg2', deck:1, label:'CSG 1 air wing'},
+                 {group:'b-csg3', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg3', form:'csg', tag:'bcv3', cmdAsset:1, label:'CSG 3'},
+                 {group:'b-csg3', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg3', deck:1, label:'CSG 3 air wing'},
+                 {group:'b-csg9', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg4', form:'csg', tag:'bcv4', cmdAsset:1, label:'CSG 9'},
+                 {group:'b-csg9', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg4', deck:1, label:'CSG 9 air wing'},
+                 {take:{SITE_A:1}, at:'nome', tag:'nome', cmdAsset:1, label:'Nome air base'},
+                 {take:{SITE_A:1}, at:'kotzebue', tag:'kotzebue', cmdAsset:1, label:'Kotzebue air base'}],
+           grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'g_sea', tag:'ghab', cmdAsset:1, label:'Habakkuk'},
+                 {group:'g-habakkuk', take:{AS01:3, ANCHAR:4}, at:'g_sea', label:'Habakkuk group'},
+                 {group:'g-habakkuk', take:{X32:12, MIG29K:8}, at:'g_sea', deck:1, label:'Habakkuk air wing'},
+                 {group:'g-uly1', take:{ULY:1}, at:'g_uly1', tag:'guly1', cmdAsset:1, label:'Ulyanovsk 1'},
+                 {group:'g-uly1', take:{AS01:2, ANCHAR:2}, at:'g_uly1', label:'Ulyanovsk 1 escorts'},
+                 {group:'g-uly1', take:{F16XL:6, MIG144:6, YAK44:1}, at:'g_uly1', deck:1, label:'Ulyanovsk 1 air wing'},
+                 {group:'g-cl1201-1', take:{CL1201:1}, at:'g_cl', tag:'gcl', cmdAsset:1, order:{kind:'orbit', at:'g_cl'}, label:'CL-1201'},
+                 {group:'g-cl1201-1', take:{YF23:6, SU47:6}, at:'g_cl', deck:1, label:'CL-1201 air wing'}]},
+    waves:{red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
+                {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
+                {at:60, units:{H6K:2}, from:'west', every:90, count:5, label:'H-6K strike'},
+                {at:180, units:{ARKTIKA:2}, from:'west', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}],
+           blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep from Alaska'},
+                 {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
+    home:{red:'west', blue:'east', grey:'north'}, ai:{blue:'defensive', grey:'raider'},
+    win:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'},
+         {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
+    lose:[{type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'}],
+    unlocks:['*']},
+  // G12 The Rime of Habakkuk: the Grey Team falls back to the ice. Blue comes up the strait, Red
+  // comes across from Russia, and whichever side is ahead is the one the Grey Team harries most.
+  G12:{id:'G12', name:'The Rime of Habakkuk', player:'grey', act:3, theatre:'arctic', sides:['grey', 'blue', 'red'],
+    region:'Arctic and the Bering Strait',
+    brief:'Habakkuk and three Ulyanovsks are under the pack ice, the CL-1201 overhead. Blue is pushing north from Nome and Kotzebue, Red is coming across from Anadyr and Provideniya Bay. Hold the ice and eliminate both of them. Waves stop everywhere at 8:00.',
+    points:{g_sea:[15320, -1480], g_uly1:[15280, -1470], g_uly2:[15360, -1475], g_cl:[15340, -1460],
+            bl_csg1:[15460, -1140], bl_csg2:[15500, -1120], bl_csg3:[15440, -1160], bl_csg4:[15480, -1120],
+            nome:thPt('arctic', -165.41, 64.50), kotzebue:thPt('arctic', -162.6, 66.9),
+            r_csg1:[15200, -1110], r_csg2:[15220, -1095], r_csg3:[15180, -1115],
+            anadyr:thPt('arctic', 177.5, 64.73), provideniya:thPt('arctic', -173.23, 64.44),
+            r_ice1:[15200, -1460]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
+    waveCutoff:480, hardCap:600,
+    start:{grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'g_sea', tag:'ghab', cmdAsset:1, label:'Habakkuk'},
+                 {group:'g-habakkuk', take:{AS01:3, ANCHAR:4}, at:'g_sea', label:'Habakkuk group'},
+                 {group:'g-habakkuk', take:{X32:12, MIG29K:8}, at:'g_sea', deck:1, label:'Habakkuk air wing'},
+                 {group:'g-uly1', take:{ULY:1}, at:'g_uly1', tag:'guly1', cmdAsset:1, label:'Ulyanovsk 1'},
+                 {group:'g-uly1', take:{AS01:2, ANCHAR:2}, at:'g_uly1', label:'Ulyanovsk 1 escorts'},
+                 {group:'g-uly1', take:{F16XL:6, MIG144:6, YAK44:1}, at:'g_uly1', deck:1, label:'Ulyanovsk 1 air wing'},
+                 {group:'g-uly2', take:{ULY:1}, at:'g_uly2', tag:'guly2', cmdAsset:1, label:'Ulyanovsk 2'},
+                 {group:'g-uly2', take:{AS01:2, ANCHAR:2}, at:'g_uly2', label:'Ulyanovsk 2 escorts'},
+                 {group:'g-uly2', take:{F16XL:6, MIG144:6, YAK44:1}, at:'g_uly2', deck:1, label:'Ulyanovsk 2 air wing'},
+                 {group:'g-cl1201-1', take:{CL1201:1}, at:'g_cl', tag:'gcl', cmdAsset:1, order:{kind:'orbit', at:'g_cl'}, label:'CL-1201'},
+                 {group:'g-cl1201-1', take:{YF23:6, SU47:6}, at:'g_cl', deck:1, label:'CL-1201 air wing'}],
+           blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg1', form:'csg', tag:'bcv1', cmdAsset:1, label:'CSG 5'},
+                 {group:'b-csg5', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg1', deck:1, label:'CSG 5 air wing'},
+                 {group:'b-csg1', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg2', form:'csg', tag:'bcv2', cmdAsset:1, label:'CSG 1'},
+                 {group:'b-csg1', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg2', deck:1, label:'CSG 1 air wing'},
+                 {group:'b-csg3', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg3', form:'csg', tag:'bcv3', cmdAsset:1, label:'CSG 3'},
+                 {group:'b-csg3', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg3', deck:1, label:'CSG 3 air wing'},
+                 {group:'b-csg9', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg4', form:'csg', tag:'bcv4', cmdAsset:1, label:'CSG 9'},
+                 {group:'b-csg9', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg4', deck:1, label:'CSG 9 air wing'},
+                 {take:{SITE_A:1}, at:'nome', tag:'nome', cmdAsset:1, label:'Nome air base'},
+                 {take:{SITE_A:1}, at:'kotzebue', tag:'kotzebue', cmdAsset:1, label:'Kotzebue air base'}],
+           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+                {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
+                {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
+                {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'}]},
+    waves:{grey:[{at:30, units:{MIG29K:4}, from:'north', every:30, count:15, label:'MiG-29K sweep'},
+                 {at:60, units:{YF23:2, SU47:2}, from:'north', every:60, count:7, label:'YF-23 raid'}],
+           blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep'},
+                 {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
+           red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
+                {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
+                {at:180, units:{ARKTIKA:2}, from:'west', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}]},
+    home:{grey:'north', blue:'east', red:'west'}, ai:{blue:'defensive', red:'aggressive'},
+    win:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'},
+         {type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'}],
+    lose:[{type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
+    unlocks:['*']},
 };
 function lvDef(){ return S && S.lv ? LEVELS[S.lv.id] : null; }
 // a unit into a level: as addUnit makes it, less what the war sets on some types (Taiwan's jets start out on their way to
@@ -11265,6 +11436,7 @@ function levelPlace(L, side, e){
     const red = !T0.CVN, cvn = red ? addUnit('CV', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:e.cs || 'CV', nm:e.nm || 'the carrier', lvTag:e.tag || 'cv', hdg:0})
                                    : addUnit('CVN', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:'CVN', nm:'the carrier', lvTag:e.tag || 'cv'}); cvn.lvGrp = grp;
     if(red){ S.cvrs.push(cvn); S.cvr = cvn; } else { S.cvns.push(cvn); S.cvn = cvn; }
+    if(e.cmdAsset) cvn.cmdAsset = 1;                              // the final battle: destroyed, it counts towards elimination
     out.push(cvn);
     const ring = [[-24.4, 8.9], [-13, -22.5], [-13, 22.5], [6.7, -25.1], [6.7, 25.1], [22.5, -13], [-24.4, -8.9]];
     let k = 0;
@@ -11281,6 +11453,7 @@ function levelPlace(L, side, e){
     const u = levelAdd(ty, px + Math.cos(a)*r, py + Math.sin(a)*r, Object.assign({side, cs:TYPE[ty].n+' '+(i + 1), hdg:side === 'blue' ? Math.PI : 0, grp}, e.opts || {}));
     if(e.deck) u.lvDeck = 1;
     if(e.tag) u.lvTag = e.tag;                                   // named in the level's objectives
+    if(e.cmdAsset) u.cmdAsset = 1;                               // the final battle: destroyed, it counts towards elimination
     if(e.order) levelOrder(u, e.order, L);
     if(u.T.flycv) flyCvLoad(u, e);                               // a flying carrier: her fighters and drones aboard
     if(u.T.carrier && side === 'grey'){ u.nm = e.nm || u.T.n; S.cvgs.push(u); }   // Habakkuk or an Ulyanovsk: a Grey deck
@@ -11995,8 +12168,10 @@ function fireSalvo(wv, L){
 }
 function stepWaves(L, V){
   const held = {};                                                         // a side with a wave queued keeps the rest in order behind it
+  const cutoff = L.waveCutoff;                                             // the final battle: no fresh waves after 8:00
   for(const wv of V.waves){
     if(wv.state === 'arrived' || wv.state === 'lost') continue;
+    if(cutoff != null && S.t >= cutoff){ wv.state = 'lost'; continue; }    // theatre runs dry: what is left fights with what it has
     if(wv.state === 'due' && S.t >= wv.due - WAVE_WARN) wv.state = 'warned';
     if(S.t < wv.due || held[wv.side]) continue;
     if(wv.kind === 'salvo'){
@@ -12271,6 +12446,34 @@ function stepObjectives(dtMin){
                || (o.side !== 'grey' && landOn() && landingPending());
       if(o.got < o.n && !inc) o.state = 'met';
       else if(o.by != null && S.t >= o.by && o.got < o.n) o.state = 'met';
+    } else if(o.type === 'eliminate'){
+      // the named side is out. When her last command asset dies, a last-stand clock starts (o.clock
+      // minutes, 20 by default). She is out when the clock runs out, or when she has no combat units
+      // left and no waves are still due. For the final battle, two met eliminates are the player's win.
+      // At L.hardCap (the sim's own last whistle: waves have been off for hours and the battle is
+      // decided by attrition), the two sides with the fewest kills scored are counted out, so the
+      // final battle always ends.
+      const V = S.lv;
+      V.lastStand = V.lastStand || {};
+      const assetsLeft = S.units.some(u=>u.alive && u.side === o.side && u.cmdAsset);
+      o.assets = S.units.filter(u=>u.side === o.side && u.cmdAsset).length;
+      o.assetsLeft = S.units.filter(u=>u.alive && u.side === o.side && u.cmdAsset).length;
+      if(assetsLeft){ V.lastStand[o.side] = null; }
+      else {
+        if(V.lastStand[o.side] == null) V.lastStand[o.side] = S.t;
+        o.clockLeft = Math.max(0, (o.clock || 20) - (S.t - V.lastStand[o.side]));
+        const combatLeft = S.units.some(u=>u.alive && u.side === o.side && !u.departed
+                                        && (u.T.fighter || u.T.bomber || u.T.ship || u.T.sub));
+        const waveLeft = V.waves.some(w=>w.side === o.side && w.state !== 'arrived' && w.state !== 'lost');
+        const clockOut = S.t - V.lastStand[o.side] >= (o.clock || 20);
+        if(clockOut || (!combatLeft && !waveLeft)) o.state = 'met';
+      }
+      // hard cap: rank the sides by air-to-air kills scored and count out the bottom two. The one
+      // with the most kills is the winner on attrition alone.
+      if(o.state !== 'met' && L.hardCap != null && S.t >= L.hardCap){
+        const ranked = L.sides.slice().sort((a, b)=>(V.kills[b] || 0) - (V.kills[a] || 0));
+        if(ranked.indexOf(o.side) >= 1) o.state = 'met';     // second or third: out
+      }
     }
     // either-or: the main objective or the alternative, whichever is met first
     if(o._altOf && o.state === 'met') o._altOf.state = 'met';
