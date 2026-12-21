@@ -46,6 +46,15 @@ export const THEATRES = {
   // the Southern Ocean: south of Australia
   'socean': { name: 'Southern Ocean', lon: [110, 121], lat: [-50, -40], x0: 11000, y0: -1500, margin: [4, 2],
               tag: () => 'au' },                                                // open ocean, nearest sovereign is Australia
+  // the Eastern Pacific: San Diego to open ocean
+  'e-pacific': { name: 'Eastern Pacific', lon: [-125, -114], lat: [28, 36], x0: 13000, y0: 1500, margin: [4, 2],
+                 tag: (lon, lat) => lon > -121 ? 'us' : 'mx' },               // US east of 121°W; Mexico west
+  // the Central Pacific: west of Hawaii
+  'c-pacific': { name: 'Central Pacific', lon: [-165, -154], lat: [16, 24], x0: 13000, y0: -1500, margin: [4, 2],
+                 tag: () => 'us' },                                            // Hawaiian Islands are US
+  // the South Pacific: atoll anchorages
+  's-pacific': { name: 'South Pacific', lon: [-170, -159], lat: [-18, -10], x0: 15000, y0: 1500, margin: [4, 2],
+                 tag: (lon, lat) => lon < -168 ? 'to' : 'ws' },               // Tonga west of 168°W; Samoa east
 };
 const TOL = 0.4;           // nm: the simplified coast stays within this of the real one
 const MIN_AREA = 0.15;     // square nm: smaller rocks are left out
@@ -137,7 +146,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const id in THEATRES) { out[id] = build(id, fcs); console.log(`${id}: ${out[id].land.length} polygons, ${out[id].land.reduce((s, o) => s + o.p.length / 2, 0)} points, box ${out[id].box}`); }
   const body = '// Built by tools/theatre.mjs from Natural Earth 1:10m land and minor islands (public domain). Do not edit by hand.\n'
     + 'const THEATRE_LAND = {\n' + Object.entries(out).map(([id, t]) =>
-      `  ${id}:{name:${JSON.stringify(t.name)}, proj:${JSON.stringify(t.proj)}, box:${JSON.stringify(t.box)}, land:[\n`
+      `  ${id.includes('-') ? JSON.stringify(id) : id}:{name:${JSON.stringify(t.name)}, proj:${JSON.stringify(t.proj)}, box:${JSON.stringify(t.box)}, land:[\n`
       + t.land.map(o => `    {tag:'${o.tag}', p:[${o.p.join(',')}]}`).join(',\n') + ']}').join(',\n') + '\n};\n';
   const html = readFileSync(GAME, 'utf8'), A = '/* THEATRE-LAND:BEGIN */', B = '/* THEATRE-LAND:END */';
   const i = html.indexOf(A), j = html.indexOf(B);
