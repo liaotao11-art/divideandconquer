@@ -55,6 +55,26 @@ export const THEATRES = {
   // the South Pacific: atoll anchorages
   's-pacific': { name: 'South Pacific', lon: [-170, -159], lat: [-18, -10], x0: 15000, y0: 1500, margin: [4, 2],
                  tag: (lon, lat) => lon < -168 ? 'to' : 'ws' },               // Tonga west of 168°W; Samoa east
+  // the Arctic at the Bering Strait: Chukotka to western Alaska, with the antimeridian running through the middle.
+  // Longitudes are written unwrapped (past 180): the western (Russian) coast sits around 173-180 and the eastern
+  // (Alaskan) coast runs from ~187 (= -173) to ~200 (= -160). The shift logic in build() picks each ring up into this
+  // range, so the two coasts meet without a seam at 180. Kotzebue Sound (Blue's rear) is at about 197.4 unwrapped.
+  arctic:   { name: 'Arctic and the Bering Strait', lon: [173, 200], lat: [63, 70], x0: 15000, y0: -1500, margin: [4, 2],
+              // St Lawrence Island (American) sits at about 188-192 unwrapped, 63-63.8°N: the latitude clause keeps
+              // it out of the Russian half. Russia west of about 191 unwrapped, except the island.
+              tag: (lon, lat) => (lon > 187.5 && lon < 192 && lat < 64.0) ? 'us' : lon < 191 ? 'ru' : 'us',
+              // Pack ice is a constructed placeholder (Natural Earth has no sea-ice layer; NSIDC not on the allowlist).
+              // The outline's cited source puts late-July ice north of 70°N around Alaska, but the box tops out at 70°,
+              // so the approved plan's ~67°N edge is what puts ice on the map, as a band leaving open water both south
+              // (for Red and Blue's ships) and north (where the Grey Team falls back on the ice edge).
+              // One closed ring in [lon, lat]: the northern edge first, right-to-left along the map's top, then the
+              // southern edge, left-to-right, with irregular wave-like serrations.
+              ice: [[
+                [173, 69.2], [176, 69.4], [179, 69.1], [182, 69.5], [185, 69.2], [188, 69.4],
+                [191, 69.0], [194, 69.3], [197, 69.1], [200, 69.4],
+                [200, 67.4], [197, 67.6], [194, 67.3], [191, 67.7], [188, 67.2], [185, 67.5],
+                [182, 67.3], [179, 67.6], [176, 67.4], [173, 67.7]
+              ]] },
 };
 const TOL = 0.4;           // nm: the simplified coast stays within this of the real one
 const MIN_AREA = 0.15;     // square nm: smaller rocks are left out
@@ -138,16 +158,25 @@ export function build(id, fcs) {
     }
   }
   const box = [T.x0, T.y0, Math.round(T.x0 + (T.lon[1] - T.lon[0]) * kx), T.y0 + (T.lat[1] - T.lat[0]) * 60];
-  return { name: T.name, proj, box, land };
+  const ice = (T.ice || []).map(ring => {
+    const q = ring.map(P).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+    return { p: q.flat() };
+  });
+  const out = { name: T.name, proj, box, land };
+  if (ice.length) out.ice = ice;
+  return out;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const fcs = source(args().src), out = {};
   for (const id in THEATRES) { out[id] = build(id, fcs); console.log(`${id}: ${out[id].land.length} polygons, ${out[id].land.reduce((s, o) => s + o.p.length / 2, 0)} points, box ${out[id].box}`); }
   const body = '// Built by tools/theatre.mjs from Natural Earth 1:10m land and minor islands (public domain). Do not edit by hand.\n'
-    + 'const THEATRE_LAND = {\n' + Object.entries(out).map(([id, t]) =>
-      `  ${id.includes('-') ? JSON.stringify(id) : id}:{name:${JSON.stringify(t.name)}, proj:${JSON.stringify(t.proj)}, box:${JSON.stringify(t.box)}, land:[\n`
-      + t.land.map(o => `    {tag:'${o.tag}', p:[${o.p.join(',')}]}`).join(',\n') + ']}').join(',\n') + '\n};\n';
+    + 'const THEATRE_LAND = {\n' + Object.entries(out).map(([id, t]) => {
+        const head = `  ${id.includes('-') ? JSON.stringify(id) : id}:{name:${JSON.stringify(t.name)}, proj:${JSON.stringify(t.proj)}, box:${JSON.stringify(t.box)}, land:[\n`;
+        const landLines = t.land.map(o => `    {tag:'${o.tag}', p:[${o.p.join(',')}]}`).join(',\n');
+        const iceOut = t.ice ? ',\n    ice:[\n' + t.ice.map(o => `      {p:[${o.p.join(',')}]}`).join(',\n') + ']' : '';
+        return head + landLines + ']' + iceOut + '}';
+      }).join(',\n') + '\n};\n';
   const html = readFileSync(GAME, 'utf8'), A = '/* THEATRE-LAND:BEGIN */', B = '/* THEATRE-LAND:END */';
   const i = html.indexOf(A), j = html.indexOf(B);
   if (i < 0 || j < i) { console.error('The THEATRE-LAND markers are not in the game file.'); process.exit(1); }

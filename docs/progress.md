@@ -235,8 +235,28 @@
 - The full suite: all 31 test files pass (t01–t31), including 150-minute war soaks, 120-minute three-way soaks, golden traces, all 12 Act I levels, campaign progress, tech filter, veterans, the Armory, intel cards, identification, air zoom, Grey levels, flying carriers, lasers, railguns, Grey ships, vulture targeting, Grey player, strike groups, Grey screens and veterancy.
 - Act I is complete for all three sides: B1–B4, R1–R4, G1–G4.
 
+## Phase 5 so far
+- **Step 2** (plan: `docs/plans/phase-5.md`): the four Natural Earth theatres and R4 re-authoring.
+- **Step 3:** new objective types and modifiers for Act II.
+- **Step 4:** ballistic missile salvos as a wave kind.
+- **Step 5:** Act II levels B5–B8.
+- **Step 6:** Act II levels R5–R8.
+- **Step 7:** Act II Grey levels G5–G8.
+- **Step 8** (commit `c7b9803`): the three further Natural Earth theatres (`e-pacific`, `c-pacific`, `s-pacific`) and the six Act III levels (B9, B10, R9, R10, G9, G10). t14 passes 241 checks on all 30 levels so far.
+- **Step 9:** the Arctic theatre, pack ice and icebreaker lanes.
+  - `tools/theatre.mjs` adds the arctic theatre, with longitudes written unwrapped past 180 (Nome at 194.6, Provideniya Bay at 186.8). The existing shift loop in `build()` picks up Natural Earth's two antimeridian halves without any extra plumbing. `thPt` in the game unwraps negative longitudes for theatres whose `lon0 > 0`.
+  - Ice is hand-authored in `THEATRES.arctic.ice` as a single closed ring at about 67.4–69.4°N (open water lies both south of it, for Red and Blue's ships, and north of it, where the Grey Team falls back on the pack). Natural Earth has no sea-ice layer and NSIDC isn't on the proxy allowlist, so the ice is a constructed placeholder — the outline's cited source puts late-July ice north of 70°N around Alaska, and the box tops out at 70°, so the plan's 67° edge is what puts ice on the map.
+  - `onIcePoly(x,y)` tests ice polygons raw; `onIce(x,y)` tests them minus live lanes; `inLane(x,y)` tests the lane strips (`LANE_R = 4`, `LANE_LIFE = 60`). Ice polygons are cached separately from `LAND()`, so routing and submarines are not affected.
+  - `moveTo` blocks a surface ship from any step whose destination is on ice (polygon minus live lanes); icebreakers move at `T.iceSpd` while in the pack.
+  - `stepShip` records a lane segment behind an icebreaker every 2 nm that either endpoint lies on ice. `stepIceLanes`, called from `stepBody`, drops expired segments and nudges any surface ship caught on a freshly refrozen patch out to open water (perpendicular, either side, up to 200 nm).
+  - `stepSonarPic` hides a submarine under the pack from every surface sensor, and reveals her again within the minute after she fires. Sub-vs-sub sonar still holds her, so submarines are the only hunter under the ice.
+  - `drawIce` draws a translucent white overlay with lanes cut clear, in world coordinates, called from `drawBackground`.
+  - Tests: `tests/t35-ice.mjs` (26 checks, all pass): polygon load, antimeridian, surface ship blocked at the ice edge, icebreaker slows and cuts lanes, DDG follows a lane, lane expires and pushes ship out, surface sonar misses the sub, sub sonar holds her, firing reveals her, `draw()` runs clean. `t13` still passes 102/102; `t14` still passes 241/241; `t04` 150-min soaks pass.
+
 ## Next
-- **Phase 5: Content.** All 36 levels, 13 new theatres and sea ice. The largest phase.
+- **Phase 5 Step 10:** the invasion levels (B11, R11, G11).
+- **Phase 5 Step 11:** the final battle on the Arctic theatre (B12, R12, G12).
+- **Phase 5 Step 12:** full test suite and Gate 5.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
@@ -291,3 +311,7 @@
 - The WZ-7's outline runs round the opening between its two wings along the forward wing's trailing edge (a keyhole),
   so the opening stays unfilled. Don't "tidy" the repeated point at the wing joint out of `half`.
 - The icebreakers' group is off-budget like Alaska; its roster heading is a new `cats` entry, Icebreakers.
+- The Arctic theatre writes longitudes unwrapped past 180 (Nome at 194.6, not -165.4). `thPt` unwraps the negative form so labels and level points can still be written with real longitudes; but the raw data in `THEATRES` and `THEATRE_LAND.arctic.*` is already unwrapped. The tag function needs a latitude clause to keep St Lawrence Island on the American side of the Diomedes split.
+- Ice is kept out of `LAND()` on purpose: it only blocks surface ships, never submarines or routing or coastline ownership. New code that reaches for ice does it through `onIce` / `onIcePoly` / `inLane`, not through `LAND()`.
+- Ship ice-block uses a centre-point test in `moveTo`, not the hull-room tests in `seaSlot`/`seaRoom`: a 2*LANE_R (8 nm) lane is too narrow for a destroyer's 12 nm hull to pass a hull-room test, so the escort would never follow the icebreaker.
+- A sub's `subFired` timestamp uses `!= null`, not `&&`: at level start `S.t === 0`, so `u.subFired = 0` is falsy and would mask the reveal window.
