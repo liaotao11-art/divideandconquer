@@ -1,7 +1,7 @@
 // Phase 4 step 4a: aircraft, ships and the Grey air group at every zoom (the outline's "Seeing aircraft at every zoom", "Ship,
-// land and site markers" and "The Grey Team air group's formation"). Drawings are sized by the aircraft's real size; the shape
-// fallback at small pixels is retired in favour of a floor (airSc ≥ AIR_MIN_PX) so an aircraft reads as a drawing at every zoom;
-// one label to a flight; a tap on a drawing takes it, whichever side you play; ships under 10 px are side-on hull markers.
+// land and site markers" and "The Grey Team air group's formation"). Drawings are sized by the aircraft's real size; under 10 px
+// a flight is one shape, one for each kind, hollow for a drone, with a count and a heading line; shapes step apart; one label
+// to a flight; a tap on a shape takes the whole flight, whichever side you play; ships under 10 px are side-on hull markers.
 import { launch, openGame, run, suite, ROOT } from './lib.mjs';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -18,9 +18,9 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   const km = await page.evaluate(() => { const f = t => +(airLenNm(t)*1.852).toFixed(2); return { f22: f('F22'), a380: f('A380'), cl: f('CL1201'), an: f('AN225') }; });
   T.ok(near(km.f22, 2.15, 0.1) && near(km.a380, 4.4, 0.1) && near(km.cl, 9.1, 0.2) && km.an > km.a380, `${tag}: a fighter is about 2.2 km, an A380 4.4 and the CL-1201 9.1`, km);
 
-  // the shape fallback is retired: a fighter is a drawing at every zoom, floored to AIR_MIN_PX so it stays readable
-  const th = await page.evaluate(() => { const u = { type: 'F22', T: TYPE.F22 }; const k0 = cam.k; cam.k = 0.05; const lo = airShaped(u); cam.k = k0; return { lo, min: AIR_MIN_PX }; });
-  T.ok(!th.lo && th.min >= 24, `${tag}: a fighter is drawn, not a shape, at every zoom`, th);
+  // the 10 px line: a fighter is a shape when its drawing would be under 10 px, a drawing above it
+  const th = await page.evaluate(() => { const u = { type: 'F22', T: TYPE.F22 }; const k0 = cam.k; cam.k = 9.9/airLenNm('F22'); const lo = airShaped(u); cam.k = 10.1/airLenNm('F22'); const hi = airShaped(u); cam.k = k0; return { lo, hi }; });
+  T.ok(th.lo && !th.hi, `${tag}: a fighter turns into a shape under 10 px and is drawn above it`, th);
 
   // every kind of aircraft has a deliberate shape: in the explicit map, or a plain fighter (not one leaning on the fighter fallback)
   const kinds = await page.evaluate(() => { const bad = [], seen = new Set(); for (const t in TYPE) { const T0 = TYPE[t]; if (!isAirType(T0)) continue; const k = airKind(t); seen.add(k);
@@ -28,13 +28,25 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     return { bad, seen: [...seen].sort(), x47: airHollow(TYPE.X47B), f22: airHollow(TYPE.F22) }; });
   T.ok(!kinds.bad.length && kinds.seen.length >= 8 && kinds.x47 && !kinds.f22, `${tag}: every air type has a deliberate shape and a drone is hollow`, kinds);
 
-  // Blue 1 zoomed out: the 8 Hornets are each drawn (the shape fallback is retired), their key no longer shown
+  // Blue 1 zoomed out: the 8 Hornets are one triangle with a count, the shape key is on the map
   await page.evaluate(() => { for (const s of ['brief', 'debrief', 'night']) el(s).classList.add('hidden'); levelStart('B1'); el('objstart') && el('objstart').classList.add('hidden'); S.gate = null; S.speed = 1; });
   await run(page, 1);
   const fl = await page.evaluate(() => { const me = S.units.filter(u => u.side === 'blue' && u.alive && u.type === 'F18'), cx = me.reduce((a, u) => a + u.x, 0)/me.length, cy = me.reduce((a, u) => a + u.y, 0)/me.length;
     const k = 1.2; cam.k = k; cam.x = cw/2 - cx*k; cam.y = ch/2 - cy*k; cam.user = true; zoomTo = null; S.sel = []; hud(); draw();
-    return { n: me.length, shaped: me.some(u => airShaped(u)) }; });
-  T.ok(fl.n > 0 && !fl.shaped, `${tag}: zoomed out, the ${fl.n} Hornets are drawn, not shapes`, fl);
+    const mk = AIR_MARKS.filter(m => m.us.some(u => u.type === 'F18')); return { n: me.length, marks: mk.length, counts: mk.map(m => m.us.length), px: airPx('F18'), key: !el('shapekey').classList.contains('hidden') && getComputedStyle(el('shapekey')).display !== 'none' }; });
+  T.ok(fl.px < 10 && fl.marks >= 1 && fl.counts.reduce((a, b) => a + b, 0) === fl.n && fl.key, `${tag}: zoomed out, the ${fl.n} Hornets are drawn as ${fl.marks} shape(s) and the key is shown`, fl);
+
+  // shapes never hide each other: two flights on one spot step at least a shape's width apart
+  const step = await page.evaluate(() => { const made = [];
+    for (let i = 0; i < 8; i++) made.push(addUnit('F18', 5300, 1850, { side: 'blue', hdg: 0 }));
+    for (let i = 0; i < 8; i++) made.push(addUnit('F16', 5300, 1850, { side: 'blue', hdg: 0 }));   // a second flight, same spot, different type
+    for (const u of made) u.hide = false; buildCaches();
+    cam.k = 1.2; cam.x = cw / 2 - 5300 * 1.2; cam.y = ch / 2 - 1850 * 1.2; S.sel = []; draw();
+    const ms = AIR_MARKS.filter(m => m.us.some(u => made.includes(u))); let apart = 1e9;
+    for (const a of ms) for (const b of ms) if (a !== b) apart = Math.min(apart, Math.hypot(a.px - b.px, a.py - b.py));
+    for (const u of made) u.alive = false;
+    return { marks: ms.length, apart: +apart.toFixed(1), r: ms[0] ? ms[0].r : 0 }; });
+  T.ok(step.marks >= 2 && step.apart >= step.r, `${tag}: overlapping shapes step apart`, step);
 
   // one label to a flight: drawn close in, every jet of a flight but one has its tag off
   const lab = await page.evaluate(() => { const me = S.units.filter(u => u.side === 'blue' && u.alive && u.type === 'F18'), g = airFlights(me).sort((a, b) => b.length - a.length)[0], k = 14/airLenNm('F18'), cx = g[0].x, cy = g[0].y;
@@ -42,17 +54,18 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     cam.k = 1.2; cam.x = cw/2 - cx*1.2; cam.y = ch/2 - cy*1.2; draw(); return r; });
   T.ok(!lab.shaped && lab.n > 1 && lab.off >= lab.n - 1, `${tag}: a flight drawn close in carries one label, not one a jet`, lab);
 
-  // a tap on a drawing still picks a Blue fighter
-  const tp = await page.evaluate(() => { const me = S.units.find(u => u.side === 'blue' && u.alive && u.type === 'F18'); if (!me) return null; const [sx, sy] = w2s(me.x, me.y); tap(sx, sy); return { hit: S.sel && S.sel.length > 0 }; });
-  T.ok(tp && tp.hit, `${tag}: a tap on a Blue fighter's drawing picks it`, tp);
+  // a tap on the shape takes the whole flight (Blue)
+  const tp = await page.evaluate(() => { const m = AIR_MARKS.find(m => m.us.length > 1 && m.us[0].side === 'blue'); if (!m) return null; tap(m.px, m.py); return { n: m.us.length, sel: S.sel.length }; });
+  T.ok(tp && tp.sel === tp.n, `${tag}: a tap on a Blue shape selects the whole flight`, tp);
 
   // Red and Grey too
   for (const [lv, side, ty] of [['R1', 'red', 'J10'], ['G1', 'grey', null]]) {
     const r = await page.evaluate(([lv, side]) => { levelStart(lv); el('objstart') && el('objstart').classList.add('hidden'); S.gate = null; S.speed = 1; return S.cfg.side === side; }, [lv, side]);
     await run(page, 1);
-    const q = await page.evaluate(() => { const me = S.units.find(u => u.side === S.cfg.side && u.alive && isAirType(u.T) && !u.T.flycv); if(!me) return { none: 1 };
-      const [sx, sy] = w2s(me.x, me.y); S.sel = []; tap(sx, sy); return { hit: S.sel && S.sel.length > 0 }; });
-    T.ok(r && (q.none || q.hit), `${tag}: a tap on a ${side} fighter's drawing picks it`, q);
+    const q = await page.evaluate(() => { const me = S.units.filter(u => u.side === S.cfg.side && u.alive && isAirType(u.T) && !u.T.flycv), cx = me.reduce((a, u) => a + u.x, 0)/Math.max(1, me.length), cy = me.reduce((a, u) => a + u.y, 0)/Math.max(1, me.length);
+      cam.k = 0.9; cam.x = cw/2 - cx*0.9; cam.y = ch/2 - cy*0.9; cam.user = true; zoomTo = null; S.sel = []; hud(); draw();
+      const m = AIR_MARKS.filter(m => m.us[0].side === S.cfg.side).sort((a, b) => b.us.length - a.us.length)[0]; if(!m) return { none: 1 }; tap(m.px, m.py); return { n: m.us.length, sel: S.sel.length }; });
+    T.ok(r && (q.none || q.sel === q.n), `${tag}: a tap on a ${side} shape selects its flight`, q);
   }
 
   // ships under 10 px are upright side-on hulls, one kind to a type, and a tap on one takes the ship
