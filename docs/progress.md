@@ -284,9 +284,12 @@
   - Step 2: the icebreaker wave carries one Type 052D, one Type 054A and one Type 093 per Arktika (Red SAGs each give up one 052D and/or one 054A — strength budget unchanged). J-16 CAP (2×12 waves from 2:00) and a KJ-500 patrol the new `icelane` zone around `icelane_hub [15225,-1460]`. G12 gets HQ-9B batteries at Anadyr to match B12 and R12.
   - Tests: `t07` golden unchanged. `t37-eliminate` 22/22 (includes the new "no hardCap: not over at t=600" check and the "runs cleanly past 600 min" check). `t14` L12 hands-off relaxed: runs 660 min without an error, but reaching `S.over` is no longer required for L12 — the Step 1a AI work closes that gap.
   - **Known gap carried to Step 1a.** Only AI-driven sides auto-fire TLAMs/CJ-10s; the player's side waits for orders. `stepVulture` filters `groundUnit(t)` out before the cmdAsset weight applies, so airfields on land are untouched by that path. Grey has no path to airfields at all. Hands-off L12 therefore runs past 10:00 without a result today — by design, to be fixed in Step 1a.
+- **Group 1 Step 1a — AI drives L12 to a result (commit `8ac1f1b`).**
+  - `stepBody` caller: in L12 the auto-fire gate is overridden so Blue TLAMs and Red CJ-10s fire whoever the player is. `stepLevelTlam` has the same override inside.
+  - `stepVulture`: fighter candidates now include ground `cmdAsset` targets in L12 (new `gnd` flag on each C entry). Fighters with AGM or ASM can be assigned to an airfield; the order becomes `strike` under Red doctrine.
+  - Seeded hands-off B12 debug ends at t=442 min with Blue eliminated — no hardCap needed. `t37-eliminate` now 25/25 with per-side kill and cmdAsset-loss checks over 300 min for all three L12s.
 
 ## Next
-- Phase 6 Step 1a: AI raid planners target cmdAsset airfields; post-wave-cutoff all-in commit; AI-only test switch so the player's side also fires without manual orders. Then hands-off L12s should reach an eliminate on their own — the current limitation is that only AI-driven sides fire TLAMs/CJ-10s and only air/ship cmdAssets get the vulture weight.
 - Phase 6 Step 3 onward: text truncation audit, G1/G2/G4 softenings, war-flavoured UI out, three-sided migration, veteran numbers, chevrons, medals, briefing cards, announcer, hand playtest.
 - Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
