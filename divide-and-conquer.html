@@ -12311,8 +12311,8 @@ function waveNext(){ const me = S.cfg.side; return S.lv.waves.find(w=>w.side ===
    mid-flight and save/reload. PLACEHOLDERS: the kill thresholds and the effect sizes below. Ranks work only in a level
    (S.lv), so the war is untouched; every side earns them, but only the player's carry over, and under strict fog chevrons
    show on your own aircraft alone. */
-const VET_KILLS = [2, 5, 9];                                   // kills for Veteran, Elite, Heroic (PLACEHOLDER)
-const VET_HIT = [1, 1.08, 1.16, 1.25], VET_EVA = [1, 0.93, 0.86, 0.78], VET_TURN = [1, 0.9, 0.8, 0.7];   // by rank (PLACEHOLDER)
+const VET_KILLS = [3, 7, 12];                                  // kills for Veteran, Elite, Heroic (designer-approved 23 Dec 2026)
+const VET_HIT = [1, 1.06, 1.12, 1.20], VET_EVA = [1, 0.94, 0.88, 0.80], VET_TURN = [1, 0.92, 0.84, 0.75];   // by rank (23 Dec 2026)
 const RANK_NAME = ['', 'Veteran', 'Elite', 'Heroic'];
 function vetType(ty){ const T = TYPE[ty]; return !!(T && T.cruise && !T.flycv); }   // a crewed or unmanned aircraft, not a flying carrier
 function vetKills(u){ return (S.lv && u && u.vid != null && S.lv.kc) ? (S.lv.kc[u.vid] || 0) : 0; }

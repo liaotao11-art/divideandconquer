@@ -35,16 +35,16 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   T.ok(credit.afterFlameout === 1, `${tag}: a flameout earns no one credit`, credit);
   T.ok(credit.afterFriendly === 1, `${tag}: a friendly-fire loss earns no credit`, credit);
 
-  // --- rank thresholds and effect sizes
+  // --- rank thresholds and effect sizes (Veteran 3, Elite 7, Heroic 12)
   const ranks = await page.evaluate((s) => {
     S.units = []; const u = addUnit(s.meT, 5200, 1900, { side: s.me }), v = u.vid, out = {};
-    for (const k of [0, 1, 2, 4, 5, 8, 9]) { S.lv.kc[v] = k; out['r' + k] = rankOf(u); }
-    S.lv.kc[v] = 9; out.hit = +vetHit(u).toFixed(3); out.eva = +vetEva(u).toFixed(3); out.turn = +vetTurn(u).toFixed(3);
+    for (const k of [0, 2, 3, 6, 7, 11, 12]) { S.lv.kc[v] = k; out['r' + k] = rankOf(u); }
+    S.lv.kc[v] = 12; out.hit = +vetHit(u).toFixed(3); out.eva = +vetEva(u).toFixed(3); out.turn = +vetTurn(u).toFixed(3);
     S.lv.kc[v] = 0; out.plainHit = vetHit(u); out.plainEva = vetEva(u); out.plainTurn = vetTurn(u);
     return out;
   }, await setup(page, 'B1'));
-  T.ok(ranks.r0 === 0 && ranks.r1 === 0 && ranks.r2 === 1 && ranks.r4 === 1 && ranks.r5 === 2 && ranks.r8 === 2 && ranks.r9 === 3,
-    `${tag}: rankOf steps through Veteran (2), Elite (5) and Heroic (9) kills`, ranks);
+  T.ok(ranks.r0 === 0 && ranks.r2 === 0 && ranks.r3 === 1 && ranks.r6 === 1 && ranks.r7 === 2 && ranks.r11 === 2 && ranks.r12 === 3,
+    `${tag}: rankOf steps through Veteran (3), Elite (7) and Heroic (12) kills`, ranks);
   T.ok(ranks.hit > 1 && ranks.eva < 1 && ranks.turn < 1, `${tag}: a rank adds hit chance and evasion and shortens turnaround`, ranks);
   T.ok(ranks.plainHit === 1 && ranks.plainEva === 1 && ranks.plainTurn === 1, `${tag}: an unranked aircraft has no bonus`, ranks);
 
@@ -70,7 +70,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   const trap = await page.evaluate((s) => {
     const me = s.me;
     let jet = S.units.find(u => u.alive && u.side === me && vetType(u.type) && u.T.deck) || addUnit('F18', 5000, 2000, { side: me });
-    const vid = jet.vid; S.lv.kc[vid] = 6;                             // Elite
+    const vid = jet.vid; S.lv.kc[vid] = 8;                             // Elite (7 kills or more)
     const base = 15, eta = S.t + base * vetTurn(jet), shorter = +(eta - S.t).toFixed(2);
     jet.alive = false;                                                 // she has trapped aboard: only the turn record carries her now
     S.lv.turn.push({ type: jet.type, side: jet.side, cs: jet.cs, grp: jet.lvGrp, deck: 1, field: null, vid, eta });
@@ -79,7 +79,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     const back = S.units.find(u => u.alive && u.vid === vid);
     return { shorter, backRank: back ? rankOf(back) : null, keptVid: !!back };
   }, await setup(page, 'B1'));
-  T.ok(trap.shorter === 12, `${tag}: an Elite's deck turnaround is 12 minutes, not 15`, trap);
+  T.ok(trap.shorter === 12.6, `${tag}: an Elite's deck turnaround is 12.6 minutes, not 15`, trap);
   T.ok(trap.keptVid && trap.backRank === 2, `${tag}: a veteran turned round keeps her rank`, trap);
 
   // --- carry-over store: a Blue-1 win keeps its F/A-18E survivors under the level's own id
@@ -176,7 +176,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     const me = s.me;
     const cv = carriersOf(me).find(c => c.alive); if (!cv) return { skip: 'no carrier' };
     const jet = addUnit('F18', cv.x + 2, cv.y + 2, { side: me, cs: 'ACE' });
-    const vid = jet.vid; S.lv.kc[vid] = 6;                                   // Elite
+    const vid = jet.vid; S.lv.kc[vid] = 8;                                   // Elite (7 or more)
     jet.bvr = 0; jet.wvr = 0; jet.asm = 0; jet.agm = 0; jet.fuel = 1; jet.lvHome = 1;   // dry and heading home
     let landed = false; for (let i = 0; i < 2000 && !landed; i++) { levelHome(jet, 0.02); landed = !jet.alive; }
     const rec = (S.lv.turn || []).find(g => g.vid === vid);
@@ -185,7 +185,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     if (rec) { S.t = rec.eta + 0.1; stepLevel(0.02); const back = S.units.find(u => u.alive && u.vid === vid); backRank = back ? rankOf(back) : null; }
     return { landed, hasRec: !!rec, deck: rec && !!rec.deck, dt, backRank };
   }, await setup(page, 'B1'));
-  T.ok(home.landed && home.hasRec && home.dt === 12, `${tag}: a veteran flown home lands into the turn queue with her vid and a 12-minute deck turnaround`, home);
+  T.ok(home.landed && home.hasRec && home.dt === 12.6, `${tag}: a veteran flown home lands into the turn queue with her vid and a 12.6-minute deck turnaround`, home);
   T.ok(home.backRank === 2, `${tag}: she comes back off the deck still an Elite`, home);
 
   // --- a save and reload mid-level keeps the tallies
@@ -202,8 +202,8 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   // --- chevrons stay on your own side: an enemy flight shows none (strict fog)
   const fog = await page.evaluate((s) => {
     S.units = [];
-    const mine = addUnit(s.meT, 5200, 1900, { side: s.me }); S.lv.kc[mine.vid] = 9;
-    const foe = addUnit(s.foeT, 4000, 1900, { side: s.foeSide }); S.lv.kc[foe.vid] = 9;   // just as decorated, were it shown
+    const mine = addUnit(s.meT, 5200, 1900, { side: s.me }); S.lv.kc[mine.vid] = 12;
+    const foe = addUnit(s.foeT, 4000, 1900, { side: s.foeSide }); S.lv.kc[foe.vid] = 12;   // just as decorated, were it shown
     return { ownRank: flightRank([mine]), foeRank: flightRank([foe]), foeUnknown: unknownContact(foe) };
   }, await setup(page, 'B1'));
   T.ok(fog.ownRank === 3, `${tag}: your own veteran flight shows its rank`, fog);
