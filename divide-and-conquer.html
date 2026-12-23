@@ -7778,7 +7778,7 @@ function subEngage(u){
   S.stat.torpFired = (S.stat.torpFired||0) + n;
   const far = Math.max(...pick.map(z=>dist(u, z)));
   const names = pick.map(z=>z.decoy ? 'a contact' : nameOf(z)), who = names.length > 1 ? names[0]+' and '+names[1] : names[0];
-  if(u.T.depth) u.upUntil = S.t + SUB_UP;                          // a deep diver comes up to fire, and is in reach until she is down again
+  if(u.T.depth) u.upUntil = S.t + (S.lv ? 2 : SUB_UP);             // a deep diver comes up to fire, and is in reach until she is down again (G4: a 2-minute window; the war keeps 4)
   if(!S.lv || u.side === S.cfg.side) say(redPlay() ? 'Torpedoes in the water, bound for '+who+'.'
       : u.cs+' has fired '+n+' Mk 48s at '+who+' from '+Math.round(far)+' nm: about '+Math.round(far/SUB.spd)+' minutes\' run. '
       +(u.torps ? u.torps+' left, '+tubesReady(u)+' tubes ready.' : 'That was her last.'), 'good');
@@ -10576,15 +10576,15 @@ const LEVELS = {
     unlocks:['EA18G', 'AARGM', 'F35C']},
   // ---- the Grey Team's first four (Phase 3). Fighters' arrival times, wave sizes and where the enemy patrols sit are PLACEHOLDERS
   G1:{id:'G1', name:'First Flight', player:'grey', act:1, theatre:'yellow', sides:['grey', 'red', 'blue'],
-    brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and two YF-23s flying with her, between China and Korea. A Red drone patrol of two WZ-7s and four GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides are on their way and arrive at 1:30. Shoot down eight aircraft by 2:30, and lose nothing of yours.',
+    brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and two YF-23s flying with her, between China and Korea. A Red drone patrol of two WZ-7s and four GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides are on their way and arrive at 2:00. Shoot down eight aircraft by 2:30, and lose nothing of yours.',
     points:{a380:[3270, -2700], yf:[3262, -2706], drones:[3150, -2720], p8:[3370, -2640]},
     zones:{},
     start:{grey:[{group:'g-cl1201-1', take:{A380:1}, at:'a380', tag:'a380', order:{kind:'orbit', at:'a380'}},
                  {group:'g-cl1201-1', take:{YF23:2}, at:'yf', mother:'a380', order:{kind:'cap', at:'a380'}}],
            red:[{group:'r-plaaf', take:{WZ7:2, GJ11:4}, at:'drones', order:{kind:'cap', at:'drones'}}],
            blue:[{group:'b-kadena', take:{P8A:2}, at:'p8', order:{kind:'orbit', at:'p8'}}]},
-    waves:{red:[{at:90, units:{FLK:4}, to:'west', order:{at:'a380'}}],                  // 4 J-16s (placeholder)
-           blue:[{at:90, units:{F35:4}, to:'east', order:{at:'a380'}}]},               // 4 F-35As from Korea's side (placeholder)
+    waves:{red:[{at:120, units:{FLK:4}, to:'west', order:{at:'a380'}}],                 // 4 J-16s arrive at 2:00 (softened 23 Dec 2026, was 1:30)
+           blue:[{at:120, units:{F35:4}, to:'east', order:{at:'a380'}}]},              // 4 F-35As from Korea's side at 2:00 (softened 23 Dec 2026, was 1:30)
     home:{red:'west', blue:'east'}, ai:{red:'raider', blue:'raider'},
     win:[{type:'downCount', side:'grey', n:8, by:150}, {type:'loseNone', side:'grey'}],
     lose:[{type:'protect', tag:'a380', what:'the A380'}],
@@ -10597,9 +10597,9 @@ const LEVELS = {
                  {group:'g-habakkuk', take:{M4000:2, LAVI:2, NOVI:2}, at:'grey', order:{kind:'cap', at:'grey'}}],
            blue:[{group:'b-kadena', take:{TKR:1}, at:'tk', tag:'tk1', order:{kind:'orbit', at:'tk'}},
                  {group:'b-kadena', take:{TKR:1}, at:[-10, 548], tag:'tk2', order:{kind:'orbit', at:[-10, 548]}},
-                 {group:'b-kadena', take:{F22:2}, at:'f22', order:{kind:'cap', at:'tk'}}],             // 2 F-22As (placeholder)
+                 {group:'b-kadena', take:{F22:1}, at:'f22', order:{kind:'cap', at:'tk'}}],             // 1 F-22A escort (softened 23 Dec 2026, was 2)
            red:[{group:'r-plaaf', take:{KJ500:1}, at:'kj', tag:'kj', order:{kind:'orbit', at:'kj'}},
-                {group:'r-plaaf', take:{FLK:4}, at:'j16', order:{kind:'cap', at:'kj'}}]},             // 4 J-16s (placeholder)
+                {group:'r-plaaf', take:{FLK:2}, at:'j16', order:{kind:'cap', at:'kj'}}]},             // 2 J-16s round the KJ-500 (softened 23 Dec 2026, was 4)
     home:{grey:'edge', blue:'east', red:'west'},
     win:[{type:'shootDown', tag:'tk1', what:'the first KC-135', by:180}, {type:'shootDown', tag:'tk2', what:'the second KC-135', by:180}, {type:'shootDown', tag:'kj', what:'the KJ-500', by:180},
          {type:'escape', side:'grey', n:6, by:180}],
