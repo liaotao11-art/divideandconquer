@@ -319,6 +319,9 @@
   #brief .introtext,#brief #bp-home,#brief #bp-levels{background:rgba(7,11,17,.78);border-radius:3px;padding:14px 16px;border:1px solid var(--rule);}
   /* each pick card is lifted off the map a touch so its border reads clearly, whatever side's accent tops it */
   #brief .side{background:rgba(17,26,36,.95);box-shadow:0 2px 14px rgba(0,0,0,.45);}
+  /* on the team picker, the team name reads as the heading and the country line sits below it as a smaller sub-line */
+  #teampick .side em{font-size:17px;letter-spacing:.18em;color:var(--ink);margin-bottom:6px;}
+  #teampick .side b{font-size:12.5px;color:var(--ink-dim);font-weight:500;margin-bottom:9px;}
   #brief #bp-side > h2:first-of-type{margin-top:0;}
   @media (min-aspect-ratio: 5/4) and (min-width:900px){ #brief #bp-home,#brief #bp-levels{padding:18px 22px;} }
   /* the Armory: a card for each unit and weapon unlocked, and for each enemy type met */
@@ -12353,10 +12356,17 @@ function levelRoster(r){
       const show = G.flag && G.label.length > 24 ? G.flag : G.label;
       if(show !== G.label) c.title = G.label;
       c.innerHTML = '<div class="cid">'+show+'</div><div class="cmt"></div><div class="bar"><i></i></div>';
-      c.onclick = ()=>{
+      c.onclick = e=>{
         if(!S || S.over) return;
         const ids = S.units.filter(u=>u.alive && u.lvGrp === k).map(u=>u.id);
         if(!ids.length){ sayMine('None of '+G.label+' is up.', 'bad'); return; }
+        if(e && e.shiftKey){                                   // shift-click: add this type to the current selection so a mixed flight can be built (e.g. two fighters + an AEWC, then press 1)
+          const seen = new Set(S.sel);
+          S.sel = S.sel.concat(ids.filter(id=>!seen.has(id)));
+          if(S.sel.length > ids.length) sayMine(S.sel.length+' aircraft selected — press 1 to 9 to assign the flight.', '');
+          hud();
+          return;
+        }
         const already = ids.every(i=>S.sel.includes(i)) && S.sel.length === ids.length;
         S.sel = already ? [] : ids; hud();
       };
@@ -12687,7 +12697,7 @@ const TEAM_MENU = {
         text:'From Alaska to Australia: carrier strike groups, F-22As and F-35As, Taiwan\'s F-16Vs and batteries, Japan\'s Izumo-class carriers. Hold the air, keep the fleets afloat and stop the landing on Taiwan.'},
   red:{name:'RED TEAM', line:'The People\'s Liberation Army.',
        text:'From the Yellow Sea to Diego Garcia: J-20s and J-16s, three carrier groups, the submarine force and the Rocket Force. Push the Americans back and put the landing ashore on Taiwan.'},
-  grey:{name:'GREY TEAM', line:'The designs that were never built.',
+  grey:{name:'GREY TEAM', line:'Experimental.',
         text:'Flying carriers, Habakkuk the ice ship, arsenal ships and the fighters that lost their contests, at war with both sides from the open ocean.'},
 };
 // a level's place on the menu, for a level from LEVELS or the menu's own list
@@ -23811,7 +23821,7 @@ function hudCore(){
       c.className='chip sqn'; c.dataset.afs=i; c.id='chip-af'+i; c.dataset.tab='air';
       c.title = q.nick+' · callsign '+q.cs+' · '+q.model+' · from '+q.from;
       c.innerHTML = '<div class="cid"></div><div class="cmt"></div><div class="bar"><i></i></div>';
-      c.onclick = ()=> selectAfs(i);
+      c.onclick = e=> selectAfs(i, e && e.shiftKey);
       r.appendChild(c);
     }
     // each carrier's squadrons, and after them one card for her strike group: a tap picks up the
@@ -23825,7 +23835,7 @@ function hudCore(){
         c.className='chip sqn'; c.dataset.vfa=i; c.dataset.tab='navy';
         c.title = VFA[i].nick+' · callsign '+VFA[i].cs+' · '+VFA[i].model+(ncv > 1 ? ' · '+WINGS[wingOf(k)].nm : '');
         c.innerHTML = '<div class="cid"></div><div class="cmt"></div><div class="bar"><i></i></div>';
-        c.onclick = ()=> selectSquadron(i);
+        c.onclick = e=> selectSquadron(i, e && e.shiftKey);
         r.appendChild(c);
       }
       if(nbud){
@@ -24277,6 +24287,7 @@ let lastTouch = -1e9;
 const touchEcho = ()=> performance.now() - lastTouch < 900;
 
 function onDown(x,y,n,shift){
+  ptr.shift = !!shift;                                      // held through to the tap, so shift-click can build a mixed-type selection
   zoomTo = null;            // a drag takes the view from wherever a scroll zoom has got to
   ptr.down=true; ptr.moved=false; ptr.sx=x; ptr.sy=y; ptr.lx=x; ptr.ly=y; ptr.t=performance.now();
   ptr.pinch = n>1 ? 1 : 0;
@@ -24373,7 +24384,7 @@ function selectFlight(n){
   hud();
 }
 // A Hornet squadron: every jet of hers in the air, wherever it has got to. Tap again to let go.
-function selectSquadron(i){
+function selectSquadron(i, add){
   if(!S || S.over) return;
   const ids = S.units.filter(u=>u.alive && u.vfa === i).map(u=>u.id);
   if(!ids.length){
@@ -24388,13 +24399,21 @@ function selectSquadron(i){
     hud();
     return;
   }
+  if(add){                                                 // shift-click on the chip: these aircraft join the current selection so a mixed flight can be built up
+    const seen = new Set(S.sel);
+    S.sel = S.sel.concat(ids.filter(id=>!seen.has(id)));
+    S.deckFocus = null;
+    if(S.sel.length > ids.length) say(S.sel.length+' aircraft selected — press 1 to 9 to assign the flight.', '');
+    hud();
+    return;
+  }
   const already = ids.every(id=>S.sel.includes(id)) && S.sel.length===ids.length;
   S.sel = already ? [] : ids;
   S.deckFocus = already ? null : {vfa:i};
   hud();
 }
 // An Air Force squadron, the same way: every jet of it in the area. Tap again to let go.
-function selectAfs(i){
+function selectAfs(i, add){
   if(!S || S.over) return;
   const q = S.afs[i], ids = S.units.filter(u=>u.alive && u.afs === i).map(u=>u.id);
   if(!ids.length){
@@ -24403,6 +24422,13 @@ function selectAfs(i){
     say(k.away ? 'The '+q.sq+' has nobody up yet — the first of '+k.away+' on the way from '+S.baseName+' is out in '+etaShort(next - S.t)+'.'
       : k.base ? 'The '+q.sq+' has nobody up — '+k.base+' still at '+S.baseName+(baseClosed() ? ', grounded until its runways are repaired at about '+tClock(S.baseShut)+'.' : S.autoLaunch ? ', out as places on station open.' : ', and sorties are held.')
       : 'The '+q.sq+' has nobody left.', '');
+    return;
+  }
+  if(add){
+    const seen = new Set(S.sel);
+    S.sel = S.sel.concat(ids.filter(id=>!seen.has(id)));
+    if(S.sel.length > ids.length) say(S.sel.length+' aircraft selected — press 1 to 9 to assign the flight.', '');
+    hud();
     return;
   }
   const already = ids.every(id=>S.sel.includes(id)) && S.sel.length===ids.length;
@@ -24554,7 +24580,13 @@ function tap(sx, sy){
     return;
   }
   if(hit && hit.side==='blue'){
-    if(S.sel.includes(hit.id)) S.sel = S.sel.filter(i=>i!==hit.id);
+    // shift-click adds the unit to the current selection instead of replacing, so a mixed flight can be built one tap at a time — e.g. two fighters and an AEWC, then press 1 to assign it to a flight
+    const add = !!ptr.shift && !hit.T.ship && !hit.T.sub;
+    if(add){
+      if(S.sel.includes(hit.id)) S.sel = S.sel.filter(i=>i!==hit.id);
+      else S.sel = S.sel.concat(hit.id);
+      if(S.sel.length > 1) say(S.sel.length+' aircraft selected — press 1 to 9 to assign the flight.', '');
+    } else if(S.sel.includes(hit.id)) S.sel = S.sel.filter(i=>i!==hit.id);
     else {
       S.sel = [hit.id];
       if(hit.T.ship) say((hit.T.carrier ? upFirst(nameOf(hit)) : hit.cs)+' selected — tap open water to send her.', '');
