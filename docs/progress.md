@@ -288,9 +288,16 @@
   - `stepBody` caller: in L12 the auto-fire gate is overridden so Blue TLAMs and Red CJ-10s fire whoever the player is. `stepLevelTlam` has the same override inside.
   - `stepVulture`: fighter candidates now include ground `cmdAsset` targets in L12 (new `gnd` flag on each C entry). Fighters with AGM or ASM can be assigned to an airfield; the order becomes `strike` under Red doctrine.
   - Seeded hands-off B12 debug ends at t=442 min with Blue eliminated — no hardCap needed. `t37-eliminate` now 25/25 with per-side kill and cmdAsset-loss checks over 300 min for all three L12s.
+- **Group 2 — open items (commits `9ee9f42`, `d1939cf`, `ad591b2`, `0835a3a`, `ea0ad5f`).**
+  - Step 7: `VET_KILLS` 2/5/9 → 3/7/12; `VET_HIT` +8/+16/+25% → +6/+12/+20%; `VET_EVA` mirrored; `VET_TURN` 0.9/0.8/0.7 → 0.92/0.84/0.75. `t31` all 48 pass.
+  - Step 4: G1 fighter waves at 2:00 instead of 1:30; G2 blue escort F-22s 2→1, red J-16 CAP 4→2; G4 `SUB_UP` 4→2 in a level only (war keeps 4). `t20` still 21/21; scripted wins for G1/G2/G4 still deferred to Phase 7 balance work, as before.
+  - Step 5: in a level `hudRed` hides a-dash's war label "Back to the plan" (a SAM/radar override still shows it); `hudCore` Blue hides a-dash "Supercruise" and replaces a-tank "Tanker refuel" with "Home · refuel & rearm". `hudGrey` had no war-flavoured labels.
+  - Step 3: `levelGroup` now stores the oob's `flag`; the sidebar chip shows the flag (e.g. "USS George Washington (CVN-73)") when the full name is > 24 characters, and the chip's `title` carries the full name.
+  - Step 6 (partial): `stepAew`/`stepHVA` threat loops use `hostile(u, b)` in a three-way level; `stepSub` clearing picks away from any hostile warship; `stepBlueCmd` now runs whenever Blue is AI-driven (not only in Red-player levels). `stepJASDF`'s S.aRed loop is still Red-only — deferred to Phase 7 where a Grey wing opposite Japan would first expose it.
 
 ## Next
-- Phase 6 Step 3 onward: text truncation audit, G1/G2/G4 softenings, war-flavoured UI out, three-sided migration, veteran numbers, chevrons, medals, briefing cards, announcer, hand playtest.
+- Phase 6 Group 3: rank chevrons on inspector / roster / plot, medals strip on debrief, modal briefing cards, announcer cards replacing the toast.
+- Phase 6 Group 4 / Gate 6: hand playtest at 1366×1024 and 1920×1080.
 - Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
