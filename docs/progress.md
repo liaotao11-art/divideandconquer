@@ -294,9 +294,13 @@
   - Step 5: in a level `hudRed` hides a-dash's war label "Back to the plan" (a SAM/radar override still shows it); `hudCore` Blue hides a-dash "Supercruise" and replaces a-tank "Tanker refuel" with "Home · refuel & rearm". `hudGrey` had no war-flavoured labels.
   - Step 3: `levelGroup` now stores the oob's `flag`; the sidebar chip shows the flag (e.g. "USS George Washington (CVN-73)") when the full name is > 24 characters, and the chip's `title` carries the full name.
   - Step 6 (partial): `stepAew`/`stepHVA` threat loops use `hostile(u, b)` in a three-way level; `stepSub` clearing picks away from any hostile warship; `stepBlueCmd` now runs whenever Blue is AI-driven (not only in Red-player levels). `stepJASDF`'s S.aRed loop is still Red-only — deferred to Phase 7 where a Grey wing opposite Japan would first expose it.
+- **Group 3 — C&C polish (commits `e97e4e4`, `85a7002`, `3126f09`, `4fcf396`).**
+  - Step 8: Inspector header shows a chevron suffix (▲ / ▲▲ / ▲▲▲) after a veteran's name on your own side. Roster chip's cmt line gets a muted "▲×N" tail when a group has aces. Plot chevrons were in since Phase 4.
+  - Step 9: Up to three medals at the top of the debrief when the level is won. `medalArt(kind, side)` returns inline SVG of a ribbon over a disc with one of five glyphs (ace, perfect, no losses, deep strike, clean sweep), in the player's team colour. `medalsFor` picks the top three by priority.
+  - Step 10: `levelIntroHtml` is now a four-section modal — Objectives, Your forces, Reinforcements, Situation — with a "Begin" button. The clock stays held via `S.gate` until Begin.
+  - Step 11: Each toast line gets a kind tag — Threat, Contact, Objective, Loss — classified from the text and the kind flag. A card holds while the pointer is on it and dismisses 4 s after the pointer leaves; otherwise 8 s on a computer, 5.5 s on a phone. The log and `say.last` are unchanged.
 
 ## Next
-- Phase 6 Group 3: rank chevrons on inspector / roster / plot, medals strip on debrief, modal briefing cards, announcer cards replacing the toast.
 - Phase 6 Group 4 / Gate 6: hand playtest at 1366×1024 and 1920×1080.
 - Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
