@@ -307,9 +307,14 @@
   - **Title page.** `#brief` now opens with a landscape hero band full of the Pacific — Asia on the left, the Americas on the right, drawn from Natural Earth 1:110m land polygons as one inline SVG path (~22 KB), with the title centred over it.
   - **A+C zoom.** `zoomRange()`'s ceiling is roughly 3× deeper (`cw/W0, ch/H)*0.95*15`). `airSc()` floors to `AIR_MIN_PX` (36 px) so an aircraft reads as a drawing at every zoom; the shape fallback (`airShaped`) is retired and always returns false. `t29-air-zoom` updated.
 
+## Phase 7 step 1: AI-only L12 balance harness (23 December 2026)
+- **`tests/t39-balance-l12.mjs`** runs hands-off three-way L12 games with fixed seeds, rotating the viewer across blue/red/grey. Each run reports elapsed clock, per-side aircraft losses, cmdAssets left and the lead (most cmdAssets at the clock). Writes `docs/balance-log.md`. Driven by `BALANCE_SEEDS=…` and `BALANCE_MAX_MIN=…`; default is 3 runs at 500 min, the full battery is 20 per side.
+- **First findings from the default 3-run batch.** No run ends by full elimination in 500 min: the AI leaves at least 2 cmdAssets on every side. Red loses far fewer aircraft than Blue or Grey (2–3 vs 38–103). Grey led once, tied twice. Logged in `docs/balance-log.md`.
+- **Title-page map hero** restored as a full-screen background in the game's own palette; team heading enlarged with the country line as a sub-line; Grey Team reads "Experimental." Shift-click on the plot or on a roster chip adds those units to the current selection so a mixed flight (two fighters + an AEWC, a strike pair + its tanker) can be built and bound to keys 1-9.
+
 ## Next
 - Gate 6 hand playtest itself: the designer scores the script on the two viewports.
-- Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
+- Phase 7: run the full 20-per-side battery, and tune `FORCES.strength` + `stepVulture` pressure so each side hits the Normal 25–40 % target. Make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.
