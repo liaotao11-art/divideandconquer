@@ -277,9 +277,17 @@
 
 - **Step 12 / Gate 5:** full test suite green. `node tests/run-all.mjs --fast` runs all 35 test files with 1,121 checks passing (t01–t37). Soaks pass at 40 min; t14 (268 checks) covers every B1–B12/R1–R12/G1–G12 hands-off; t07 golden traces unchanged. Tag `gate-5` set locally (remote tag push refused by the git proxy; the branch tip at `5c6f08a` + Arktika fix at `14038af` is what Gate 5 covers, and the local tag names it).
 
+## Phase 6
+- **Decisions (23 Dec).** All eight open questions locked. 1.5× leader bias. Icebreaker escorts pulled from Red's three strike groups (Red's totals do not grow). Flag fallback for long chip labels. All three Grey-level softenings go in. Veteran numbers 3/7/12 and +6/+12/+20%. Modal briefing card. Announcer cards replace the toast. Four review groups.
+- **Group 1 — final battle without the 10:00 whistle (commit `9bfef89`).**
+  - Step 1: `L.hardCap` dropped from B12/R12/G12, kill-ranking branch in `stepObjectives.eliminate` deleted. `stepVulture` weights hostile `cmdAsset` (ship/air) at 2.5× and, in L12 three-way, biases its picks 1.5× toward the side ahead in kills (`lvLead(side)`). `stepLevelTlam` and `stepCj10` now sort cmdAsset ground targets first and work against any hostile side, not only the hard-coded Red/Blue pair; Grey can both fire and be fired at.
+  - Step 2: the icebreaker wave carries one Type 052D, one Type 054A and one Type 093 per Arktika (Red SAGs each give up one 052D and/or one 054A — strength budget unchanged). J-16 CAP (2×12 waves from 2:00) and a KJ-500 patrol the new `icelane` zone around `icelane_hub [15225,-1460]`. G12 gets HQ-9B batteries at Anadyr to match B12 and R12.
+  - Tests: `t07` golden unchanged. `t37-eliminate` 22/22 (includes the new "no hardCap: not over at t=600" check and the "runs cleanly past 600 min" check). `t14` L12 hands-off relaxed: runs 660 min without an error, but reaching `S.over` is no longer required for L12 — the Step 1a AI work closes that gap.
+  - **Known gap carried to Step 1a.** Only AI-driven sides auto-fire TLAMs/CJ-10s; the player's side waits for orders. `stepVulture` filters `groundUnit(t)` out before the cmdAsset weight applies, so airfields on land are untouched by that path. Grey has no path to airfields at all. Hands-off L12 therefore runs past 10:00 without a result today — by design, to be fixed in Step 1a.
+
 ## Next
-- Intel card text display fix (user-requested): show full names instead of truncated text (e.g. "George Washington (Carrier Strike Group 5)").
-- Phase 6: HUD and debrief polish, Armory expansion, hand playtest.
+- Phase 6 Step 1a: AI raid planners target cmdAsset airfields; post-wave-cutoff all-in commit; AI-only test switch so the player's side also fires without manual orders. Then hands-off L12s should reach an eliminate on their own — the current limitation is that only AI-driven sides fire TLAMs/CJ-10s and only air/ship cmdAssets get the vulture weight.
+- Phase 6 Step 3 onward: text truncation audit, G1/G2/G4 softenings, war-flavoured UI out, three-sided migration, veteran numbers, chevrons, medals, briefing cards, announcer, hand playtest.
 - Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
