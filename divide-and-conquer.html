@@ -11446,7 +11446,7 @@ function levelPlace(L, side, e){
   if(e.form === 'group') return levelPlaceGroup(L, side, e);   // a whole strike group, as its order of battle prescribes
   const [px, py] = lvPoint(L, e.at), out = [];
   const types = T=>Object.keys(T).map(t=>TYPE[t].n).join(' and ');
-  const T0 = e.take, grp = levelGroup(side, e.form === 'csg' ? oobName(e.group) : e.group ? (GREY_GROUP_NM[e.group] ? oobName(e.group)+' · '+types(T0) : types(T0)) : (e.label || types(T0)), T0);
+  const T0 = e.take, grp = levelGroup(side, e.form === 'csg' ? oobName(e.group) : e.group ? (GREY_GROUP_NM[e.group] ? oobName(e.group)+' · '+types(T0) : types(T0)) : (e.label || types(T0)), T0, e.group ? oobFlag(e.group) : null);
   if(e.form === 'csg'){
     // the carrier (Blue's CVN or Red's CV), her escorts in a ring round her
     const red = !T0.CVN, cvn = red ? addUnit('CV', px, py, {side, orbit:[px, py], home:[px, py], cvi:0, cs:e.cs || 'CV', nm:e.nm || 'the carrier', lvTag:e.tag || 'cv', hdg:0})
@@ -11501,7 +11501,7 @@ function levelPlaceGroup(L, side, e){
   const [px, py] = lvPoint(L, e.at), out = [], T0 = e.take || groupTake(e.group);
   const all = Object.assign({}, T0);                                      // what the card counts: the aircraft aboard too
   for(const t in T0) if(TYPE[t].flycv) for(const k in (FLYCV_LOAD[t] || {})) all[k] = (all[k] || 0) + FLYCV_LOAD[t][k]*T0[t];
-  const grp = levelGroup(side, oobName(e.group), all), hdg = side === 'blue' ? Math.PI : 0;
+  const grp = levelGroup(side, oobName(e.group), all, oobFlag(e.group)), hdg = side === 'blue' ? Math.PI : 0;
   const add = (ty, x, y, o)=>{ const u = levelAdd(ty, x, y, Object.assign({side, grp, hdg, cs:TYPE[ty].n}, o || {})); out.push(u); return u; };
   const cvT = Object.keys(T0).find(t=>TYPE[t].carrier), flyT = Object.keys(T0).filter(t=>TYPE[t].flycv);
   if(cvT){
@@ -12247,14 +12247,17 @@ function levelWave(L, side, units, at, order, grp, tag, opts){
   }
 }
 let V_SEQ = 0;
-// a group of a level's units, for its card in the sidebar: a start entry or a wave, with what it began with
-function levelGroup(side, label, units){
+// a group of a level's units, for its card in the sidebar: a start entry or a wave, with what it began with.
+// The optional flag is the oob's short tag (e.g. "USS George Washington (CVN-73)"); the chip falls back to it
+// when the full label would wrap past two lines.
+function levelGroup(side, label, units, flag){
   const V = S.lv, k = side+':g'+Object.keys(V.grp).length;
   let n = 0, tab = 'air'; for(const t in units){ n += units[t]; const T = TYPE[t]; tab = T.ship || T.sub ? 'navy' : (T.hva && !T.flycv) || T.aew || T.asw || T.tanker ? 'sup' : tab === 'air' ? 'air' : tab; }   // (an air group's card is on the Air Force tab)
-  V.grp[k] = {side, label, n, tab};
+  V.grp[k] = {side, label, n, tab, flag: flag || null};
   return k;
 }
 function oobName(gid){ const g = oobGroup(gid); return g ? g.name : gid; }
+function oobFlag(gid){ const g = oobGroup(gid); return g && g.flag ? g.flag : null; }
 // the level's own sidebar: the timetable of your waves at the top of the Air tab, then a card for each of your groups
 function levelRoster(r){
   const V = S.lv, me = S.cfg.side, keys = ['wv'].concat(Object.keys(V.grp).filter(k=>V.grp[k].side === me));
@@ -12265,7 +12268,10 @@ function levelRoster(r){
     for(const k of keys.slice(1)){
       const G = V.grp[k], c = document.createElement('button');
       c.className = 'chip'+(G.tab === 'navy' ? ' wide' : ''); c.dataset.lg = k; c.dataset.tab = G.tab;
-      c.innerHTML = '<div class="cid">'+G.label+'</div><div class="cmt"></div><div class="bar"><i></i></div>';
+      // show the short flag when the full name would wrap past two lines; the full name is in the title
+      const show = G.flag && G.label.length > 24 ? G.flag : G.label;
+      if(show !== G.label) c.title = G.label;
+      c.innerHTML = '<div class="cid">'+show+'</div><div class="cmt"></div><div class="bar"><i></i></div>';
       c.onclick = ()=>{
         if(!S || S.over) return;
         const ids = S.units.filter(u=>u.alive && u.lvGrp === k).map(u=>u.id);
