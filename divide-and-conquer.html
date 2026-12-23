@@ -12819,12 +12819,35 @@ function levelObjCards(live){
 }
 // the objectives card that opens a level, with the clock stopped
 function levelIntroHtml(){
-  const L = lvDef();
-  return '<div class="os-body"><button class="pop-x os-x" id="os-x" aria-label="Close the objectives and start">✕</button>'
-    + '<h1 id="os-h"><em>'+levelLabel(L)+' · THE OBJECTIVES</em>'+L.name+'</h1>'
-    + (L.brief ? '<p class="os-lead">'+L.brief+'</p>' : '') + levelObjCards(false)
+  const L = lvDef(), me = L.player;
+  // your forces at the start: aircraft and ships, counted from the units on the map already (what start placed).
+  // In strict fog the computer's budget is not shown, only your own (per the outline).
+  const mine = S.units.filter(u=>u.alive && u.side === me);
+  const groups = {};
+  for(const u of mine){
+    const k = (u.T.ship || u.T.sub) ? 'ships' : u.T.aew ? 'aew' : u.T.tanker ? 'tanker' : u.T.hva ? 'hva' : u.T.fighter ? 'air' : 'ground';
+    const t = u.T.n; groups[k] = groups[k] || {}; groups[k][t] = (groups[k][t] || 0) + 1;
+  }
+  const label = {air:'Air', aew:'Early warning', tanker:'Tankers', hva:'Support', ships:'Ships', ground:'Ground'};
+  const forceRows = [];
+  for(const k of ['air', 'aew', 'tanker', 'hva', 'ships', 'ground']){
+    if(!groups[k]) continue;
+    const parts = Object.entries(groups[k]).map(([t, n])=>n+' × '+t).join(', ');
+    forceRows.push('<tr><td class="k">'+label[k]+'</td><td>'+escH(parts)+'</td></tr>');
+  }
+  const forces = forceRows.length ? '<h3>Your forces</h3><table>'+forceRows.join('')+'</table>' : '';
+  // reinforcements — your waves, with when each is due and what it brings. A choose-one wave lists its packages.
+  const waves = (S.lv.waves || []).filter(w=>w.side === me && w.kind !== 'salvo');
+  const wrows = waves.map(w=>'<tr><td class="k">'+(w.due > 0 ? tClock(w.due).slice(2) : 'from start')+'</td>'
+    + '<td>'+(w.choose ? 'pick one: '+w.choose.map(pkgWords).join(' or ') : pkgWords(w.units))+'</td></tr>').join('');
+  const reinf = wrows ? '<h3>Reinforcements</h3><table>'+wrows+'</table>' : '';
+  return '<div class="os-body"><button class="pop-x os-x" id="os-x" aria-label="Close the briefing and start">✕</button>'
+    + '<h1 id="os-h"><em>'+levelLabel(L)+' · BRIEFING</em>'+L.name+'</h1>'
+    + '<h3>The objectives</h3>' + levelObjCards(false)
+    + forces + reinf
+    + (L.brief ? '<h3>Situation</h3><p class="os-lead">'+L.brief+'</p>' : '')
     + '<p class="small">The boxes at the top of the screen keep the count as you play; tap one to see this again.</p>'
-    + '</div><div class="os-foot"><button class="go" id="os-go">Start the level</button></div>';
+    + '</div><div class="os-foot"><button class="go" id="os-go">Begin</button></div>';
 }
 // the objectives, as they stand, in the pop-up from the status strip
 function levelObjHtml(){
