@@ -302,6 +302,11 @@
 
 - **Group 4 — Gate 6 playtest script (commit `acae88b`).** A nine-section hand-playtest script at docs/plans/phase-6-playtest.md the designer runs on a 1366×1024 tablet and a 1920×1080 computer. Each step is scored OK / Rough / Block; the gate passes when nothing is Block. Confirmed clean after Group 3: t04 10/10, t07 12/12, t15 96/96, t18 41/41, t20 21/21, t29 26/26, t31 48/48. t14 (full hands-off Blue 1 and Red 1 plus all 36 level-checks) times out past 900 s in --fast; not re-run post-Group-3, but Group 3 changes are presentation-layer only (no simulation or scoring touched).
 
+- **Post-Group-4 designer feedback — three shipped (commits `7fcd726`, `cdd90b0`).**
+  - **Carrier CAP.** In a Blue-played level a carrier fighter without an order of yours flies a slow racetrack round her carrier (one lap in about twenty minutes, each jet a different phase, 22 nm from the boat). Sent somewhere she goes; once the waypoint is reached the CAP picks her up again. `blueCommit` no longer auto-targets player-side carrier fighters in a Blue level, so they stay on patrol until you direct them; the war's goldens are untouched.
+  - **Title page.** `#brief` now opens with a landscape hero band full of the Pacific — Asia on the left, the Americas on the right, drawn from Natural Earth 1:110m land polygons as one inline SVG path (~22 KB), with the title centred over it.
+  - **A+C zoom.** `zoomRange()`'s ceiling is roughly 3× deeper (`cw/W0, ch/H)*0.95*15`). `airSc()` floors to `AIR_MIN_PX` (36 px) so an aircraft reads as a drawing at every zoom; the shape fallback (`airShaped`) is retired and always returns false. `t29-air-zoom` updated.
+
 ## Next
 - Gate 6 hand playtest itself: the designer scores the script on the two viewports.
 - Phase 7: balance (20 three-way final-battle runs per setup; Normal 25–40% win targets per side), make Grey levels 1/2/4 winnable.
