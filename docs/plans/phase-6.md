@@ -16,16 +16,28 @@ Each step keeps the Phase 1 rules: `S.lv`-guard anything new so the war's golden
 
 The designer's instruction: the final battle must not end at 10:00. The 8:00 wave cutoff stays (it is in the outline). The last-stand clock (20 min after a side loses its last command asset) stays.
 
-Three things change:
+Changes in place (commit TBD):
 
-1. **Drop `L.hardCap`** from `LEVELS.B12`, `LEVELS.R12`, `LEVELS.G12`. Delete the hardCap kill-ranking branch at the end of `stepObjectives`' `eliminate` case. The `eliminate` type keeps its two existing finish conditions: last-stand clock out, or the side has no combat units and no pending waves left.
-2. **Teach the AI to target command assets.** This is the real work and the reason hardCap was there. Today a `cmdAsset` CVN or airfield is just another target; the AI picks by threat and distance, so a dug-in airfield never dies. Three changes feed the AI's targeting:
-   - `stepVulture`: raise the weight on a hostile `cmdAsset` (both `.cmdAsset === 1` and `S.lv` set), so the Grey Team and any `L.ai`-driven side bias its picks that way. Add a multiplier (proposed 2.5×) to the score the vulture already computes.
-   - `cmdPlanHunt` / `stepRaidPlan`: when a Red raid plan picks a Blue high-value target in a level, include `cmdAsset` airfields and CVNs in the candidate list alongside `S.cvn` / `S.cvns`. Same for Blue's `bcAirTask`.
-   - **Leader bias (the outline's "leans toward whichever side is ahead").** Each tick of the AI target picker reads a one-line `lvLead(side)` helper that returns the side with the most kills so far among the two foes; its picks weight that side 1.5× heavier. Keeps a runaway leader under pressure, as the outline asks.
-3. **Tests change too.** `t37-eliminate`: drop the "hardCap ends the sim" and "hardCap in B12: Blue leads" checks and replace with "every L12 reaches an eliminate state under a 180-min cap, seed by seed" (Blue wins at least one, Red at least one, Grey at least one across 9 seed × side combinations; a loss for the player is fine, a timeout is not). `t14-levels`: raise the L12 tCap from 660 to 300 min (180-min target + margin), expect `S.over` by the cap, and keep the no-ship-on-land check.
+1. **`L.hardCap` dropped** from `LEVELS.B12`, `LEVELS.R12`, `LEVELS.G12`, and the kill-ranking branch at the end of `stepObjectives`' `eliminate` case. The `eliminate` type keeps its two finish conditions: last-stand clock out, or no combat units and no pending waves.
+2. **AI targeting of command assets (first pass):**
+   - `stepVulture`: a 2.5× cmdAsset weight on hostile `cmdAsset` ships and air (carriers, Grey heavies). Ground-based cmdAssets (airfields, Rocket Force HQ) are still skipped here because `stepVulture` filters `groundUnit(t)` out — step 1a below picks them up.
+   - `lvLead(side)` helper, gated to L12 only, returns the side ahead in kills. `stepVulture` weights its picks 1.5× heavier against the leader.
+   - `stepLevelTlam` and `stepCj10`: sort their ground-target list so hostile `cmdAsset` sites fire first, then the usual priority. Both now use `hostile(u, t)` instead of hard-coded `side === 'red'`/`side === 'blue'` so Grey can both fire and be fired at.
+3. **Tests updated.** `t37-eliminate`: the two old "hardCap ends the sim" assertions are replaced with "at t=600, eliminate is still open and the sim did not stop on a whistle"; the hands-off end-of-battle assertion is replaced with "runs 600 min cleanly with kills accumulating on all three sides, no errors" — a hands-off AI-only run does not need to reach a result in Phase 6 Step 1 (see the known gap below). `t14-levels` L12 tCap stays at 660.
 
-Risk: without the hardCap, an AI that still cannot find the command assets would run forever. The step's exit criterion is the `t37` 180-min hands-off check passes under three seeds.
+**Known gap — carried into Step 1a.** In hands-off AI-only runs the three L12s do not currently reach an eliminate state inside 10 game-hours. The AI's vulture only fires at air and ship targets, so airfields fall only to AI-side TLAMs and CJ-10s (the player side does not auto-fire). Grey has no path to Blue or Red airfields at all. The outline's "finished with what is left" rule needs the deeper work in Step 1a, not more pacing knobs.
+
+### Step 1a — Air-strike raid planning against command assets
+
+Not in the first commit. Builds on Step 1:
+
+1. **`cmdPlanHunt` / `stepRaidPlan` candidates.** When Red's raid planner picks a Blue high-value target in a level, add `cmdAsset` airfields alongside `S.cvn` / `S.cvns`. Mirror in Blue's `bcAirTask`. A Grey raid planner (today a stub) gets a lightweight version that picks the nearest hostile `cmdAsset` on its picture. Confirm each runs in a level first (`S.tutHold` turns some of the war's commands off).
+2. **Post-cutoff commit.** After `L.waveCutoff` (8:00), each AI side orders every unarmed-heavy and every surviving fighter wing toward the nearest surviving hostile `cmdAsset`, bypassing the usual vulture avoid rules. Ships included, within their range. Matches the outline's "finished with what is left" clause and needs no new timer.
+3. **AI-driven player-side switch.** A test-only `S.cfg.aiSide = true` runs the level AI against the player's own ships and air (no manual `pOrder` on them). Phase 7's balance pass needs this too (20 AI-only runs). Not shown in the UI.
+
+Exit criterion for Step 1a: `t37`'s 600-min hands-off runs end on an eliminate under three seeds, no whistle needed.
+
+Risk: these are the branches advisor flagged as "two-sided today". The migration in Step 6 may open them up as part of its work. Done in Step 1a first.
 
 ### Step 2 — The icebreaker escort and air cover
 

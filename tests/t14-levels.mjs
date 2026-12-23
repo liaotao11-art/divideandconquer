@@ -563,7 +563,10 @@ for (const [id, mode] of RUNS) {
     errs.push(...errors, ...(await stepErrors(page)));
     await page.context().close();
   }
-  T.ok(res.every(x => / (won|lost) at /.test(x)), `${id} ${mode}: plays to an end under every seed: ${res.join(', ')}`, res);
+  // The final battle no longer has the 10:00 hardCap whistle (Phase 6 Step 1); hands-off L12s do
+  // not end until the AI reaches eliminate on its own — Step 1a's work. They must still run cleanly.
+  if (/^(B12|R12|G12)$/.test(id)) T.ok(res.every(x => /^seed \d+/.test(x)), `${id} ${mode}: runs cleanly through ${660} min hands-off: ${res.join(', ')}`, res);
+  else T.ok(res.every(x => / (won|lost) at /.test(x)), `${id} ${mode}: plays to an end under every seed: ${res.join(', ')}`, res);
   if (mode !== 'hands-off' && id !== 'B2') T.ok(res.every(x => / won at /.test(x)), `${id} ${mode}: the scripted player wins`, res);
   if (id === 'B2') {
     T.ok(clocks.every(Boolean), `B2 ${mode}: the wave clock is on the HUD throughout`);

@@ -7360,14 +7360,16 @@ function stepWz(u, dt){
 function stepCj10(){
   if(S.t < CJ.first || S.t < (S.cjNext||0)) return;
   S.cjNext = S.t + CJ.gap;
-  const ships = S.units.filter(u=>u.alive && u.side === 'red' && u.T.ship && u.cj10 > 0 && !u.inPort && u.alive && (S.t - (u.cjT||-99)) >= 2);
+  const ships = S.units.filter(u=>u.alive && u.T.ship && u.cj10 > 0 && !u.inPort && u.alive && (S.t - (u.cjT||-99)) >= 2);
   if(!ships.length) return;
-  const tg = S.units.filter(z=>z.alive && z.side === 'blue' && boardFixed(z) && groundKnown(z) );
+  const tg = S.units.filter(z=>z.alive && boardFixed(z) && groundKnown(z));
   if(!tg.length) return;
-  // the early-warning radars first, then the batteries' own
-  tg.sort((a,b)=>(b.T.fixed ? 1 : 0) - (a.T.fixed ? 1 : 0));
+  // command assets first (so the final battle's airfields take fire), then the early-warning
+  // radars, then the batteries' own
+  tg.sort((a,b)=>(b.cmdAsset ? 1 : 0) - (a.cmdAsset ? 1 : 0) || (b.T.fixed ? 1 : 0) - (a.T.fixed ? 1 : 0));
   for(const u of ships){
     for(const t of tg){
+      if(!hostile(u, t)) continue;
       const need = gndNeed(t, 'CJ10');
       if(need <= 0 || boardLoad(t, u.id) >= need) continue;
       if(dist(u, t) > CJ.rng) continue;
@@ -7415,9 +7417,10 @@ function stepLevelTlam(){
       const need = gndNeed(t, 'TLAM');
       if(need <= 0 || boardLoad(t, u.id) >= need) continue;
       if(dist(u, t) > WPN.TLAM.rng * 0.95) continue;
-      tgts.push({t, d:dist(u, t), need});
+      tgts.push({t, d:dist(u, t), need, cmd:t.cmdAsset ? 1 : 0});
     }
-    tgts.sort((a, b)=>a.d - b.d);
+    // command assets first (so the final battle's airfields and HQ take fire), then nearest.
+    tgts.sort((a, b)=>(b.cmd - a.cmd) || (a.d - b.d));
     for(const {t, need} of tgts){
       if(u.tlam <= 0) break;
       const n = Math.min(u.tlam, TLAM.salvo, Math.max(1, need));
@@ -11168,9 +11171,9 @@ const LEVELS = {
             anadyr:thPt('arctic', 177.5, 64.73), provideniya:thPt('arctic', -173.23, 64.44),
             r_df26:thPt('arctic', 177.5, 64.73),
             g_sea:[15320, -1480], g_uly1:[15280, -1470], g_uly2:[15360, -1475], g_cl:[15340, -1460],
-            r_ice1:[15200, -1460]},
-    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
-    waveCutoff:480, hardCap:600,
+            r_ice1:[15200, -1460], icelane_hub:[15225, -1420]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}, icelane:{x0:15170, y0:-1480, x1:15280, y1:-1360, name:'the icebreaker lanes'}},
+    waveCutoff:480,
     start:{blue:[{group:'b-csg5', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg1', form:'csg', tag:'bcv1', cmdAsset:1, label:'CSG 5'},
                  {group:'b-csg5', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg1', deck:1, label:'CSG 5 air wing'},
                  {group:'b-csg1', take:{CVN:1, CG:1, DDG:2, OILER:1}, at:'bl_csg2', form:'csg', tag:'bcv2', cmdAsset:1, label:'CSG 1'},
@@ -11182,11 +11185,11 @@ const LEVELS = {
                  {take:{SITE_A:1}, at:'nome', tag:'nome', cmdAsset:1, label:'Nome air base'},
                  {take:{SITE_A:1}, at:'kotzebue', tag:'kotzebue', cmdAsset:1, label:'Kotzebue air base'},
                  {group:'b-alaska', take:{F22:8}, at:'nome', order:{kind:'cap', zone:'strait'}, label:'F-22A sweep'}],
-           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:1, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
                 {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
-                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
                 {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
-                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
                 {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
                 {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
                 {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'},
@@ -11207,7 +11210,9 @@ const LEVELS = {
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
                 {at:60, units:{H6K:2}, from:'west', every:90, count:5, label:'H-6K strike'},
-                {at:180, units:{ARKTIKA:2}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}],
+                {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
+                {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
+                {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
            grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
                  {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
     home:{blue:'east', red:'west', grey:'north'}, ai:{red:'aggressive', grey:'raider'},
@@ -11226,14 +11231,14 @@ const LEVELS = {
             bl_csg1:[15460, -1140], bl_csg2:[15500, -1120], bl_csg3:[15440, -1160], bl_csg4:[15480, -1120],
             nome:thPt('arctic', -165.41, 64.50), kotzebue:thPt('arctic', -162.6, 66.9),
             g_sea:[15320, -1480], g_uly1:[15280, -1470], g_cl:[15340, -1460],
-            r_ice1:[15200, -1460]},
-    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
-    waveCutoff:480, hardCap:600,
-    start:{red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+            r_ice1:[15200, -1460], icelane_hub:[15225, -1420]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}, icelane:{x0:15170, y0:-1480, x1:15280, y1:-1360, name:'the icebreaker lanes'}},
+    waveCutoff:480,
+    start:{red:[{group:'r-shandong', take:{CV:1, T55:1, T52:1, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
                 {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
-                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
                 {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
-                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
                 {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
                 {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
                 {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'},
@@ -11261,7 +11266,9 @@ const LEVELS = {
     waves:{red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
                 {at:60, units:{H6K:2}, from:'west', every:90, count:5, label:'H-6K strike'},
-                {at:180, units:{ARKTIKA:2}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}],
+                {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
+                {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
+                {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
            blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep from Alaska'},
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
            grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
@@ -11281,9 +11288,9 @@ const LEVELS = {
             nome:thPt('arctic', -165.41, 64.50), kotzebue:thPt('arctic', -162.6, 66.9),
             r_csg1:[15200, -1110], r_csg2:[15220, -1095], r_csg3:[15180, -1115],
             anadyr:thPt('arctic', 177.5, 64.73), provideniya:thPt('arctic', -173.23, 64.44),
-            r_ice1:[15200, -1460]},
-    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}},
-    waveCutoff:480, hardCap:600,
+            r_ice1:[15200, -1460], icelane_hub:[15225, -1420]},
+    zones:{strait:{x0:15300, y0:-1300, x1:15450, y1:-1140, name:'the Bering Strait'}, icelane:{x0:15170, y0:-1480, x1:15280, y1:-1360, name:'the icebreaker lanes'}},
+    waveCutoff:480,
     start:{grey:[{group:'g-habakkuk', take:{HABAKKUK:1}, at:'g_sea', tag:'ghab', cmdAsset:1, label:'Habakkuk'},
                  {group:'g-habakkuk', take:{AS01:3, ANCHAR:4}, at:'g_sea', label:'Habakkuk group'},
                  {group:'g-habakkuk', take:{X32:12, MIG29K:8}, at:'g_sea', deck:1, label:'Habakkuk air wing'},
@@ -11305,21 +11312,24 @@ const LEVELS = {
                  {group:'b-csg9', take:{F18:12, F35C:4, E2D:2}, at:'bl_csg4', deck:1, label:'CSG 9 air wing'},
                  {take:{SITE_A:1}, at:'nome', tag:'nome', cmdAsset:1, label:'Nome air base'},
                  {take:{SITE_A:1}, at:'kotzebue', tag:'kotzebue', cmdAsset:1, label:'Kotzebue air base'}],
-           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
+           red:[{group:'r-shandong', take:{CV:1, T55:1, T52:1, T54A:1}, at:'r_csg1', form:'csg', cs:'Shandong', nm:'the Shandong', tag:'rcv1', cmdAsset:1, label:'Shandong group'},
                 {group:'r-shandong', take:{J15:12}, at:'r_csg1', deck:1, label:'Shandong air wing'},
-                {group:'r-fujian', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
+                {group:'r-fujian', take:{CV:1, T55:1, T52:2}, at:'r_csg2', form:'csg', cs:'Fujian', nm:'the Fujian', tag:'rcv2', cmdAsset:1, label:'Fujian group'},
                 {group:'r-fujian', take:{J35:8, J15T:4, KJ600:1}, at:'r_csg2', deck:1, label:'Fujian air wing'},
-                {group:'r-liaoning', take:{CV:1, T55:1, T52:2, T54A:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
+                {group:'r-liaoning', take:{CV:1, T55:1, T52:1}, at:'r_csg3', form:'csg', cs:'Liaoning', nm:'the Liaoning', tag:'rcv3', cmdAsset:1, label:'Liaoning group'},
                 {group:'r-liaoning', take:{J15:12}, at:'r_csg3', deck:1, label:'Liaoning air wing'},
                 {take:{SITE_A:1}, at:'anadyr', tag:'anadyr', cmdAsset:1, label:'Anadyr air base'},
-                {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'}]},
+                {take:{SITE_A:1}, at:'provideniya', tag:'provideniya', cmdAsset:1, label:'Provideniya Bay air base'},
+                {take:{SAM:2}, at:'anadyr', opts:{sys:'HQ9'}, label:'HQ-9B batteries'}]},
     waves:{grey:[{at:30, units:{MIG29K:4}, from:'north', every:30, count:15, label:'MiG-29K sweep'},
                  {at:60, units:{YF23:2, SU47:2}, from:'north', every:60, count:7, label:'YF-23 raid'}],
            blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep'},
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
-                {at:180, units:{ARKTIKA:2}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers'}]},
+                {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
+                {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
+                {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}]},
     home:{grey:'north', blue:'east', red:'west'}, ai:{blue:'defensive', red:'aggressive'},
     win:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'},
          {type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'}],
@@ -11683,7 +11693,7 @@ function flyStranded(u, dt){
    own group is avoided: a raider takes on up to one and a half times its strength, a patient hunter only what it outnumbers.
    A jet with air-to-air missiles goes after an aircraft; one with anti-ship missiles, a ship. Red and Blue use the same
    weighing in a level that gives them a style (L.ai), so they too choose between their two enemies. PLACEHOLDER weights. */
-const VULT = {every:2, near:60, dist:600, dmg:1, avoid:{raider:1.5, hunter:1}};
+const VULT = {every:2, near:60, dist:600, dmg:1, avoid:{raider:1.5, hunter:1}, cmdAsset:2.5, lead:1.5};
 // a side's fighting strength within reach of a point: a fighter with missiles 1, one without 0.4, a flying carrier with lasers 2,
 // a warship by her magazine (up to 3), radar planes and tankers a little
 function vultStrength(side, x, y, R){
@@ -11698,19 +11708,36 @@ function vultStrength(side, x, y, R){
   }
   return k;
 }
-function vultWorth(t){ return t.T.carrier || t.T.flycv ? 5 : t.T.aew || t.T.tanker || t.T.hva || t.T.asw ? 3 : t.T.ship ? 2 : 1; }
+function vultWorth(t){
+  // The command assets of the final battle (cmdAsset: a carrier, an airfield, a Grey heavy, the Rocket Force HQ)
+  // weigh 2.5× more, so the AI goes after them: without this the final battle never ends, because the AI picks
+  // by threat alone and an airfield has none.
+  const base = t.T.carrier || t.T.flycv ? 5 : t.T.aew || t.T.tanker || t.T.hva || t.T.asw ? 3 : t.T.ship ? 2 : 1;
+  return base*(t.cmdAsset ? VULT.cmdAsset : 1);
+}
+// In the final battle, who is in the lead by air-to-air kills. The AI's target picker weights a side 1.5× heavier
+// when she is ahead of the other two, so a runaway leader stays under pressure — the outline's "leans toward
+// whichever side is ahead". Gated to L12: the earlier three-way levels keep their old targeting.
+function lvLead(side){
+  const V = S && S.lv; if(!V || !V.kills || !V.id || V.id.slice(1) !== '12') return null;
+  const foes = foesOf(side); if(foes.length < 2) return null;
+  const a = V.kills[foes[0]] || 0, b = V.kills[foes[1]] || 0;
+  return a === b ? null : (a > b ? foes[0] : foes[1]);
+}
 function stepVulture(side, style){
   const V = S.lv, lost = V.lost || {}, mine = [];
   for(const u of S.units) if(u.alive && u.side === side && u.T.fighter && !u.lvHome && !u.rtb && !u.T.jammer && (u.bvr > 0 || u.wvr > 0 || u.asm > 0)) mine.push(u);
   if(!mine.length) return;
   // the enemies on this side's picture, each with its own side's strength round it
   const left = {}; for(const u of S.units) if(u.alive) left[u.side] = (left[u.side] || 0) + 1;
+  const lead = lvLead(side);                                            // the three-way side ahead in kills
   const C = [];
   for(const t of S.units){
     if(!t.alive || t.departed || !hostile(side, t) || groundUnit(t) || t.T.sub || !seenBy(side, t)) continue;
     if(!(t.T.ship || t.T.fighter || t.T.flycv || t.T.aew || t.T.hva || t.T.asw)) continue;
     const L0 = lost[t.side] || 0, hurt = L0/Math.max(1, L0 + (left[t.side] || 0));
-    C.push({t, local:vultStrength(t.side, t.x, t.y, VULT.near), w:vultWorth(t)*(1 + VULT.dmg*hurt)});
+    const leadW = (lead && t.side === lead) ? VULT.lead : 1;             // the leader bias
+    C.push({t, local:vultStrength(t.side, t.x, t.y, VULT.near), w:vultWorth(t)*(1 + VULT.dmg*hurt)*leadW});
   }
   if(!C.length) return;
   const avoid = VULT.avoid[style] || VULT.avoid.raider, tally = S.stat.vult || (S.stat.vult = {});
@@ -12450,9 +12477,6 @@ function stepObjectives(dtMin){
       // the named side is out. When her last command asset dies, a last-stand clock starts (o.clock
       // minutes, 20 by default). She is out when the clock runs out, or when she has no combat units
       // left and no waves are still due. For the final battle, two met eliminates are the player's win.
-      // At L.hardCap (the sim's own last whistle: waves have been off for hours and the battle is
-      // decided by attrition), the two sides with the fewest kills scored are counted out, so the
-      // final battle always ends.
       const V = S.lv;
       V.lastStand = V.lastStand || {};
       const assetsLeft = S.units.some(u=>u.alive && u.side === o.side && u.cmdAsset);
@@ -12467,12 +12491,6 @@ function stepObjectives(dtMin){
         const waveLeft = V.waves.some(w=>w.side === o.side && w.state !== 'arrived' && w.state !== 'lost');
         const clockOut = S.t - V.lastStand[o.side] >= (o.clock || 20);
         if(clockOut || (!combatLeft && !waveLeft)) o.state = 'met';
-      }
-      // hard cap: rank the sides by air-to-air kills scored and count out the bottom two. The one
-      // with the most kills is the winner on attrition alone.
-      if(o.state !== 'met' && L.hardCap != null && S.t >= L.hardCap){
-        const ranked = L.sides.slice().sort((a, b)=>(V.kills[b] || 0) - (V.kills[a] || 0));
-        if(ranked.indexOf(o.side) >= 1) o.state = 'met';     // second or third: out
       }
     }
     // either-or: the main objective or the alternative, whichever is met first

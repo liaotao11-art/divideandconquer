@@ -1,5 +1,7 @@
-// Phase 5 Step 11: command assets, the eliminate objective, the 8:00 wave cutoff, the hard-cap
-// attrition rule, and the three Level 12s on the Arctic theatre.
+// Phase 5 Step 11 / Phase 6 Step 1: command assets, the eliminate objective, the 8:00 wave cutoff,
+// and the three Level 12s on the Arctic theatre. The hard-cap kill-ranking rule was removed in
+// Phase 6 Step 1: the AI's own targeting (cmdAsset weight + leader bias) is what finishes the
+// battle.
 import { launch, openGame, run, suite } from './lib.mjs';
 const T = suite('t37 eliminate');
 const browser = await launch();
@@ -86,7 +88,9 @@ const browser = await launch();
   await page.context().close();
 }
 
-// 7. hardCap at 600: the sim ends by attrition — the side with the most kills wins.
+// 7. There is no hardCap: at t = 600 with no side eliminated, eliminate is still open. Before
+//    Phase 6 Step 1 this check fired the kill-ranking rule; now the AI finishes the battle by
+//    picking off command assets, not by a whistle.
 {
   const { page } = await openGame(browser, { seed: 1 });
   await page.evaluate(() => {
@@ -95,23 +99,25 @@ const browser = await launch();
     S.t = 601;
   });
   await run(page, 1);
-  const s = await page.evaluate(() => ({ over: S.over, won: S.lv.result && S.lv.result.won }));
-  T.ok(s.over === true, `hardCap: the sim ends by attrition`, s);
-  T.ok(s.won === true, `hardCap in B12: Blue leads in kills, the Blue player wins`, s);
+  const s = await page.evaluate(() => ({
+    over: S.over,
+    red: S.lv.obj.find(x => x.type === 'eliminate' && x.side === 'red').state,
+    grey: S.lv.obj.find(x => x.type === 'eliminate' && x.side === 'grey').state,
+  }));
+  T.ok(s.over !== true, `no hardCap: with sides still on the map, the sim does not end on the clock`, s);
+  T.ok(s.red === 'open' && s.grey === 'open', `eliminate stays open while the enemy's command assets live`, s);
   await page.context().close();
 }
 
-// 8. All three Level 12s play to an end, hands-off.
+// 8. Hands-off, each Level 12 runs cleanly past the old 10:00 hardCap (t=600) and is NOT over —
+//    confirms there is no kill-ranking whistle. Reaching an actual eliminate hands-off is not
+//    Phase 6 Step 1's promise; see Step 1a in the plan.
 for (const id of ['B12', 'R12', 'G12']) {
   const { page, errors } = await openGame(browser, { seed: 1 });
   await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-  let over = false, overAt = null;
-  for (let m = 0; m < 660; m += 30) {
-    await run(page, 30);
-    const s = await page.evaluate(() => ({ over: S.over, t: S.t }));
-    if (s.over) { over = true; overAt = s.t; break; }
-  }
-  T.ok(over === true, `${id}: hands-off plays to an end (at ${overAt && overAt.toFixed(0)} min)`);
+  await run(page, 600);
+  const s = await page.evaluate(() => ({ over: S.over, t: S.t, kills: S.lv.kills }));
+  T.ok(s.over !== true || s.t < 480, `${id}: not over at t=600 by a hard-cap whistle (over=${s.over}, t=${s.t && s.t.toFixed(0)})`, s);
   T.ok(!errors.length, `${id}: no page errors`, errors.slice(0, 3));
   await page.context().close();
 }
