@@ -14,23 +14,26 @@ function chromiumPath(){ for(const p of ['/opt/pw-browsers/chromium/chrome-linux
 // ---------------- build the Indo-Pacific map SVG from Natural Earth ----------------
 // Crop to 40°E..180°E × 50°S..60°N; equirectangular projection into the 1920×1080 viewport.
 const W = 1920, H = 1080;
-const LON0 = 40, LON1 = 180, LAT0 = -50, LAT1 = 60;
+// The whole Pacific, with Asia on the left and the Americas on the right: 70 deg E to 300 deg E (=60 deg W).
+// Natural Earth longitudes are -180..180, so points west of the date line in the Americas need +360 to land on the right.
+const LON0 = 70, LON1 = 300, LAT0 = -55, LAT1 = 70;
 function p(lon, lat){
-  // wrap the odd negative-longitude Asia point back into the range (e.g. the date line)
-  if(lon < LON0 - 180) lon += 360;
-  const x = (lon - LON0) / (LON1 - LON0) * W;
+  let L = lon;
+  if(L < LON0) L += 360;        // the Americas: -180..0 becomes 180..360
+  const x = (L - LON0) / (LON1 - LON0) * W;
   const y = (LAT1 - lat) / (LAT1 - LAT0) * H;
   return x.toFixed(1) + ',' + y.toFixed(1);
 }
 function ringPath(ring){
-  // Rough visibility cull: if every point is far outside the view, skip the ring.
-  let inView = 0;
-  for(const [lon, lat] of ring){
-    const lx = (lon + 360) % 360;
-    const lona = lon < -180 ? lon + 360 : lon;
-    if(lat > LAT0 - 15 && lat < LAT1 + 15 && lona > LON0 - 20 && lona < LON1 + 30) { inView = 1; break; }
-  }
-  if(!inView) return '';
+  // Project every point; if the span wraps from America to Asia the shortest way, nudge longitudes
+  // so the polygon stays on one side of the date line.
+  const projL = ring.map(([lo]) => lo < LON0 ? lo + 360 : lo);
+  const minL = Math.min(...projL), maxL = Math.max(...projL);
+  // Cull polygons entirely outside the window.
+  if(maxL < LON0 - 10 || minL > LON1 + 10) return '';
+  // Cull polygons entirely above or below the window.
+  const minLat = Math.min(...ring.map(r=>r[1])), maxLat = Math.max(...ring.map(r=>r[1]));
+  if(maxLat < LAT0 - 10 || minLat > LAT1 + 10) return '';
   const pts = ring.map(([lo, la]) => p(lo, la));
   return 'M' + pts.join(' L') + 'Z';
 }
@@ -51,21 +54,34 @@ function lbl(name, lon, lat, opts = {}){
   return `<text x='${x}' y='${y}' fill='${opts.fill || '#4D667A'}' font-family='system-ui,sans-serif' font-size='${opts.size || 15}' letter-spacing='3' opacity='0.55'>${name}</text>`;
 }
 const labels = [
-  lbl('EAST CHINA SEA',   122, 29),
+  lbl('PACIFIC OCEAN',    190, 10, { size: 22 }),
   lbl('SOUTH CHINA SEA',  114, 14),
   lbl('PHILIPPINE SEA',   136, 16),
-  lbl('PACIFIC OCEAN',    160, 20),
-  lbl('INDIAN OCEAN',      75, -15),
-  lbl('ARAFURA SEA',      135, -10, { size: 13 }),
-  lbl('BAY OF BENGAL',     88,  15, { size: 13 }),
+  lbl('EAST CHINA SEA',   124, 29, { size: 13 }),
   lbl('SEA OF JAPAN',     135,  40, { size: 13 }),
-  lbl('BERING SEA',       175,  58, { size: 13 }),
+  lbl('BERING SEA',       185,  58, { size: 13 }),
+  lbl('CORAL SEA',        155, -18, { size: 13 }),
+  lbl('TASMAN SEA',       162, -40, { size: 13 }),
+  lbl('GULF OF ALASKA',   213,  56, { size: 13 }),
+  lbl('ASIA',              92, 45, { size: 18, fill: '#56687A' }),
+  lbl('NORTH AMERICA',    243, 50, { size: 18, fill: '#56687A' }),
+  lbl('SOUTH AMERICA',    290,-15, { size: 18, fill: '#56687A' }),
+  lbl('AUSTRALIA',        142,-28, { size: 18, fill: '#56687A' }),
   lbl('TAIWAN STRAIT',    119,  25, { size: 11, fill: '#E0A138' }),
 ];
 // A graticule, as a chart has
 const grat = [];
-for(let lon = 60; lon <= 180; lon += 20) grat.push(`<line x1='${((lon - LON0) / (LON1 - LON0) * W).toFixed(1)}' y1='0' x2='${((lon - LON0) / (LON1 - LON0) * W).toFixed(1)}' y2='${H}' stroke='#213445' stroke-width='0.5' opacity='0.5'/>`);
-for(let lat = -40; lat <= 60; lat += 20) grat.push(`<line x1='0' y1='${((LAT1 - lat) / (LAT1 - LAT0) * H).toFixed(1)}' x2='${W}' y2='${((LAT1 - lat) / (LAT1 - LAT0) * H).toFixed(1)}' stroke='#213445' stroke-width='0.5' opacity='0.5'/>`);
+for(let lon = 80; lon <= 300; lon += 20){
+  const x = ((lon - LON0) / (LON1 - LON0) * W).toFixed(1);
+  grat.push(`<line x1='${x}' y1='0' x2='${x}' y2='${H}' stroke='#213445' stroke-width='0.5' opacity='0.5'/>`);
+}
+for(let lat = -40; lat <= 60; lat += 20){
+  const y = ((LAT1 - lat) / (LAT1 - LAT0) * H).toFixed(1);
+  grat.push(`<line x1='0' y1='${y}' x2='${W}' y2='${y}' stroke='#213445' stroke-width='0.5' opacity='0.5'/>`);
+}
+// date line
+const dl = ((180 - LON0) / (LON1 - LON0) * W).toFixed(1);
+grat.push(`<line x1='${dl}' y1='0' x2='${dl}' y2='${H}' stroke='#3B556E' stroke-width='0.8' opacity='0.5' stroke-dasharray='4 4'/>`);
 
 const MAP_SVG = encodeURIComponent(
 `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${W} ${H}' preserveAspectRatio='xMidYMid slice'>
@@ -233,10 +249,8 @@ async function shotB12OptCmax(){
   console.log('  wrote zoom-b12-opt-c-max.png');
 }
 
-// A+C combo: higher ceiling and the floor clamp. Pinched in close.
-async function shotB12OptAC(){
-  const page = await newPage();
-  await openB12(page);
+// A+C combo: higher zoom ceiling, floor-clamped aircraft, no shape fallback. Three views.
+async function setupAC(page){
   await page.evaluate(() => {
     const orig = window.zoomRange;
     window.zoomRange = function(){ const b = orig(); return [b[0], b[1] * 3]; };
@@ -248,23 +262,35 @@ async function shotB12OptAC(){
     };
     window.airShaped = function(){ return false; };
   });
-  await centerOnBlue(page, 2.5);
+}
+async function shotB12AC_fit(){
+  const page = await newPage(); await openB12(page); await setupAC(page);
+  await page.evaluate(() => { fitCam(); draw(); });
   await page.waitForTimeout(200);
-  await page.screenshot({ path: resolve(OUT, 'zoom-b12-opt-ac.png') });
-  await page.close();
-  console.log('  wrote zoom-b12-opt-ac.png');
+  await page.screenshot({ path: resolve(OUT, 'zoom-b12-ac-fit.png') });
+  await page.close(); console.log('  wrote zoom-b12-ac-fit.png');
+}
+async function shotB12AC_mid(){
+  const page = await newPage(); await openB12(page); await setupAC(page);
+  await centerOnBlue(page, 1.6);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: resolve(OUT, 'zoom-b12-ac-mid.png') });
+  await page.close(); console.log('  wrote zoom-b12-ac-mid.png');
+}
+async function shotB12AC_close(){
+  const page = await newPage(); await openB12(page); await setupAC(page);
+  await centerOnBlue(page, 3);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: resolve(OUT, 'zoom-b12-ac-close.png') });
+  await page.close(); console.log('  wrote zoom-b12-ac-close.png');
 }
 
-console.log('Title option C with real Indo-Pacific coastlines...');
+console.log('Title option C with real Pacific coastlines (Asia and the Americas)...');
 await shotTitleCreal();
-console.log('B12 crowded, zoom options...');
-await shotB12Current();
-await shotB12CurrentMax();
-await shotB12OptA();
-await shotB12OptAwide();
-await shotB12OptC();
-await shotB12OptCmax();
-await shotB12OptAC();
+console.log('B12 crowded, A+C at three zoom levels...');
+await shotB12AC_fit();
+await shotB12AC_mid();
+await shotB12AC_close();
 
 await browser.close();
 console.log('Done.');
