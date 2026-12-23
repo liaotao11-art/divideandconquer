@@ -135,17 +135,27 @@ Tests: `t29-air-zoom` extended for a seeded jet with 3 kills — asserts the che
 
 ### Step 9 — Medals at the end of a level
 
-At the top of the debrief, a short strip of at most three badges, text-only. Pull from `S.cas` and the objective stats:
+At the top of the debrief, a short strip of at most three medals, each with its own drawn image, a name and a one-line citation. Pull the award rules from `S.cas` and the objective stats:
 
 - **Ace of the battle** — your side's highest-kill pilot (≥3 kills).
 - **Perfect objective** — every win objective met with no unit of the kind the objective protects lost.
 - **No losses** — your side lost no unit at all.
-- **Deep strike** — a sortie that hit a cmdAsset and returned.
+- **Deep strike** — a sortie that hit a `cmdAsset` and returned.
 - **Clean sweep** — none of your carriers took a hit (CSG levels only).
 
-Pick at most three, prioritised in the order listed. Loss gives none; the debrief still runs. Text only; no art.
+Pick at most three, prioritised in the order listed. A loss gives none; the debrief still runs.
 
-Tests: `t06-end-debrief` extended with assertions on the badges strip for a Blue 1 win.
+**The medal art.** Each medal is drawn in the game's own canvas style, in the player's team colour (`FORCES.TEAMS[side].color`), and inlined as an SVG string so no network fetch, binary blob or asset directory is needed. A medal is a ribbon on top and a disc or a star below, both at 56×72 px. The five shapes:
+
+- **Ace of the battle** — a five-pointed star inside a laurel wreath.
+- **Perfect objective** — a disc with a centered bullseye of three concentric rings.
+- **No losses** — a disc with a shield silhouette and a check mark across it.
+- **Deep strike** — a disc with an arrow striking a bull's-eye off-centre.
+- **Clean sweep** — a disc with an anchor inside a wreath.
+
+A small `medalArt(kind, side)` helper returns the SVG; `aarHtml` renders the strip. Drawing follows the same rules as the unit pack (one colour a side; ink / panel / rule palette for the background disc), so the medal looks like it belongs in the game. The five shapes use only straight lines, arcs and the existing canvas 2D helpers — no bitmaps.
+
+Tests: `t06-end-debrief` extended with assertions on the medals strip for a Blue 1 win (the right medal shapes, the right names, the player's team colour). Screenshots of all five medals in each team's colour saved under `tests/screens/medals/` for the hand playtest.
 
 ### Step 10 — Briefing cards before a level starts
 
