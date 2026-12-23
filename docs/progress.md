@@ -309,12 +309,12 @@
 
 ## Phase 7 step 1: AI-only L12 balance harness (23 December 2026)
 - **`tests/t39-balance-l12.mjs`** runs hands-off three-way L12 games with fixed seeds, rotating the viewer across blue/red/grey. Each run reports elapsed clock, per-side aircraft losses, cmdAssets left and the lead (most cmdAssets at the clock). Writes `docs/balance-log.md`. Driven by `BALANCE_SEEDS=…` and `BALANCE_MAX_MIN=…`; default is 3 runs at 500 min, the full battery is 20 per side.
-- **First findings from the default 3-run batch.** No run ends by full elimination in 500 min: the AI leaves at least 2 cmdAssets on every side. Red loses far fewer aircraft than Blue or Grey (2–3 vs 38–103). Grey led once, tied twice. Logged in `docs/balance-log.md`.
+- **First findings (6-run baseline, ratio lead).** Grey leads 6 of 6 runs by survival ratio: its four mobile cmdAssets (Habakkuk, two Ulyanovsks, CL-1201) outlast Blue's and Red's six each. A first tuning (Red's H-6K strike raised to count 8 every 60 min, from 5 every 90) now makes seed 1 actually end at 481 min with Blue eliminated — the first full-elimination result. Logged in `docs/balance-log.md`.
 - **Title-page map hero** restored as a full-screen background in the game's own palette; team heading enlarged with the country line as a sub-line; Grey Team reads "Experimental." Shift-click on the plot or on a roster chip adds those units to the current selection so a mixed flight (two fighters + an AEWC, a strike pair + its tanker) can be built and bound to keys 1-9.
 
 ## Next
 - Gate 6 hand playtest itself: the designer scores the script on the two viewports.
-- Phase 7: run the full 20-per-side battery, and tune `FORCES.strength` + `stepVulture` pressure so each side hits the Normal 25–40 % target. Make Grey levels 1/2/4 winnable.
+- Phase 7: run the full 20-per-side battery, and tune `FORCES.strength` + `stepVulture` pressure so each side hits the Normal 25–40 % target. The immediate next round should pull Grey's survival ratio down — reach Habakkuk by adding Red long-range strikes, or trim Grey's icelane-side CAP so Blue strikes reach it. Make Grey levels 1/2/4 winnable.
 - Phase 7: make Grey levels 1, 2 and 4 winnable (proposals in the open questions).
 - Still war-flavoured in levels: Red's action buttons ("Back to the plan" and others), and Blue's Supercruise/Tanker buttons. Japan's and Taiwan's units are still NPCs to a tap in a level (`hit.T.jp`).
 - Migrate the rest of the per-unit functions to `hostile`, `doctrineOf` and the per-side registries as the three-sided levels need them. The audit lists them: `stepShip`, `stepHVA`, `stepAew`, `stepSub`, `stepBlueCmd`, `stepJASDF` and others. Today these still assume two sides, though nothing in the three-way soak breaks.

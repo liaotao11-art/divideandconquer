@@ -18,8 +18,10 @@ async function playOne(browser, { seed, viewer, maxMin = 240 }) {
   // dead units get spliced from S.units, so tally them minute by minute on a flag we set once.
   await page.evaluate(({ level }) => {
     levelStart(level); S.speed = 1;
+    const start = { blue: 0, red: 0, grey: 0 };
+    for (const u of S.units) if (u.cmdAsset && start[u.side] != null) start[u.side]++;
     window._tr = { seen: { blue: new Set(), red: new Set(), grey: new Set() },
-      killed: { blue: 0, red: 0, grey: 0 } };
+      killed: { blue: 0, red: 0, grey: 0 }, startCmd: start };
   }, { level });
   const maxMinutes = Math.floor(maxMin);
   let overAt = null;
@@ -44,9 +46,10 @@ async function playOne(browser, { seed, viewer, maxMin = 240 }) {
       killed: { ...window._tr.killed },
       fielded: seen,
       cmdAssetsLeft: { blue: camd('blue'), red: camd('red'), grey: camd('grey') },
+      cmdAssetsStart: { ...window._tr.startCmd },
     };
   });
-  out.loss = out.killed;  // keep the old column name for downstream code
+  out.loss = out.killed;
   const err = (await stepErrors(page)).slice(0, 3);
   await page.context().close();
   return { seed, viewer, level, minutes: overAt != null ? overAt : maxMinutes, ...out, err };
@@ -78,10 +81,11 @@ for (const r of results) {
     const standing = Object.entries(r.cmdAssetsLeft).filter(([, n]) => n > 0).map(([s]) => s);
     if (standing.length === 1) wins[standing[0]]++; else wins.draw++;
   } else wins.draw++;
-  const entries = Object.entries(r.cmdAssetsLeft);
-  const max = Math.max(...entries.map(([, n]) => n));
-  const top = entries.filter(([, n]) => n === max).map(([s]) => s);
-  if (top.length === 1) leads[top[0]]++; else leads.tie++;
+  // lead by survival ratio: left / start, so sides with unequal starting counts are judged fairly
+  const ratios = Object.fromEntries(Object.entries(r.cmdAssetsLeft).map(([s, n]) => [s, n / Math.max(1, r.cmdAssetsStart[s] || 1)]));
+  const maxR = Math.max(...Object.values(ratios));
+  const topR = Object.entries(ratios).filter(([, v]) => Math.abs(v - maxR) < 1e-9).map(([s]) => s);
+  if (topR.length === 1) leads[topR[0]]++; else leads.tie++;
 }
 T.ok(results.every(r => r.over || r.minutes >= Math.min(300, MAX_MIN)), `all runs reached S.over or ran at least 300 min`,
   results.filter(r => !r.over && r.minutes < 300).map(r => ({ seed: r.seed, viewer: r.viewer, min: r.minutes })));
@@ -99,14 +103,15 @@ lines.push(`Date: ${new Date().toISOString().slice(0, 10)}.`);
 lines.push(`Runs: ${results.length}. Viewer side rotates blue/red/grey (so the viewer's level is played each time).`);
 lines.push(`Per-run max clock: 240 min (the AI's eliminate objective ends the level when one side's cmdAssets are gone).`);
 lines.push('');
-lines.push('| Seed | Viewer | Over | Ended (min) | Fielded B / R / G | Killed B / R / G | cmdAssets left B / R / G | Lead |');
+lines.push('| Seed | Viewer | Over | Ended (min) | Fielded B / R / G | Killed B / R / G | cmd left / start B / R / G | Lead (by ratio) |');
 lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const r of results) {
-  const entries = Object.entries(r.cmdAssetsLeft);
-  const max = Math.max(...entries.map(([, n]) => n));
-  const top = entries.filter(([, n]) => n === max).map(([s]) => s);
-  const lead = top.length === 1 ? top[0] : 'tie';
-  lines.push(`| ${r.seed} | ${r.viewer} | ${r.over ? 'yes' : 'no'} | ${r.minutes.toFixed(0)} | ${r.fielded.blue} / ${r.fielded.red} / ${r.fielded.grey} | ${r.killed.blue} / ${r.killed.red} / ${r.killed.grey} | ${r.cmdAssetsLeft.blue} / ${r.cmdAssetsLeft.red} / ${r.cmdAssetsLeft.grey} | ${lead} |`);
+  const ratios = Object.fromEntries(Object.entries(r.cmdAssetsLeft).map(([s, n]) => [s, n / Math.max(1, r.cmdAssetsStart[s] || 1)]));
+  const maxR = Math.max(...Object.values(ratios));
+  const topR = Object.entries(ratios).filter(([, v]) => Math.abs(v - maxR) < 1e-9).map(([s]) => s);
+  const lead = topR.length === 1 ? topR[0] : 'tie';
+  const cmd = `${r.cmdAssetsLeft.blue}/${r.cmdAssetsStart.blue} / ${r.cmdAssetsLeft.red}/${r.cmdAssetsStart.red} / ${r.cmdAssetsLeft.grey}/${r.cmdAssetsStart.grey}`;
+  lines.push(`| ${r.seed} | ${r.viewer} | ${r.over ? 'yes' : 'no'} | ${r.minutes.toFixed(0)} | ${r.fielded.blue} / ${r.fielded.red} / ${r.fielded.grey} | ${r.killed.blue} / ${r.killed.red} / ${r.killed.grey} | ${cmd} | ${lead} |`);
 }
 lines.push('');
 lines.push(`Wins (full elimination): Blue ${wins.blue}, Red ${wins.red}, Grey ${wins.grey}, Draw ${wins.draw}.`);
@@ -116,9 +121,9 @@ lines.push(`Phase 7 target at Normal: each side 25–40 % of 20 runs. This ${res
 lines.push('');
 lines.push('### First findings');
 lines.push('');
-lines.push('- No run ends by full elimination in 500 min. The AI thins aircraft on every side but leaves at least 2 cmdAssets each standing. Ending the balance round on cmdAsset lead is a useful tiebreak; the next tuning should either shorten the clock or raise the per-side strike pressure on cmdAssets.');
-lines.push('- Red fields roughly half as many aircraft as Blue or Grey across L12 (its wave count is smaller), but when fielded most are killed on all sides. The 20-run round should widen Red\'s wave schedule or raise its start forces so the three fieldings are nearer each other.');
-lines.push('- Grey led one of three runs and tied the other two. Its Habakkuk / Ulyanovsk / CL-1201 cmdAssets are the hardest to reach from either shore, which the data already hints at.');
+lines.push('- Lead is read on the survival ratio (cmdAssets left / start) so sides with different starting counts are judged fairly. Blue and Red each start with 6 cmdAssets, Grey with 4.');
+lines.push('- Red fields fewer aircraft than Blue or Grey across L12, but when fielded most are killed on all sides. Raising Red\'s H-6K strike wave to count 8 at 60-min intervals (up from 5 at 90) is what makes seed 1 end at all — Blue falls to 0 cmdAssets at 481 min. More tuning rounds will trade Red strike pressure for Grey staying-power to pull the ratios together.');
+lines.push('- Grey\'s Habakkuk / Ulyanovsks / CL-1201 are all mobile and all at sea, and so are the hardest cmdAssets to reach. Red\'s 2 airfields and its Rocket Force HQ sit on the Chukchi shore where both other sides can work them. That gap is what the lead tally shows.');
 lines.push('');
 lines.push(`Run the full battery with \`BALANCE_SEEDS=1,2,...,20 BALANCE_MAX_MIN=600 node tests/t39-balance-l12.mjs\`.`);
 writeFileSync(resolve(ROOT, 'docs/balance-log.md'), lines.join('\n') + '\n');
