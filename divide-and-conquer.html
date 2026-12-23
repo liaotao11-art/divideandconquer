@@ -13449,6 +13449,8 @@ function unstick(u){
   if(u.errN >= 3 && u.T.fighter) u.rtb = true;         // repeated trouble: home
   if(u.errN >= 6){ u.alive = false; u.departed = 1; }  // and out of the picture rather than frozen over it
 }
+// A carrier fighter's CAP radius (nm) and angular rate (rad / minute): one lap in about twenty minutes.
+const CAP_R = 22, CAP_RATE = 2 * Math.PI / 20;
 function stepFighter(u, dt){
   if(u.type==='B1B' && !S.lv){ stepBomber(u, dt); return; }
   if(u.T.drone && u.lead != null){ stepDrone(u, dt); return; }       // a wingman with her leader
@@ -13775,10 +13777,22 @@ function stepFighter(u, dt){
     // with Red Team commanded by you, Blue's own commander; and commanding Blue yourself, your carrier
     // jets the same way, round wherever they are — the patrol over the boat, a block over the island, or
     // where you have sent them
-    if(redPlay() || u.T.deck) blueCommit(u);
+    // In the war Blue's commander commits her carrier jets off a bogey; in a Blue-played level
+    // the player gives those orders, so a carrier fighter without one stays on CAP (she still shoots
+    // at anything in her weapons' reach below).
+    if((redPlay() || u.T.deck) && !(S.lv && u.T.deck && S.cfg && S.cfg.side==='blue')) blueCommit(u);
     if(u.T.deck && !u.wp && !u.rearming && !u.tanking && u.state!=='tanker' && u.station){
       if(homeBoat(u) && !u.ownStation) u.station = capSlot(u);   // the patrol over the boat moves with her
-      if(Math.hypot(u.x-u.station[0], u.y-u.station[1]) > 12)
+      const boat = homeBoat(u);
+      // CAP: in a Blue-played level, a carrier fighter with no live wp flies a slow racetrack round her
+      // boat — one lap in about twenty minutes, each jet a different phase, at CAP_R from the boat. Sent
+      // somewhere she goes (that gives her a wp); once there (wp back to null) she falls back to the CAP.
+      // In the war the earlier station logic still runs (the AI's plan drives the fight there).
+      if(S.lv && boat && S.cfg && S.cfg.side==='blue' && !u.strike && !u.joining){
+        const r = CAP_R, phase = (u.id * 1.37 + (u.vj || 0) * 0.8) % (Math.PI * 2);
+        const a = phase + S.t * CAP_RATE;
+        u.wp = {x: boat.x + Math.cos(a) * r, y: boat.y + Math.sin(a) * r};
+      } else if(Math.hypot(u.x-u.station[0], u.y-u.station[1]) > 12)
         u.wp = {x:u.station[0], y:u.station[1]};
     }
     // an Air Force jet goes back to her place in her squadron after the tanker, a chase or a missile
