@@ -15813,7 +15813,8 @@ function hudRed(){
   const set = (id, t, sm, dis)=>{ const b = el(id); b.style.display = ''; b.disabled = !!dis; b.classList.remove('on'); b.firstChild.textContent = t; b.querySelector('small').textContent = sm; };
   const rf = !!S.rfSel, rq = rf ? null : rcsFocus(), rs = rf || rq != null ? null : rsqFocus();
   const shCv = [...new Set(sh.map(u=>u.cvi||0))].map(c=>carriersOf('red')[c]).filter(Boolean);
-  set('a-dash', 'Back to the plan', rf ? (S.rfHold ? 'fire on the plan' : 'their own salvos')
+  if(S.lv){ el('a-dash').style.display = 'none'; }  // in a level, Red has no war plan: the sweep/escort/CAP orders cover it
+  else set('a-dash', 'Back to the plan', rf ? (S.rfHold ? 'fire on the plan' : 'their own salvos')
       : sels.some(u=>(u.pOrder && !u.pOrder.ai) || u.pHold || u.pSt || (u.lg != null && S.land.groups[u.lg].hold)) || shCv.some(cv=>cv.pHold)
         || (rq != null && rcsMode(rq) !== 'plan') || rcsOfCvs(shCv).some(i=>rcsMode(i) !== 'plan')
         || (rs != null && rsqMine(rs)) || sels.some(u=>u.rsq != null && rsqMine(u.rsq)) ? 'lift your orders' : 'their own job', !sels.length && !rf && rq == null && rs == null);
@@ -23867,6 +23868,9 @@ function hudCore(){
       bDash.firstChild.textContent = 'Jam';
       bDash.classList.toggle('on', on);
       bDash.querySelector('small').textContent = !on ? 'quiet' : fs.some(u=>u.jamming) ? 'jamming' : 'on, not now';
+    } else if(S.lv){
+      // in a level, Supercruise and the Tanker's refuel are war-only: the sweep/escort/CAP orders cover it
+      bDash.style.display = 'none';
     } else {
       bDash.firstChild.textContent = 'Supercruise';
       bDash.classList.toggle('on', fs.length>0 && fs.every(u=>u.dash));
@@ -23881,6 +23885,8 @@ function hudCore(){
 
     bTank.disabled = fs.length===0;
     const navy = fs.length>0 && fs.every(u=>u.T.deck);
+    if(S.lv){ bTank.firstChild.textContent = 'Home'; bTank.classList.remove('on'); bTank.querySelector('small').textContent = fs.length ? fs.length+' to refuel & rearm' : 'refuel & rearm'; }
+    else {
     bTank.firstChild.textContent = navy ? 'Refuel' : 'Tanker';
     bTank.classList.toggle('on', fs.length>0 && fs.every(u=>u.tanking||u.state==='tanker'||(u.T.deck&&u.rearming)));
     if(fs.some(u=>u.tanking)) bTank.querySelector('small').textContent = navy ? 'in the basket' : 'on the boom';
@@ -23896,6 +23902,7 @@ function hudCore(){
       const lo = Math.min.apply(null, fs.map(u=>Math.round(u.fuel/u.T.bc)));
       bTank.querySelector('small').textContent = lo+' min on the lowest';
     } else bTank.querySelector('small').textContent = 'refuel';
+    }
   }
   // tools strip
   const tl = el('t-lasso'), ta = el('t-assign'), tc = el('t-clear');
