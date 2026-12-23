@@ -294,24 +294,33 @@
   /* in landscape, the brief page uses more of the width so the campaign cards spread side by side instead of stacking */
   @media (min-aspect-ratio: 5/4) and (min-width:900px){ #brief .wrap{max-width:1180px;} }
   @media (min-aspect-ratio: 5/4) and (min-width:1400px){ #brief .wrap{max-width:1400px;} }
-  /* the title page's Pacific hero: the map sits as a full-bleed background behind the title band and the campaign picker.
-     Ocean is --plot, land --panel2, graticule --rule, matching the plot inside the game. */
-  #bp-hero{position:relative;margin:-16px -16px 18px;padding:0;overflow:hidden;border-bottom:1px solid var(--rule);background:#070B11;min-height:260px;}
-  @media (min-aspect-ratio: 5/4) and (min-width:900px){ #bp-hero{min-height:320px;} }
-  @media (min-aspect-ratio: 5/4) and (min-width:1400px){ #bp-hero{min-height:380px;} }
+  /* the title page's Pacific hero: the map covers the whole title screen behind the content, in the game's own palette.
+     Ocean is --plot, land --panel2, graticule --rule; a vignette darkens the edges so the campaign cards stay legible. */
+  #bp-hero{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#070B11;}
   #bp-hero .bp-hero-map{position:absolute;inset:0;width:100%;height:100%;display:block;}
-  /* a light vignette so the title band sits comfortably over the map */
-  #bp-hero::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%, rgba(7,11,17,0) 40%, rgba(7,11,17,.55) 100%);pointer-events:none;}
-  #bp-hero .bp-hero-asia,#bp-hero .bp-hero-pac,#bp-hero .bp-hero-nam,#bp-hero .bp-hero-aus{position:absolute;color:var(--ink-dim);font-size:10.5px;letter-spacing:.32em;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8);}
-  #bp-hero .bp-hero-asia{left:6%;top:36%;}
-  #bp-hero .bp-hero-pac{left:50%;top:18%;transform:translateX(-50%);letter-spacing:.42em;color:var(--steel-dim);}
-  #bp-hero .bp-hero-nam{right:8%;top:30%;}
+  /* a darker vignette so the text over the map stays readable */
+  #bp-hero::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%, rgba(7,11,17,0) 20%, rgba(7,11,17,.78) 100%);pointer-events:none;}
+  #bp-hero .bp-hero-asia,#bp-hero .bp-hero-pac,#bp-hero .bp-hero-nam,#bp-hero .bp-hero-aus{position:absolute;color:var(--ink-dim);font-size:11px;letter-spacing:.32em;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.8);}
+  #bp-hero .bp-hero-asia{left:6%;top:30%;}
+  #bp-hero .bp-hero-pac{left:50%;top:14%;transform:translateX(-50%);letter-spacing:.42em;color:var(--steel-dim);}
+  #bp-hero .bp-hero-nam{right:8%;top:24%;}
   #bp-hero .bp-hero-aus{left:32%;bottom:18%;}
-  #bp-hero .bp-hero-overlay{position:absolute;left:0;right:0;bottom:0;padding:18px 22px 20px;background:linear-gradient(180deg, rgba(7,11,17,0) 0%, rgba(7,11,17,.78) 70%, rgba(7,11,17,.92) 100%);}
-  #bp-hero h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em;color:var(--ink);}
+  /* the title band sits at the top of the viewport over the map background, pointer-events restored so links still work */
+  #bp-hero .bp-hero-overlay{position:absolute;left:0;right:0;top:0;text-align:center;padding:18px 16px 16px;background:linear-gradient(180deg, rgba(7,11,17,.88) 0%, rgba(7,11,17,.55) 80%, rgba(7,11,17,0) 100%);pointer-events:none;}
+  /* leave room for the fixed title band so the campaign cards don't tuck under it */
+  #brief .wrap{padding-top:120px;}
+  @media (min-width:900px){ #brief .wrap{padding-top:140px;} }
+  #bp-hero h1{font-size:30px;line-height:1.05;margin:0;letter-spacing:-.01em;color:var(--ink);text-shadow:0 2px 20px rgba(0,0,0,.9);}
   #bp-hero h1 em{display:block;font-size:11.5px;letter-spacing:.24em;color:var(--sodium);font-style:normal;margin-bottom:6px;}
-  #bp-hero .lede{font-size:12.5px;color:var(--ink-dim);margin:6px 0 0;}
-  @media (min-width:900px){ #bp-hero h1{font-size:34px;} #bp-hero h1 em{font-size:12.5px;} }
+  #bp-hero .lede{font-size:12.5px;color:var(--ink);margin:6px 0 0;text-shadow:0 1px 6px rgba(0,0,0,.8);}
+  @media (min-width:900px){ #bp-hero h1{font-size:36px;} #bp-hero h1 em{font-size:12.5px;} }
+  /* content sits above the map with a soft tint so type reads over the plot */
+  #brief .wrap{position:relative;z-index:1;}
+  #brief .introtext,#brief #bp-home,#brief #bp-levels{background:rgba(7,11,17,.78);border-radius:3px;padding:14px 16px;border:1px solid var(--rule);}
+  /* each pick card is lifted off the map a touch so its border reads clearly, whatever side's accent tops it */
+  #brief .side{background:rgba(17,26,36,.95);box-shadow:0 2px 14px rgba(0,0,0,.45);}
+  #brief #bp-side > h2:first-of-type{margin-top:0;}
+  @media (min-aspect-ratio: 5/4) and (min-width:900px){ #brief #bp-home,#brief #bp-levels{padding:18px 22px;} }
   /* the Armory: a card for each unit and weapon unlocked, and for each enemy type met */
   #armory .wrap{max-width:1180px;}
   .arm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:8px 0 18px;}
