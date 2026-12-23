@@ -291,24 +291,11 @@
     overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 28px;
   }
   .wrap{max-width:560px;margin:0 auto;padding:16px;}
-  /* the title page's background: the Pacific-wide map covers the whole screen behind the content.
-     Ocean is #0b2440 (a deep blue); land is #2f5a3a (a muted green). The map is fixed, so the
-     content scrolls over it. */
-  #brief{background:#0b2440;}
-  #bp-hero{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
-  #bp-hero .bp-hero-map{position:absolute;inset:0;width:100%;height:100%;}
-  #bp-hero .bp-hero-asia,#bp-hero .bp-hero-pac,#bp-hero .bp-hero-nam,#bp-hero .bp-hero-aus{position:absolute;color:#DDE4EA;font-size:11px;letter-spacing:.28em;opacity:.55;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7);}
-  #bp-hero .bp-hero-asia{left:6%;top:36%;}
-  #bp-hero .bp-hero-pac{left:50%;top:20%;transform:translateX(-50%);letter-spacing:.42em;}
-  #bp-hero .bp-hero-nam{right:8%;top:30%;}
-  #bp-hero .bp-hero-aus{left:38%;bottom:22%;}
-  /* the content sits above the fixed map, with a soft tint so the type stays readable */
-  #brief .wrap{position:relative;z-index:1;background:rgba(8,16,28,.6);border-radius:4px;margin-top:140px;padding-top:22px;}
-  /* the title bar: floats at the top of the screen over the map */
-  #bp-hero .bp-hero-overlay{position:fixed;left:0;right:0;top:0;z-index:2;text-align:center;padding:16px 16px 10px;background:linear-gradient(180deg,rgba(8,16,28,.82) 0%,rgba(8,16,28,.6) 70%,rgba(8,16,28,0) 100%);pointer-events:none;}
-  #bp-hero h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.015em;color:var(--ink);text-shadow:0 2px 20px rgba(0,0,0,.9);}
-  #bp-hero h1 em{display:block;font-size:12px;letter-spacing:.22em;color:var(--sodium);font-style:normal;margin-bottom:6px;}
-  #bp-hero .lede{font-size:12.5px;color:var(--ink);margin:4px 0 0;text-shadow:0 2px 8px rgba(0,0,0,.8);}
+  /* in landscape, the brief page uses more of the width so the campaign cards spread side by side instead of stacking */
+  @media (min-aspect-ratio: 5/4) and (min-width:900px){ #brief .wrap{max-width:1180px;} }
+  @media (min-aspect-ratio: 5/4) and (min-width:1400px){ #brief .wrap{max-width:1400px;} }
+  /* the Pacific-wide title hero was tried and set aside; see docs/mockups/title-pacific-theme.svg for the map preview in the game's own palette */
+  #bp-hero{display:none;}
   /* the Armory: a card for each unit and weapon unlocked, and for each enemy type met */
   #armory .wrap{max-width:1180px;}
   .arm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:8px 0 18px;}
@@ -345,10 +332,12 @@
   .opt button.closed{opacity:.45;}
   .opt button.closed b{text-decoration:line-through;}
   .lbl{font-size:11px;color:var(--ink-dim);margin-top:14px;}
-  .sidepick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px;}
-  .sidepick.teams{grid-template-columns:1fr 1fr 1fr;}
+  /* the pick grids reflow by screen width: each card wants at least 260 px, and as many as fit go on a row. In landscape with room they spread out; in portrait or on a phone they stack to one column without a hard breakpoint. */
+  .sidepick{display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:10px;margin:12px 0 6px;}
+  .sidepick.teams{grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));}
+  #lvlist{grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));}
   .side .ready{display:block;margin-top:8px;font-size:10.5px;letter-spacing:.12em;color:var(--steel);}
-  @media (max-width:520px){ .sidepick{grid-template-columns:1fr;gap:8px;} .side{padding:11px 12px 12px;} .side b{font-size:15px;margin-bottom:4px;} }
+  @media (max-width:520px){ .side{padding:11px 12px 12px;} .side b{font-size:15px;margin-bottom:4px;} }
   #brief p.lede{font-size:12.5px;color:var(--ink-dim);margin:4px 0 12px;}
   #bp-side > h2:first-of-type{margin-top:14px;}
   .side{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;background:var(--panel);border:1px solid var(--rule);border-top:3px solid var(--steel);border-radius:2px;
@@ -13502,43 +13491,77 @@ function unstick(u){
   if(u.errN >= 3 && u.T.fighter) u.rtb = true;         // repeated trouble: home
   if(u.errN >= 6){ u.alive = false; u.departed = 1; }  // and out of the picture rather than frozen over it
 }
-// A carrier CAP: a racetrack pattern between the carrier and the nearest known threat, oriented so that the long legs
-// are perpendicular to the threat axis (standard FORCAP / barrier doctrine). Its mid-point stands CAP_STAND nm from the
-// boat, on the bearing to the threat; the two end-points sit CAP_LEG nm either side of it along the perpendicular.
-// Multiple fighters spread across the pattern — half starting at the near end, half at the far end — so coverage never
-// lapses and a bogey is always picked up by the nose of a fighter already sweeping that side.
-const CAP_STAND = 24, CAP_LEG = 18, CAP_TURN = 5;
-function capThreatBearing(u, boat){
-  // the nearest hostile air track in the picture is the threat the CAP orients on; otherwise the nearest hostile ship;
-  // with none in sight, the bearing kept from before, or a default (west, where Red usually comes from)
+// The carrier air wing's CAP, dynamic: a flight is divided between the barrier CAP over the boat (BARCAP / FORCAP)
+// and close escorts of each friendly high-value asset — an AEWC, an ASW maritime patrol, a buddy tanker, or an
+// EW jammer (what pilots call HAVCAP). Both patterns are racetracks oriented on the threat axis, so a leg sweeps
+// across the quadrant the fight is coming from. HAVCAP sits tighter around her HVA so a bogey has to come through
+// her to reach it; BARCAP stands a bit further out, perpendicular to the threat.
+const CAP_STAND = 24, CAP_LEG = 18, CAP_TURN = 5;        // barrier CAP: 24 nm standoff from the boat, 18 nm legs
+const HVA_R = 8, HVA_LEG = 10, HVA_PAIR = 2;             // HAVCAP: an 8 nm standoff and 10 nm legs round the HVA, two fighters a slot
+const HVA_RANGE = 240;                                   // only HVAs flying within 240 nm of the boat are escorted off her CAP
+function capThreatBearing(u, anchor){
+  // nearest hostile air in the picture is the threat; else a ship; else the last-held axis; else west
   let best = null, bd = 1e9;
   for(const z of S.units){
     if(!z.alive || !hostile(u, z) || z.T.sub) continue;
     if(!z.T.fighter && !z.T.bomber && !z.T.striker) continue;
     if(!seenBy(u.side, z)) continue;
-    const d = Math.hypot(z.x - boat.x, z.y - boat.y);
+    const d = Math.hypot(z.x - anchor.x, z.y - anchor.y);
     if(d < bd){ bd = d; best = z; }
   }
   if(!best){
     for(const z of S.units){
       if(!z.alive || !hostile(u, z) || !z.T.ship) continue;
       if(!seenBy(u.side, z)) continue;
-      const d = Math.hypot(z.x - boat.x, z.y - boat.y);
+      const d = Math.hypot(z.x - anchor.x, z.y - anchor.y);
       if(d < bd){ bd = d; best = z; }
     }
   }
-  if(best) return Math.atan2(best.y - boat.y, best.x - boat.x);
-  if(S.capAx != null) return S.capAx;                           // the last bearing held, so the pattern is steady
-  return Math.PI;                                               // west, the usual quadrant
+  if(best) return Math.atan2(best.y - anchor.y, best.x - anchor.x);
+  if(S.capAx != null) return S.capAx;
+  return Math.PI;
+}
+function isCapHva(z){
+  // the HVAs a carrier fighter screens: an AEWC, an ASW patrol, a buddy tanker (not a fighter carrying a pod), an EW jammer
+  if(!z || !z.T) return false;
+  return !!(z.T.aew || z.T.asw || (z.T.tanker && !z.T.fighter) || (z.T.jammer && !z.T.fighter));
+}
+function hvaOf(u, boat){
+  // this fighter's HVA to escort, if any — reassigned a couple of minutes at a time so a flight stays steady
+  const t0 = Math.floor(S.t / 2);
+  if(u._hvaT === t0){ if(u._hva && u._hva.alive) return u._hva; u._hva = null; return null; }
+  u._hvaT = t0;
+  const friends = [];
+  for(const z of S.units){
+    if(!z.alive || z.side !== u.side || !isCapHva(z)) continue;
+    if(Math.hypot(z.x - boat.x, z.y - boat.y) > HVA_RANGE) continue;
+    friends.push(z);
+  }
+  if(!friends.length){ u._hva = null; return null; }
+  friends.sort((a, b) => a.id - b.id);
+  // the flight of carrier fighters that are idle enough to take an escort slot (no strike, tanker, rearm, player order)
+  const fighters = S.units.filter(z => z.alive && z.side === u.side && z.T.fighter && z.T.deck
+    && !z.strike && !z.rearming && !z.tanking && z.state !== 'tanker' && !z.joining);
+  fighters.sort((a, b) => a.id - b.id);
+  // HVA slots first (HVA_PAIR fighters each), rest go to the boat CAP
+  const slots = [];
+  for(const h of friends) for(let k = 0; k < HVA_PAIR; k++) slots.push(h);
+  while(slots.length < fighters.length) slots.push(null);
+  const myIdx = fighters.indexOf(u);
+  u._hva = myIdx < 0 ? null : (slots[myIdx] || null);
+  return u._hva;
 }
 function capWaypoint(u, boat){
-  const th = capThreatBearing(u, boat); S.capAx = th;
-  const cx = boat.x + Math.cos(th) * CAP_STAND, cy = boat.y + Math.sin(th) * CAP_STAND;
+  const hva = hvaOf(u, boat);
+  const anchor = hva || boat;
+  const th = capThreatBearing(u, anchor);
+  if(!hva) S.capAx = th;                                        // the boat CAP's axis is shared across the flight
+  const R = hva ? HVA_R : CAP_STAND, L = hva ? HVA_LEG : CAP_LEG;
+  const cx = anchor.x + Math.cos(th) * R, cy = anchor.y + Math.sin(th) * R;
   const px = -Math.sin(th), py = Math.cos(th);                  // perpendicular, the racetrack's long axis
-  // each fighter picks her end: a bit from her own id so the flight spreads, flipped when she gets near it
   if(u.capEnd == null) u.capEnd = (u.id & 1);
-  const fwd = [cx + px * CAP_LEG, cy + py * CAP_LEG];
-  const aft = [cx - px * CAP_LEG, cy - py * CAP_LEG];
+  const fwd = [cx + px * L, cy + py * L];
+  const aft = [cx - px * L, cy - py * L];
   const tgt = u.capEnd ? fwd : aft;
   if(Math.hypot(u.x - tgt[0], u.y - tgt[1]) < CAP_TURN) u.capEnd = 1 - u.capEnd;
   return u.capEnd ? { x: fwd[0], y: fwd[1] } : { x: aft[0], y: aft[1] };
