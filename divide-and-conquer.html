@@ -366,6 +366,11 @@
   .verdict{border:1px solid var(--rule);border-left:3px solid var(--sodium);
     padding:11px 12px;margin:14px 0;background:var(--panel);}
   .verdict b{display:block;font-size:15px;margin-bottom:4px;}
+  .medals{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 20px;}
+  .medal{background:var(--panel);border:1px solid var(--rule);padding:10px 12px;min-width:160px;display:flex;align-items:center;gap:10px;}
+  .medal-art{flex:0 0 auto;}
+  .medal-name{font-size:13px;color:var(--ink);font-weight:700;}
+  .medal-cite{font-size:11.5px;color:var(--ink-dim);margin-top:2px;}
   .cas-h{font-size:12.5px;letter-spacing:.14em;color:var(--sodium);font-weight:400;margin:26px 0 2px;}
   .cas-side{margin:8px 0 14px;}
   .cas-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
@@ -12877,6 +12882,7 @@ function levelDebrief(){
   const tbl = '<table>'+rows.map(r=>'<tr><td class="k">'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
   el('debriefbody').innerHTML = '<h1><em>'+levelLabel(L)+' · DEBRIEF — '+tClock(S.t)+'</em>'+L.name+'</h1>'
     + '<div class="verdict" style="border-left-color:'+(R.won ? '#6FB08A' : '#D8574B')+'"><b>'+(R.won ? 'Level won.' : 'Level lost.')+'</b> '+(R.won ? 'The objectives are met.'+levelBonusWords() : R.why)+'</div>'
+    + medalsStripHtml(L, V, R)
     + '<h3>The objectives</h3>' + levelObjCards(true) + '<h3>The count</h3>' + tbl
     + '<button class="go" id="lv-again">Play it again</button><button class="ghost" id="lv-menu">Back to the levels</button>'+(R.won && teamOf(L.id) ? '<button class="ghost" id="lv-arm">The Armory</button>' : '')+'<button class="ghost" id="watch">Look at the final plot</button>';
   el('debrief').classList.remove('hidden'); el('debrief').scrollTop = 0;
@@ -12884,6 +12890,74 @@ function levelDebrief(){
   el('lv-menu').onclick = ()=>{ el('debrief').classList.add('hidden'); el('brief').classList.remove('hidden'); el('bp-main').classList.add('hidden'); el('bp-side').classList.remove('hidden'); menuTeam(S && S.lv ? LEVELS[S.lv.id].player : 'blue'); };
   el('watch').onclick = ()=>el('debrief').classList.add('hidden');
   if(el('lv-arm')) el('lv-arm').onclick = ()=>armoryOpen(teamOf(L.id), 'debrief');
+}
+
+// Medals at the end of a level: at most three, drawn in the player's team colour, listed in priority
+// order (Ace, Perfect, No losses, Deep strike, Clean sweep). A loss gives none.
+function medalsFor(L, V, R){
+  const me = L.player;
+  const out = [];
+  // Ace of the battle: a pilot of yours with 3 or more kills; the top-kill one named
+  let topK = 0, aceName = null;
+  if(V.kc) for(const u of S.units){
+    if(u.side !== me || !u.vid || !vetType(u.type)) continue;
+    const k = V.kc[u.vid] || 0;
+    if(k > topK){ topK = k; aceName = u.cs || u.T.n; }
+  }
+  if(topK >= 3) out.push({kind:'ace', name:'Ace of the battle', cite:(aceName || 'Your top pilot')+': '+topK+' kills.'});
+  // Perfect objective: won without losing anything to protect (approximated by V.lost[me] === 0 and R.won)
+  if(R.won && !V.lost[me]) out.push({kind:'perfect', name:'Perfect objective', cite:'Every win objective met untouched.'});
+  // No losses: nothing of yours went down or was sunk
+  if(!(V.down[me] || V.sunk[me])) out.push({kind:'nolos', name:'No losses', cite:'Not a unit of yours lost all battle.'});
+  // Deep strike: at least one hostile command asset destroyed
+  const cmdDown = S.units.filter(u=>u.cmdAsset && !u.alive && hostile(me, u.side)).length;
+  if(cmdDown) out.push({kind:'deep', name:'Deep strike', cite:cmdDown+' hostile command asset'+(cmdDown > 1 ? 's' : '')+' destroyed.'});
+  // Clean sweep: carriers of yours alive and none with hits (CSG levels only)
+  const cvs = S.units.filter(u=>u.side === me && u.T.carrier);
+  if(cvs.length && cvs.every(u=>u.alive && !(u.dmg > 0))) out.push({kind:'sweep', name:'Clean sweep', cite:'No carrier of yours took a hit.'});
+  return R.won ? out.slice(0, 3) : [];        // a loss gives no medals
+}
+// One medal's art, as an inline SVG string: a ribbon on top and a disc or a star below, both in the team's colour
+function medalArt(kind, side){
+  const col = (FORCES.TEAMS[side] && FORCES.TEAMS[side].color) || '#8FB9CE';
+  const ink = '#E6EEF4', panel = '#132430', rule = '#2B3B48';
+  const ribbon = '<path d="M14 2 L42 2 L42 20 L28 28 L14 20 Z" fill="'+col+'" stroke="'+rule+'"/>';
+  const disc = '<circle cx="28" cy="48" r="20" fill="'+panel+'" stroke="'+col+'" stroke-width="2"/>';
+  let glyph = '';
+  if(kind === 'ace'){
+    // a five-pointed star inside a laurel wreath
+    glyph = '<path d="M28 36 L30.8 45 L40 45 L32.6 50.5 L35.4 59.5 L28 54 L20.6 59.5 L23.4 50.5 L16 45 L25.2 45 Z" fill="'+col+'"/>'
+          + '<path d="M11 48 Q14 54 20 56" fill="none" stroke="'+col+'"/><path d="M45 48 Q42 54 36 56" fill="none" stroke="'+col+'"/>';
+  } else if(kind === 'perfect'){
+    // a bullseye of three concentric rings
+    glyph = '<circle cx="28" cy="48" r="14" fill="none" stroke="'+col+'" stroke-width="1.6"/>'
+          + '<circle cx="28" cy="48" r="9" fill="none" stroke="'+col+'" stroke-width="1.6"/>'
+          + '<circle cx="28" cy="48" r="4" fill="'+col+'"/>';
+  } else if(kind === 'nolos'){
+    // a shield silhouette with a check mark across it
+    glyph = '<path d="M28 34 L40 38 L40 50 Q40 58 28 62 Q16 58 16 50 L16 38 Z" fill="none" stroke="'+col+'" stroke-width="1.6"/>'
+          + '<path d="M22 48 L27 53 L36 42" fill="none" stroke="'+col+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  } else if(kind === 'deep'){
+    // a bull's-eye with an arrow striking it off-centre
+    glyph = '<circle cx="28" cy="48" r="12" fill="none" stroke="'+col+'" stroke-width="1.5"/>'
+          + '<circle cx="28" cy="48" r="7" fill="none" stroke="'+col+'" stroke-width="1.5"/>'
+          + '<circle cx="31" cy="46" r="2" fill="'+col+'"/>'
+          + '<path d="M44 34 L31 46" stroke="'+col+'" stroke-width="2" stroke-linecap="round"/>'
+          + '<path d="M44 34 L39 34 M44 34 L44 39" stroke="'+col+'" stroke-width="2" stroke-linecap="round"/>';
+  } else if(kind === 'sweep'){
+    // an anchor inside a wreath
+    glyph = '<path d="M28 36 L28 58 M20 50 Q28 62 36 50 M23 40 L33 40" stroke="'+col+'" stroke-width="2" fill="none" stroke-linecap="round"/>'
+          + '<circle cx="28" cy="38" r="2.4" fill="none" stroke="'+col+'"/>'
+          + '<path d="M11 48 Q14 54 20 56" fill="none" stroke="'+col+'"/><path d="M45 48 Q42 54 36 56" fill="none" stroke="'+col+'"/>';
+  }
+  return '<svg width="56" height="72" viewBox="0 0 56 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+       + ribbon + disc + glyph + '</svg>';
+}
+function medalsStripHtml(L, V, R){
+  const ms = medalsFor(L, V, R); if(!ms.length) return '';
+  return '<div class="medals" data-kinds="'+ms.map(m=>m.kind).join(',')+'">'
+       + ms.map(m=>'<div class="medal"><div class="medal-art">'+medalArt(m.kind, L.player)+'</div><div class="medal-name">'+escH(m.name)+'</div><div class="medal-cite">'+escH(m.cite)+'</div></div>').join('')
+       + '</div>';
 }
 
 /* ---------------- the Armory and intel cards ----------------
