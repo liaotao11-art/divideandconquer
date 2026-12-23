@@ -11299,7 +11299,7 @@ const LEVELS = {
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
-                {at:60, units:{H6K:2}, from:'west', every:60, count:8, label:'H-6K strike'},
+                {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
                 {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
@@ -11355,7 +11355,7 @@ const LEVELS = {
                  {group:'g-cl1201-1', take:{YF23:6, SU47:6}, at:'g_cl', deck:1, label:'CL-1201 air wing'}]},
     waves:{red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
-                {at:60, units:{H6K:2}, from:'west', every:60, count:8, label:'H-6K strike'},
+                {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
                 {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
@@ -11417,7 +11417,7 @@ const LEVELS = {
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'}],
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
-                {at:60, units:{H6K:2}, from:'west', every:60, count:8, label:'H-6K strike'},
+                {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
                 {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}]},
@@ -22105,6 +22105,15 @@ function drawAirMarks(list){
   }
   spreadMarks(ms);
   const g = ctx;
+  // a radar plane's reach: a faint dashed ring around each AEWC in its team colour, under the shape
+  for(const m of ms){
+    const T = m.us[0].T;
+    if(!(T.aew && T.aewR)) continue;
+    const rp = T.aewR * cam.k;
+    if(rp < 10) continue;                                       // too small to read at this zoom
+    g.save(); g.strokeStyle = m.col; g.globalAlpha = 0.28; g.lineWidth = 1; g.setLineDash([4, 5]);
+    g.beginPath(); g.arc(m.x, m.y, rp, 0, Math.PI*2); g.stroke(); g.restore();
+  }
   for(const m of ms){
     const sel = m.us.some(u=>S.sel.includes(u.id));
     if(Math.hypot(m.px - m.x, m.py - m.y) > m.r*1.4){          // stepped aside: a thin line back to a dot where it really is
