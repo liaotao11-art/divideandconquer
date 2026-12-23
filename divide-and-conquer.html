@@ -67,11 +67,19 @@
     display:flex;flex-direction:column;gap:3px;align-items:flex-start;
   }
   .msg{background:rgba(12,19,27,.92);border-left:2px solid var(--steel);
-    padding:4px 8px;font-size:11px;line-height:1.35;border-radius:0 2px 2px 0;max-width:100%;}
+    padding:4px 8px;font-size:11px;line-height:1.35;border-radius:0 2px 2px 0;max-width:100%;
+    pointer-events:auto;transition:opacity .25s linear;}
   .msg.red{border-left-color:var(--sodium);}
   .msg.bad{border-left-color:var(--alarm);}
   .msg.win{border-left-color:#6FB08A;}
   .msg.mine{border-left-color:var(--sodium);}
+  /* announcer cards: a small tag of the kind in the lead, in the colour that already sorts the message */
+  .msg[data-grp]::before{content:attr(data-grp);display:inline-block;margin-right:7px;
+    font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);}
+  .msg.threat[data-grp]::before{color:var(--alarm);}
+  .msg.contact[data-grp]::before{color:var(--steel);}
+  .msg.objective[data-grp]::before{color:#6FB08A;}
+  .msg.loss[data-grp]::before{color:var(--sodium);}
   /* a phone shows the map: two lines at a time, two lines each, and gone in a few seconds (the log keeps them all) */
   @media (max-width:640px), (max-height:480px){
     #toast{top:6px;gap:2px;}
@@ -17966,15 +17974,33 @@ function say(text, kind, lvl){
   toast(brief(text), kind);
 }
 const TOAST_PHONE = window.matchMedia ? window.matchMedia('(max-width:640px), (max-height:480px)') : {matches:false};
+// one of four announcer groups for the card's lead tag, by what the line is telling you
+function toastGroup(text, kind){
+  const t = text || '';
+  if(/\bInbound\b|\bMissile\b|\bTorpedoes\b|\bbandit|closing|incoming/i.test(t)) return 'threat';
+  if(/\bobjective|the level is|lost\.|won\.|clock|by \d/i.test(t)) return 'objective';
+  if(/down\.|lost|sunk|took a hit|gone/i.test(t)) return 'loss';
+  if(/radar|contact|picture|spotted|sighted|on your picture/i.test(t)) return 'contact';
+  if(kind === 'bad' || kind === 'red') return 'threat';
+  if(kind === 'win' || kind === 'good') return 'objective';
+  if(kind === 'mine') return 'contact';
+  return '';
+}
 function toast(text, kind){
   const box = document.getElementById('toast');
   const phone = TOAST_PHONE.matches;
-  for(const c of Array.from(box.children)) if(c.textContent === text) c.remove();         // the same line twice is shown once
+  for(const c of Array.from(box.children)) if(c.textContent === text || c._text === text) c.remove();   // the same line twice is shown once
   const el = document.createElement('div');
-  el.className = 'msg ' + (kind||'');
+  const grp = toastGroup(text, kind);
+  el.className = 'msg ' + (kind||'') + (grp ? ' '+grp : '');
+  if(grp) el.setAttribute('data-grp', grp);
   el.textContent = text;
+  el._text = text;
   box.appendChild(el);
-  setTimeout(()=>{ el.remove(); }, phone ? 5500 : 9500);
+  const dur = phone ? 5500 : 8000, timer = {t:setTimeout(()=>{ el.remove(); }, dur)};
+  // the card holds while the player's cursor is on it; moving away restarts the timer
+  el.onmouseenter = ()=>{ clearTimeout(timer.t); timer.t = null; };
+  el.onmouseleave = ()=>{ if(!timer.t) timer.t = setTimeout(()=>{ el.remove(); }, 4000); };
   while(box.children.length > (phone ? 2 : 4)) box.firstChild.remove();
 }
 
