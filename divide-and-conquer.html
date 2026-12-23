@@ -15829,7 +15829,7 @@ function hudGrey(){
     const b = el('t-f'+n), m = flightMembers(n);
     b.classList.toggle('empty', m.length===0);
     b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
-    b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
+    b.querySelector('small').textContent = m.length ? flightLabel(m) : '—';
   }
   lvTools(sels);
 }
@@ -16129,7 +16129,7 @@ function hudRed(){
     const b = el('t-f'+n), m = flightMembers(n);
     b.classList.toggle('empty', m.length===0);
     b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
-    b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
+    b.querySelector('small').textContent = m.length ? flightLabel(m) : '—';
   }
   lvTools(sels);
 }
@@ -24215,7 +24215,7 @@ function hudCore(){
     const b = el('t-f'+n), m = flightMembers(n);
     b.classList.toggle('empty', m.length===0);
     b.classList.toggle('on', m.length>0 && m.every(u=>S.sel.includes(u.id)) && S.sel.length===m.length);
-    b.querySelector('small').textContent = m.length ? m.length+' up' : '—';
+    b.querySelector('small').textContent = m.length ? flightLabel(m) : '—';
   }
   lvTools(sels);
 
@@ -24376,6 +24376,27 @@ function describeSel(us){
 function flightMembers(n){
   return (S.flights[n]||[]).map(id=>S.byId?S.byId.get(id):S.units.find(u=>u.id===id))
     .filter(u=>u && u.alive);
+}
+// the small text on a flight button: "3 up" for a single kind, "2F 1E" for mixed. The letter is
+// F for a fighter, S for a strike or bomber, E for AEW, J for a jammer, T for a tanker, A for ASW,
+// D for a drone, R for recon, H for a helicopter and X for anything else.
+function flightKind(u){
+  const T = u.T; if(!T) return 'X';
+  if(T.helo) return 'H'; if(T.drone) return 'D';
+  if(T.aew || T.hva && /AEW|E-2|E-3|E-7|KJ/.test(T.n||'')) return 'E';
+  if(T.jam) return 'J'; if(T.tanker) return 'T';
+  if(T.asw || /P-?8|P-?3|KQ-?200/.test(T.n||'')) return 'A';
+  if(T.recon) return 'R'; if(T.fighter) return 'F';
+  if(T.bomber || T.strike) return 'S';
+  return 'X';
+}
+function flightLabel(m){
+  if(!m.length) return '—';
+  const by = new Map();
+  for(const u of m){ const k = flightKind(u); by.set(k, (by.get(k)||0) + 1); }
+  if(by.size === 1) return m.length+' up';
+  const order = ['F','S','E','J','T','A','D','R','H','X'];
+  return order.filter(k=>by.has(k)).map(k=>by.get(k)+k).join(' ');
 }
 function selectFlight(n){
   const m = flightMembers(n);
