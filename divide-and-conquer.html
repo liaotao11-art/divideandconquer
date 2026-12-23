@@ -12291,7 +12291,10 @@ function levelRoster(r){
     setSt(c, stOf(up.length, turn, 0));
     c.classList.toggle('sel', up.length > 0 && up.every(u=>S.sel.includes(u.id)));
     c.classList.toggle('dead', !up.length && !turn);
-    setCmt(c, [up.length ? up.length+' up' : 'none up', turn ? turn+' turning round' : ''].filter(Boolean).join(' · '), lost ? lost+' lost' : '');
+    const aces = G.side === S.cfg.side ? up.filter(u=>rankOf(u) > 0) : [];
+    const topRank = aces.reduce((a, u)=>Math.max(a, rankOf(u)), 0);
+    const aceTag = aces.length ? ' · '+'▲'.repeat(topRank)+'×'+aces.length : '';
+    setCmt(c, [up.length ? up.length+' up' : 'none up', turn ? turn+' turning round' : ''].filter(Boolean).join(' · ') + aceTag, lost ? lost+' lost' : '');
     const f = clamp((up.length + turn)/(G.n || 1), 0, 1), bar = c.querySelector('.bar');
     bar.querySelector('i').style.width = Math.round(f*100)+'%'; bar.className = 'bar'+(f < 0.18 ? ' crit' : f < 0.4 ? ' low' : '');
   });
@@ -22620,6 +22623,8 @@ function inspTick(force){
   if(sel.length === 1 || other){
     const u = sel[0] || other, f = friendOf(u);
     name = inspName(u);
+    const rkInsp = f && S.lv ? rankOf(u) : 0;
+    if(rkInsp) name = name + ' ' + '▲'.repeat(rkInsp);     // chevrons alongside your ace's name
     const unit = inspUnit(u);
     if(u.T.ship || u.T.sub || groundUnit(u) || u.T.hva) sub = [inspType(u), unit].filter(Boolean).join(' · ');
     else if(f){ const fq = Math.round(100*clamp(u.fuel/u.T.fuel, 0, 1)), rk = rankOf(u); sub = [u.T.n, unit, rk ? RANK_NAME[rk] : '', fq+'%'].filter(Boolean).join(' · '); }
