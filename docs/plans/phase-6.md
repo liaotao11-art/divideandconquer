@@ -1,6 +1,6 @@
 # Phase 6: C&C polish, open items and the final battle
 
-Status: **draft, pending designer OK**. Decisions of 2026-12-22 (expand Phase 6 to cover every open item, and remove the 10:00 hardCap) are folded in; questions still marked "to confirm" are collected in §Open questions at the end.
+Status: **approved 2026-12-23** — the designer locked in every decision (see §Decisions at the end). Decisions of 2026-12-22 (expand Phase 6 to cover every open item, and remove the 10:00 hardCap) are folded in.
 
 Phase 6's gate (from the outline's Build plan) is one playtest on a tablet and a computer that finds no blocking problems. Everything below either feeds into that playtest or came from the Phase 5 open-items list the designer told me to clear before Phase 7.
 
@@ -215,16 +215,20 @@ The gate is passed when the designer says no blocking problems. No automated tes
 
 Gate 6: the playtest. Full suite runs once more.
 
-## Open questions
+## Decisions (locked 2026-12-23)
 
-1. **Step 1 — Leader bias.** 1.5× weight on the side currently leading in kills. Fine, or softer / harder?
-2. **Step 2 — Where the icebreaker escorts come from.** Option A: pull one 052D and one 054A from each of r-shandong, r-fujian, r-liaoning (strict reading of the outline, "from Red's SAGs"). Option B: new off-budget units like Alaska. Recommend A — the outline's "icebreakers add no strength points" seems to mean the SAGs don't grow.
-3. **Step 3 — Chip label fallback.** When the full group name would wrap past two lines, show the oob `flag` (e.g. "USS George Washington (CVN-73)") instead. OK, or keep the full name and let it wrap to three lines?
-4. **Step 4 — Softening G1/G2/G4.** The proposed numbers are the ones I floated on 13 Dec. Any you want different before I try?
-5. **Step 7 — Veteran numbers.** My proposed 3/7/12 and +6/+12/+20. Confirm, change or revert to the 2/5/9 placeholders.
-6. **Step 10 — Briefing card.** Modal that holds the clock until the player clicks Begin, or an overlay they can dismiss or play around? The war's objectives card does the first.
-7. **Step 11 — Announcer cards.** Replace the toast line entirely, or stack both?
-8. **Order of work.** Twelve steps is a lot. Would you rather I ship them step-by-step with you approving each commit, or bundle 1 + 2 (the L12 work), then 3–7 (the open items), then 8–11 (polish), then 12 (playtest) as four review points?
+1. **Leader bias (Step 1):** 1.5×.
+2. **Icebreaker escorts (Step 2):** Option A — pull one Type 052D and one Type 054A from each of r-shandong, r-fujian, r-liaoning, and one Type 093 from the group that has one to spare. Red's totals do not grow.
+3. **Chip label fallback (Step 3):** Option A — if the full group name would wrap past two lines, show the oob `flag` (e.g. "USS George Washington (CVN-73)", "Habakkuk (CVN)"). Full name stays in the tooltip and in the inspector.
+4. **Grey level softenings (Step 4):** all three — G1 fighters at 2:00, G2 escorts cut to one F-22 and two J-16s, G4 `SUB_UP` cut from 4 to 2 minutes (levels only; the war keeps 4).
+5. **Veteran numbers (Step 7):** **3 / 7 / 12** kills for Veteran / Elite / Heroic; bonuses **+6 / +12 / +20 %** hit chance, **−6 / −12 / −20 %** against; turnaround ×**0.92 / 0.84 / 0.75**.
+6. **Briefing card (Step 10):** modal, holds the clock until the player clicks Begin.
+7. **Announcer (Step 11):** cards replace the toast line entirely.
+8. **Review pacing:** four review points —
+   - **Group 1 (Steps 1 + 2):** L12 polish — hardCap removal, cmdAsset AI, icebreaker cover.
+   - **Group 2 (Steps 3–7):** open items — truncation, Grey level softenings, war-flavoured UI out, three-sided migration, veteran numbers.
+   - **Group 3 (Steps 8–11):** C&C polish — rank chevrons, medals, briefing cards, announcer.
+   - **Group 4 (Step 12):** hand playtest and Gate 6.
 
 ## Test plan
 
