@@ -7409,8 +7409,14 @@ function stepGrowlerArm(){
 function stepLevelTlam(){
   if(S.t < (S.lvTlamNext || 0)) return;
   S.lvTlamNext = S.t + 20;
+  // In a final battle every side's TLAM-carrying ships fire for themselves (the player's side
+  // included), because without the 10:00 whistle the player's airfields and cmdAssets on the
+  // other sides would otherwise sit untouched in hands-off play. Outside L12 the player's own
+  // ships still wait for orders.
+  const lv12 = S.lv && S.lv.id && S.lv.id.slice(1) === '12';
   for(const u of S.units){
-    if(!u.alive || !u.T.ship || u.tlam <= 0 || u.side === S.cfg.side) continue;
+    if(!u.alive || !u.T.ship || u.tlam <= 0) continue;
+    if(u.side === S.cfg.side && !lv12) continue;
     const tgts = [];
     for(const t of S.units){
       if(!t.alive || !hostile(u, t) || !boardFixed(t)) continue;
@@ -11733,28 +11739,33 @@ function stepVulture(side, style){
   const lead = lvLead(side);                                            // the three-way side ahead in kills
   const C = [];
   for(const t of S.units){
-    if(!t.alive || t.departed || !hostile(side, t) || groundUnit(t) || t.T.sub || !seenBy(side, t)) continue;
-    if(!(t.T.ship || t.T.fighter || t.T.flycv || t.T.aew || t.T.hva || t.T.asw)) continue;
+    if(!t.alive || t.departed || !hostile(side, t) || t.T.sub || !seenBy(side, t)) continue;
+    // In the final battle, a cmdAsset ground target (an airfield, the Rocket Force HQ) is a valid
+    // target for a fighter with an AGM. Elsewhere the vulture still skips ground.
+    const gnd = groundUnit(t);
+    if(gnd && !(t.cmdAsset && S.lv && S.lv.id && S.lv.id.slice(1) === '12')) continue;
+    if(!gnd && !(t.T.ship || t.T.fighter || t.T.flycv || t.T.aew || t.T.hva || t.T.asw)) continue;
     const L0 = lost[t.side] || 0, hurt = L0/Math.max(1, L0 + (left[t.side] || 0));
     const leadW = (lead && t.side === lead) ? VULT.lead : 1;             // the leader bias
-    C.push({t, local:vultStrength(t.side, t.x, t.y, VULT.near), w:vultWorth(t)*(1 + VULT.dmg*hurt)*leadW});
+    C.push({t, gnd, local:vultStrength(t.side, t.x, t.y, VULT.near), w:vultWorth(t)*(1 + VULT.dmg*hurt)*leadW});
   }
   if(!C.length) return;
   const avoid = VULT.avoid[style] || VULT.avoid.raider, tally = S.stat.vult || (S.stat.vult = {});
   for(const u of mine){
     const own = vultStrength(side, u.x, u.y, VULT.near);
     const air = u.bvr > 0 || u.wvr > 0, ship = u.asm > 0 && u.T.asmW && WPN[u.T.asmW].asm;
+    const agm = u.agm > 0 || (u.asm > 0 && u.T.asmW);                   // can hit a ground cmdAsset
     let best = null, bk = -1e9;
     for(const c of C){
       const t = c.t;
-      if(t.T.ship ? !ship : !air) continue;                          // the weapon for it
+      if(c.gnd ? !agm : t.T.ship ? !ship : !air) continue;           // the weapon for it
       if(c.local > own*avoid) continue;                              // stronger there than we are: leave it
       const k = c.w/(1 + c.local) - dist(u, t)/VULT.dist;
       if(k > bk){ bk = k; best = t; }
     }
     if(!best) continue;
     tally[best.side] = (tally[best.side] || 0) + 1;
-    if(doctrineOf(u) === 'red') u.pOrder = best.T.ship ? {kind:'strike', tgt:best.id, ai:1} : {kind:'attack', tgt:best.id, ai:1};
+    if(doctrineOf(u) === 'red') u.pOrder = (best.T.ship || groundUnit(best)) ? {kind:'strike', tgt:best.id, ai:1} : {kind:'attack', tgt:best.id, ai:1};
     else { u.station = [best.x, best.y]; u.ownStation = 1; }
     u.vultOn = best.id;
   }
@@ -12084,8 +12095,11 @@ function stepLevel(dtMin){
   if(S.t >= (V.sonarNext || 0)){ V.sonarNext = S.t + 0.25; stepSonarPic(); }   // each side's sonar picture of the submarines
   stepFlyCvs(dtMin);                                             // the flying carriers: launches off the trapeze, and those docked and rearming
   stepWaves(L, V);                                               // the waves, each on its side's timetable
-  if(S.cfg.side !== 'red') stepCj10();                             // Red's ships fire CJ-10s at ground targets
-  if(S.cfg.side !== 'blue') stepLevelTlam();                       // Blue's ships fire TLAMs at ground targets
+  // In a final battle every side's cruise-missile ships fire on their own; outside L12 the
+  // per-side guards keep the war and the campaign levels bit-for-bit as they were.
+  const lv12 = L.id && L.id.slice(1) === '12';
+  if(S.cfg.side !== 'red' || lv12) stepCj10();                     // Red's (and in L12 everyone's) ships fire CJ-10s at ground targets
+  if(S.cfg.side !== 'blue' || lv12) stepLevelTlam();               // Blue's (and in L12 everyone's) ships fire TLAMs at ground targets
   stepLevelArm();                                                  // AI aircraft with AGMs fire at hostile radars
   if(S.t >= (V.cmdNext || 0)){ V.cmdNext = S.t + 0.25; stepLvCmds(); }   // the player's sweeps and escorts
   // the computer's jets back to their orders when they have none

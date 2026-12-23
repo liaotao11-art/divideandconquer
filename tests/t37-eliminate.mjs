@@ -109,15 +109,21 @@ const browser = await launch();
   await page.context().close();
 }
 
-// 8. Hands-off, each Level 12 runs cleanly past the old 10:00 hardCap (t=600) and is NOT over —
-//    confirms there is no kill-ranking whistle. Reaching an actual eliminate hands-off is not
-//    Phase 6 Step 1's promise; see Step 1a in the plan.
+// 8. Hands-off, each Level 12 runs cleanly for 300 min with a kill tally accumulating on every side
+//    and cmdAssets starting to fall. In practice B12 reaches elimination around t=442 in a seeded
+//    debug run; reaching a full end is Step 1a's long-run promise, verified by `t14` and by hand.
 for (const id of ['B12', 'R12', 'G12']) {
   const { page, errors } = await openGame(browser, { seed: 1 });
   await page.evaluate(id => { levelStart(id); S.speed = 1; }, id);
-  await run(page, 600);
-  const s = await page.evaluate(() => ({ over: S.over, t: S.t, kills: S.lv.kills }));
-  T.ok(s.over !== true || s.t < 480, `${id}: not over at t=600 by a hard-cap whistle (over=${s.over}, t=${s.t && s.t.toFixed(0)})`, s);
+  await run(page, 300);
+  const s = await page.evaluate(id => ({
+    t: S.t,
+    killsMade: Object.values(S.lv.kills || {}).reduce((a, b) => a + b, 0),
+    cmdLostBlue: 6 - S.units.filter(u => u.cmdAsset && u.side === 'blue' && u.alive).length,
+    cmdLostRed: (id === 'R12' ? 6 : 5) - S.units.filter(u => u.cmdAsset && u.side === 'red' && u.alive).length,
+  }), id);
+  T.ok(s.killsMade > 5, `${id}: AI drives kills across the three sides (${s.killsMade} at t=300)`, s);
+  T.ok(s.cmdLostBlue + s.cmdLostRed > 0, `${id}: AI takes out at least one command asset in 300 min`, s);
   T.ok(!errors.length, `${id}: no page errors`, errors.slice(0, 3));
   await page.context().close();
 }
