@@ -29,7 +29,7 @@ const browser = await launch();
   }; });
   T.ok(n.blue === 6, `B12 Blue has 6 command assets (4 CVNs + Nome + Kotzebue)`, n);
   T.ok(n.red === 5, `B12 Red has 5 command assets (3 CVs + Anadyr + Provideniya Bay)`, n);
-  T.ok(n.grey === 4, `B12 Grey has 4 command assets (Habakkuk + 2 Ulyanovsks + CL-1201)`, n);
+  T.ok(n.grey === 7, `B12 Grey has 7 command assets (Habakkuk + 3 Ulyanovsks + 3 CL-1201 groups)`, n);
   T.ok(n.blueCarriers === 4, `B12: 4 Blue carriers are command assets`, n);
   await page.context().close();
 }
