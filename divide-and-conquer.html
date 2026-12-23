@@ -4595,7 +4595,8 @@ function aewHas(b, jg){
 function stepAew(u, dt){
   const st = u.station || AEW.at;
   let near = 1e9;
-  for(const b of S.units) if(b.alive && b.side==='blue' && b.T.fighter && !b.T.roc){ const d = dist(u,b); if(d < near) near = d; }
+  const threeWay = S.lv && foesOf(u.side).length > 1;
+  for(const b of S.units) if(b.alive && b.T.fighter && !b.T.roc && (threeWay ? hostile(u, b) : b.side==='blue')){ const d = dist(u,b); if(d < near) near = d; }
   if(near < AEW.flee){
     // something of yours is coming for it: back over the coast, fast
     u.wp = {x:Math.max(-60, u.x - 40), y:u.y}; u.loiter = false;
@@ -6584,7 +6585,7 @@ function subFired(u, z){
         y = S.lv ? clamp(u.y + Math.sin(a + sd*Math.PI/2)*SUB.clear, BY0+6, BY1-6) : clamp(u.y + Math.sin(a + sd*Math.PI/2)*SUB.clear, 6, H-6);
     if(onLand(x, y)) continue;
     let near = 1e9;
-    for(const r of S.units) if(r.alive && r.side==='red' && r.T.ship && !r.T.amph) near = Math.min(near, Math.hypot(r.x - x, r.y - y));
+    for(const r of S.units) if(r.alive && hostile(u, r) && r.T.ship && !r.T.amph) near = Math.min(near, Math.hypot(r.x - x, r.y - y));
     if(!best || near > best.near) best = {x, y, near};
   }
   if(best) u.clearing = {x:best.x, y:best.y, until:S.t + SUB.clearT};
@@ -16097,7 +16098,7 @@ function coordHold(){
   return !!(planAi('blue') && O && S.t < O.tot - COORD.lead && O.tot - S.t <= COORD.hold && !(S.land && S.land.groups.some(g=>g.phase === 'landing')));
 }
 function stepBlueCmd(){
-  if(!redPlay()) return;
+  if(S.cfg.side === 'blue') return;                                 // only run when Blue is the computer's side (Red or Grey is the player)
   bcDeck();
   if(S.t < (S.bcNext||0)) return;
   S.bcNext = S.t + BCMD.every;
@@ -16671,11 +16672,12 @@ function stepHVA(u, dt){
 
   // a flying carrier in her air group's formation keeps her place on its leader, and leaves the evading to the leader
   if(u.formG != null && formKeep(u, dt)) return;
-  // warn once when Flankers get close enough to matter
-  const threat = nearestAlive(u, x=>x.side==='red' && !x.T.ship);
+  // warn once when hostile fighters get close enough to matter
+  const threeWayH = S.lv && foesOf(u.side).length > 1;
+  const threat = nearestAlive(u, x=>(threeWayH ? hostile(u, x) : x.side==='red') && !x.T.ship);
   if(threat && !u.warned && dist(u,threat) < 170 && blueSees(threat)){
     u.warned = 1;
-    say('Red fighters closing on the Blue '+u.T.n+'.', 'bad', 'lo');
+    say((threat.side === 'grey' ? 'Grey' : threat.side === 'red' ? 'Red' : 'Blue')+' fighters closing on the Blue '+u.T.n+'.', 'bad', 'lo');
   }
 
   // --- evasion. Any missile tracking them and they turn and run, every time.
