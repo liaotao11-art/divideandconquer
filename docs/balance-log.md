@@ -3,7 +3,7 @@
 ## Phase 7 step 1 baseline (L12 AI-only)
 
 Date: 2026-12-23.
-Runs: 3. Viewer side rotates blue/red/grey (so the viewer's level is played each time).
+Runs: 6. Viewer side rotates blue/red/grey (so the viewer's level is played each time).
 Per-run max clock: 240 min (the AI's eliminate objective ends the level when one side's cmdAssets are gone).
 
 | Seed | Viewer | Over | Ended (min) | Fielded B / R / G | Killed B / R / G | cmdAssets left B / R / G | Lead |
@@ -11,11 +11,14 @@ Per-run max clock: 240 min (the AI's eliminate objective ends the level when one
 | 1 | blue | no | 500 | 600 / 253 / 492 | 532 / 186 / 455 | 2 / 3 / 4 | grey |
 | 2 | red | no | 500 | 206 / 170 / 403 | 187 / 148 / 358 | 3 / 3 / 3 | tie |
 | 3 | grey | no | 500 | 204 / 148 / 600 | 187 / 130 / 524 | 4 / 3 / 4 | tie |
+| 11 | blue | no | 500 | 618 / 182 / 473 | 540 / 149 / 421 | 3 / 3 / 4 | grey |
+| 22 | red | no | 500 | 246 / 181 / 429 | 228 / 154 / 379 | 2 / 3 / 3 | tie |
+| 33 | grey | no | 500 | 217 / 153 / 598 | 199 / 133 / 522 | 5 / 3 / 4 | blue |
 
-Wins (full elimination): Blue 0, Red 0, Grey 0, Draw 3.
-Lead (most cmdAssets at run end): Blue 0, Red 0, Grey 1, Tie 2.
+Wins (full elimination): Blue 0, Red 0, Grey 0, Draw 6.
+Lead (most cmdAssets at run end): Blue 1, Red 0, Grey 2, Tie 3.
 
-Phase 7 target at Normal: each side 25–40 % of 20 runs. This 3-run baseline at 500 min a game proves the harness. The next step is 20 runs a side, tuning the strength ratings between rounds and logging each change here.
+Phase 7 target at Normal: each side 25–40 % of 20 runs. This 6-run baseline at 500 min a game proves the harness. The next step is 20 runs a side, tuning the strength ratings between rounds and logging each change here.
 
 ### First findings
 
