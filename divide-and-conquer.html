@@ -11569,6 +11569,17 @@ function levelStart(id){
   }
   // mid-level triggers
   if(L.triggers) S.lv.triggers = L.triggers.map(tr=>Object.assign({fired:false}, tr));
+  // action box: the smallest rectangle that holds every placed unit plus every labelled
+  // wave spawn point (from LEVELS.points). The camera fits to this instead of the full
+  // theatre, so levels with a wide stage and a tight scene don't open with a lot of
+  // empty ocean on either side.
+  let ax0 = Infinity, ay0 = Infinity, ax1 = -Infinity, ay1 = -Infinity, seen = 0;
+  for(const u of S.units){ if(!u.alive || !Number.isFinite(u.x) || !Number.isFinite(u.y)) continue; if(u.x < ax0) ax0 = u.x; if(u.y < ay0) ay0 = u.y; if(u.x > ax1) ax1 = u.x; if(u.y > ay1) ay1 = u.y; seen++; }
+  if(L.points) for(const k in L.points){ const [x, y] = L.points[k]; if(!Number.isFinite(x) || !Number.isFinite(y)) continue; if(x < ax0) ax0 = x; if(y < ay0) ay0 = y; if(x > ax1) ax1 = x; if(y > ay1) ay1 = y; }
+  if(seen && ax0 < ax1 && ay0 < ay1){
+    const mx = (ax1 - ax0)*0.08, my = (ay1 - ay0)*0.08;
+    S.lv.actionBox = {x0:ax0 - mx, y0:ay0 - my, x1:ax1 + mx, y1:ay1 + my};
+  }
   buildCaches();
   return S;
 }
@@ -18275,7 +18286,14 @@ function toast(text, kind){
 // see the coast on either side, or bring a unit working near the edge into the middle of the
 // screen. It stops at the edge of the chart around the plot.
 const WORLD = {x0:-615, y0:-300, x1:1185, y1:700};      // 615 nm past either side of the plot, 500 north and south
-function fitK(){ return Math.min(cw/(BX1-BX0), (ch/(BY1-BY0))*(inWar() ? 1.20 : 1)); }   // a level's whole box on the screen; the war's plot may run a little past top and bottom
+function fitK(){
+  // When a level has an action box (the smallest rectangle around its placed forces plus
+  // its named points), fit to that rather than the whole theatre; levels with a wide
+  // stage and a tight scene start centred on the fight instead of on empty ocean.
+  const ab = S && S.lv && S.lv.actionBox;
+  const w = ab ? ab.x1 - ab.x0 : BX1 - BX0, h = ab ? ab.y1 - ab.y0 : BY1 - BY0;
+  return Math.min(cw/w, (ch/h)*(inWar() ? 1.20 : 1));
+}
 function zoomRange(){
   const chart = Math.max(cw/(WORLD.x1-WORLD.x0), ch/(WORLD.y1-WORLD.y0));   // the chart just fills the screen
   return [Math.min(chart, fitK()*0.98), Math.min(cw/W0, ch/H)*0.95*15];        // three times deeper in so a carrier air wing reads as drawings, not shapes
@@ -18284,8 +18302,10 @@ function fitCam(){
   zoomTo = null;
   const k = fitK();
   cam.k = k;
-  cam.x = (cw - (BX1-BX0)*k)/2 - BX0*k;
-  cam.y = (ch - (BY1-BY0)*k)/2 - BY0*k;
+  const ab = S && S.lv && S.lv.actionBox;
+  const x0 = ab ? ab.x0 : BX0, y0 = ab ? ab.y0 : BY0, x1 = ab ? ab.x1 : BX1, y1 = ab ? ab.y1 : BY1;
+  cam.x = (cw - (x1-x0)*k)/2 - x0*k;
+  cam.y = (ch - (y1-y0)*k)/2 - y0*k;
   cam.user = false;                          // nobody has panned or zoomed since
   clampCam();
 }
