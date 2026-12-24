@@ -4155,6 +4155,10 @@ const WPN = {
   // AGM-183 ARRW: an air-launched hypersonic on the B-1B. Boosts, glides at Mach 5+, around 1,000 nm.
   // In L12 the Lancers carry it to put a strike on the Grey carriers from outside their CAP ring.
   ARRW: {spd:50, rng:600, asm:1, lo:1, dmg:2, name:'ARRW'},
+  // US Navy Conventional Prompt Strike (CPS): the ship-launched hypersonic glide vehicle
+  // on Zumwalt DDGs and Virginia Block V SSGNs. Mach 17 boost-glide, around 1,500 nm;
+  // too fast for CAP and too high for point defence until the terminal dive.
+  CPS:  {spd:50, rng:1500, asm:1, lo:1, dmg:3, name:'CPS'},
   // Hsiung Feng III, the island's own: a ramjet, Mach 2.5 low over the water, about 150 km (81 nm)
   HF3:  {spd:27, rng:81,  asm:1, skim:1, isle:1, dmg:1, name:'Hsiung Feng III'},
   // Hsiung Feng II, the Ching-kuo's air-launched anti-ship missile: subsonic, sea-skimming, with an
@@ -13282,6 +13286,31 @@ function stepAntiLeaderTruce(){
   }
 }
 
+// L12-only: Blue DDGs put TLAMs and CPS on Grey's carriers. TLAM at 900 nm, 1.5 dmg,
+// subsonic; CPS at 1,500 nm, Mach 17 boost-glide, 3 dmg. A DDG is picked once and
+// fires an interval-paced salvo: 4 TLAMs every 60 min, 1 CPS every 90 min, as long
+// as a Grey ship is alive. Shots stop if either side's cmdAssets are gone.
+function stepL12BlueNavalStrike(){
+  if(!(S.lv && S.lv.id && S.lv.id.slice(1) === '12')) return;
+  S.lv.blueTlamNext = S.lv.blueTlamNext || 90;
+  S.lv.blueCpsNext = S.lv.blueCpsNext || 120;
+  const greyShips = S.units.filter(u=>u.alive && u.side === 'grey' && u.T && (u.T.carrier || u.T.flycv || u.T.ship));
+  if(!greyShips.length) return;
+  const ddgs = S.units.filter(u=>u.alive && u.side === 'blue' && u.type === 'DDG');
+  if(!ddgs.length) return;
+  const pickTarget = () => greyShips[(Math.random()*greyShips.length)|0];
+  if(S.t >= S.lv.blueTlamNext){
+    for(const d of ddgs){ const t = pickTarget(); for(let i=0;i<4;i++) fire(d, t, 'TLAM', 1); }
+    S.lv.blueTlamNext = S.t + 60;
+    sayMine('Blue destroyers put a Tomahawk volley on Grey ships.', 'good');
+  }
+  if(S.t >= S.lv.blueCpsNext){
+    for(const d of ddgs){ const t = pickTarget(); fire(d, t, 'CPS', 1); }
+    S.lv.blueCpsNext = S.t + 90;
+    sayMine('Blue destroyers fire CPS hypersonics at Grey.', 'good');
+  }
+}
+
 function stepBody(dtMin){
   S.t += dtMin;
   if(S.t - (S.pruned||0) > 5){                  // a long war leaves a lot of wreckage in the list
@@ -13289,6 +13318,7 @@ function stepBody(dtMin){
     S.units = S.units.filter(u=>u.alive || u.side!=='red' || u.lvTag);
   }
   stepAntiLeaderTruce();
+  stepL12BlueNavalStrike();
   buildCaches();
 
   // each command's war plan: whether it keeps it, and the lift in port sailing
