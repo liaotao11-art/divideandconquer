@@ -12847,6 +12847,118 @@ function progWin(V){
 }
 // the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December)
 function campaignWon(team){ return !!PROG[team].won[{blue:'B', red:'R', grey:'G'}[team]+'12']; }
+// ---- Global War (Phase 10 scaffold): 19 regions, task forces that move a day at a time, strategic AI and auto-resolve.
+// Battles play on the region's theatre; two-AI battles auto-resolve from strength ratings.  The world map, routes and
+// strategic AI layer on top of this data in later commits.
+const GWAR = {
+  regions:{
+    taiwan:   {name:'Taiwan Strait',             theatre:'strait',   adj:['yellow','scs','luzon','jsouth']},
+    eco:      {name:'East China Sea and Okinawa',theatre:'kadena',   adj:['taiwan','yellow','jsouth']},
+    yellow:   {name:'Yellow Sea',                theatre:'yellow',   adj:['taiwan','eco','jsouth']},
+    jsouth:   {name:'Southern Japan',            theatre:'jsouth',   adj:['eco','taiwan','philsea']},
+    luzon:    {name:'Luzon Strait',              theatre:'luzon',    adj:['taiwan','scs','philsea']},
+    scs:      {name:'South China Sea',           theatre:'scs',      adj:['taiwan','luzon','malacca']},
+    philsea:  {name:'Philippine Sea and Guam',   theatre:'philsea',  adj:['jsouth','luzon','cpac','auscoral']},
+    cpac:     {name:'Central Pacific',           theatre:'cpac',     adj:['philsea','npac','epac']},
+    npac:     {name:'North Pacific',             theatre:'npac',     adj:['cpac','arctic','epac']},
+    epac:     {name:'Eastern Pacific',           theatre:'epac',     adj:['cpac','npac','panama']},
+    auscoral: {name:'Australia and the Coral Sea',theatre:'coral',   adj:['philsea','spac']},
+    spac:     {name:'South Pacific',             theatre:'spac',     adj:['auscoral','sothoc']},
+    sothoc:   {name:'Southern Ocean',            theatre:'sothoc',   adj:['spac','indian']},
+    malacca:  {name:'Strait of Malacca',         theatre:'malacca',  adj:['scs','indian']},
+    indian:   {name:'Indian Ocean',              theatre:'indian',   adj:['malacca','sothoc','horn']},
+    horn:     {name:'Horn of Africa and the Red Sea',theatre:'horn', adj:['indian']},
+    panama:   {name:'Panama and the Caribbean',  theatre:'panama',   adj:['epac','natlantic']},
+    natlantic:{name:'North Atlantic',            theatre:'natlantic',adj:['panama','arctic']},
+    arctic:   {name:'Arctic and the Bering Strait',theatre:'arctic', adj:['npac','natlantic']}},
+  // starting command-asset bases per side -- losing all of a side's assets wins the war
+  cmdAssets:{
+    blue:[{region:'cpac', name:'Pearl Harbor'}, {region:'epac', name:'San Diego'}, {region:'eco', name:'Kadena'},
+          {region:'philsea', name:'Andersen'}, {region:'taiwan', name:"Taiwan's air bases"}],
+    red: [{region:'yellow', name:'Qingdao'}, {region:'taiwan', name:'Mainland bases'}, {region:'horn', name:'Djibouti'},
+          {region:'scs', name:'Hainan'}, {region:'taiwan', name:'Rocket Force HQ'}],
+    grey:[{region:'arctic', name:'Habakkuk'}, {region:'spac', name:'Atoll anchorage'}]},
+  // starting task forces (small set, enough for auto-resolve testing)
+  forces:[
+    {side:'blue', region:'cpac',   kind:'Pacific Fleet',     str:220},
+    {side:'blue', region:'eco',    kind:'Kadena Air Wing',   str:140},
+    {side:'blue', region:'taiwan', kind:'Taiwan Garrison',   str:110},
+    {side:'red',  region:'taiwan', kind:'ETC Fleet',         str:200},
+    {side:'red',  region:'yellow', kind:'NTC Fleet',         str:150},
+    {side:'red',  region:'scs',    kind:'STC Fleet',         str:140},
+    {side:'grey', region:'arctic', kind:'Habakkuk group',    str:180},
+    {side:'grey', region:'spac',   kind:'Atoll force',       str:110}]};
+// strength-based auto-resolve.  Each side rolls strength + unit variance; winner keeps 55-70%, loser loses it all but a pip.
+function gwarResolve(a, b, seed){
+  const rand = seed ? (()=>{ seed = (seed * 9301 + 49297) % 233280; return seed/233280; }) : Math.random;
+  const ra = a.str * (0.85 + rand()*0.3), rb = b.str * (0.85 + rand()*0.3);
+  const keep = 0.55 + rand()*0.15;
+  return ra > rb ? {winner:a.side, aOut:Math.round(a.str*keep), bOut:1} : {winner:b.side, aOut:1, bOut:Math.round(b.str*keep)};
+}
+let GWAR_STATE = null;
+function gwarStart(){
+  GWAR_STATE = {turn:1, done:false, regions:JSON.parse(JSON.stringify(GWAR.regions)), cmdAssets:JSON.parse(JSON.stringify(GWAR.cmdAssets)),
+    forces:GWAR.forces.map((f,i)=>Object.assign({id:'tf'+i, moves:[]}, f)), log:[]};
+  if(S) S.gwar = GWAR_STATE;
+  return GWAR_STATE;
+}
+// one strategic turn: each side moves its forces toward the nearest hostile command asset, then any co-located rivals resolve.
+function gwarStep(){
+  const g = GWAR_STATE || (S && S.gwar); if(!g || g.done) return;
+  // reinforcement: each surviving command asset adds 30 strength to its side's largest force, every 3 turns
+  if(g.turn % 3 === 0) for(const side of ['blue','red','grey']) for(const ast of g.cmdAssets[side]){
+    const own = g.forces.filter(f=>f.side === side && f.str > 0);
+    if(!own.length){ g.forces.push({id:'tf'+g.forces.length, side, region:ast.region, kind:ast.name+' reinforcement', str:30, moves:[]}); }
+    else { own.sort((a,b)=>b.str - a.str); own[0].str += 30; }
+  }
+  // move: for each force, step one region closer to its chosen target.  A force that already shares a region with a
+  // hostile force stays put so the two can fight this turn.
+  for(const f of g.forces){
+    if(f.str <= 0) continue;
+    const hostileHere = g.forces.some(o=>o !== f && o.str > 0 && o.region === f.region && o.side !== f.side);
+    if(hostileHere) continue;
+    const foes = ['blue','red','grey'].filter(s=>s !== f.side);
+    const tgts = foes.flatMap(s=>g.cmdAssets[s]).filter(a=>a.region !== f.region);
+    if(!tgts.length){ continue; }
+    // BFS one step toward the nearest target region
+    const q = [[f.region, []]], seen = new Set([f.region]); let path = null;
+    while(q.length && !path){ const [r, pth] = q.shift();
+      if(tgts.some(t=>t.region === r)){ path = pth; break; }
+      for(const nb of GWAR.regions[r].adj) if(!seen.has(nb)){ seen.add(nb); q.push([nb, pth.concat(nb)]); } }
+    if(path && path.length){ f.region = path[0]; f.moves.push({t:g.turn, to:path[0]}); }
+  }
+  // resolve: any two forces of hostile sides in the same region fight
+  for(const r of Object.keys(g.regions)){
+    const here = g.forces.filter(f=>f.region === r && f.str > 0);
+    if(here.length < 2) continue;
+    const bySide = {}; for(const f of here) (bySide[f.side] = bySide[f.side] || []).push(f);
+    const sides = Object.keys(bySide); if(sides.length < 2) continue;
+    // merged strength per side for a single resolve per region
+    const agg = sides.map(s=>({side:s, str:bySide[s].reduce((a,f)=>a + f.str, 0), fs:bySide[s]}));
+    agg.sort((a,b)=>b.str - a.str); const [A, B] = agg;
+    const res = gwarResolve(A, B, g.turn * 1000 + r.charCodeAt(0));
+    for(const f of A.fs) f.str = res.winner === A.side ? Math.max(1, Math.round(f.str * res.aOut / Math.max(1, A.str))) : 0;
+    for(const f of B.fs) f.str = res.winner === B.side ? Math.max(1, Math.round(f.str * res.bOut / Math.max(1, B.str))) : 0;
+    // smaller sides sitting out this round (3-way tie in a region) keep their strength but are noted
+    for(let i=2;i<agg.length;i++) g.log.push({t:g.turn, r, bystander:agg[i].side});
+    g.log.push({t:g.turn, r, w:res.winner, loser:res.winner === A.side ? B.side : A.side});
+    // any command asset of the losing side in this region is captured by the winner
+    const loser = res.winner === A.side ? B.side : A.side;
+    for(const ast of g.cmdAssets[loser].slice()) if(ast.region === r){
+      g.cmdAssets[loser] = g.cmdAssets[loser].filter(a=>a !== ast); g.log.push({t:g.turn, r, lost:loser, name:ast.name, by:res.winner}); }
+  }
+  // capture-unopposed: a force in a region that holds a hostile command asset and no hostile defender takes the asset
+  for(const f of g.forces) if(f.str > 0){
+    const defended = g.forces.some(o=>o !== f && o.str > 0 && o.region === f.region && o.side !== f.side);
+    if(defended) continue;
+    for(const foe of ['blue','red','grey']) if(foe !== f.side) for(const ast of g.cmdAssets[foe].slice())
+      if(ast.region === f.region){ g.cmdAssets[foe] = g.cmdAssets[foe].filter(a=>a !== ast); g.log.push({t:g.turn, r:f.region, lost:foe, name:ast.name, by:f.side, unopposed:1}); }
+  }
+  g.turn++;
+  // win: a side with zero command assets has lost the war
+  const alive = ['blue','red','grey'].filter(s=>g.cmdAssets[s].length);
+  if(alive.length <= 1){ g.done = true; g.victor = alive[0] || null; }
+}
 function greyOpen(){ return campaignWon('blue') || campaignWon('red'); }
 
 // ---- the technology filter. Each campaign unlocks its side's units and weapons level by level (the outline's New tech
