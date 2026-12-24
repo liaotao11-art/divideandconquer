@@ -43,12 +43,14 @@ await page.evaluate(() => {
       const t = near(k, all.filter(z => seenBy(me, z)));
       const at = t ? [t.x, t.y] : L.points.red;
       if (dist(k, { x: at[0], y: at[1] }) > 6) { k.pHold = 1; sendShip(k, at[0], at[1]); }
+      // G4: a sub with anti-ship missiles salvos too
+      if (k.asm > 0 && t) orderGreySalvo([k], t);
     }
   };
 });
 
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, TRACE = !!process.env.TRACE;
-const HARD_UNTIL_P7 = ['G1', 'G2', 'G4'];   // levels the designer left hard for now
+const HARD_UNTIL_P7 = ['G1', 'G2'];   // levels the designer left hard for now (G4 fixed in Phase 7 with Anchar reinforcement + sub asm scripting)
 for (const [id, minutes] of [['G1', 150], ['G2', 180], ['G3', 180], ['G4', 240]].filter(([id]) => !ONLY || ONLY.includes(id))) {
   // left alone
   const b = await start(id);
