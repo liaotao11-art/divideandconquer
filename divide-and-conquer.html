@@ -11322,8 +11322,8 @@ const LEVELS = {
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
                 {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
-           grey:[{at:60, units:{MIG29K:4}, from:'north', every:90, count:4, label:'MiG-29K harass'},
-                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:120, count:3, label:'YF-23 raid'}]},
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
     home:{blue:'east', red:'west', grey:'north'}, ai:{red:'aggressive', grey:'raider'},
     win:[{type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'},
          {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
@@ -11395,8 +11395,8 @@ const LEVELS = {
                  {at:90, units:{B1B:2}, from:'east', every:90, count:5, opts:{load:'LRASM'}, order:{at:'g_sea'}, label:'B-1B strike (focus Grey)'},
                  {at:105, units:{F22:8}, from:'north', every:100, count:5, order:{at:'g_sea'}, label:'F-22 SEAD sweep ahead of the hypersonic strike'},
                  {at:120, units:{B1B:6}, from:'north', every:100, count:5, opts:{load:'ARRW'}, order:{at:'g_sea'}, label:'B-1B ARRW hypersonic strike at Habakkuk'}],
-           grey:[{at:60, units:{MIG29K:4}, from:'north', every:90, count:4, label:'MiG-29K harass'},
-                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:120, count:3, label:'YF-23 raid'}]},
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
     home:{red:'west', blue:'east', grey:'north'}, ai:{blue:'defensive', grey:'raider'},
     win:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'},
          {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
@@ -13258,31 +13258,23 @@ function stepGreyScaffold(){
 // hostility on paper.
 function stepAntiLeaderTruce(){
   if(!(S.lv && S.lv.id && S.lv.id.slice(1) === '12')) return;
-  const sides = ['blue', 'red', 'grey'], NAME = {blue:'Blue', red:'Red', grey:'the Grey Team'}, start = {blue:0, red:0, grey:0}, left = {blue:0, red:0, grey:0};
-  for(const u of S.units) if(u.cmdAsset){ start[u.side] = (start[u.side]||0) + 1; if(u.alive) left[u.side] = (left[u.side]||0) + 1; }
-  let top = null, topR = -1;
-  for(const s of sides){ const r = start[s] ? left[s]/start[s] : 0; if(r > topR + 0.001){ topR = r; top = s; } else if(Math.abs(r - topR) < 0.001){ top = null; } }
+  // Experiment: Blue-Red alliance holds while Grey has >= 5/7 cmdAssets; once Grey
+  // has lost 3 or more (<= 4 remaining) the alliance breaks down and all three
+  // sides fight again for the rest of the battle.
   S.truces = S.truces || [];
-  const bands = sides.filter(s=>s !== top);
+  const greyLeft = S.units.filter(u=>u.alive && u.cmdAsset && u.side === 'grey').length;
   const me = S.cfg && S.cfg.side;
-  if(top && bands.length === 2){
-    const a = bands[0], b = bands[1];
-    let tr = S.truces.find(k=>(k.a === a && k.b === b) || (k.a === b && k.b === a));
-    if(!tr){
-      tr = {a, b, from:S.t, until:S.t + 2, antiLeader:1}; S.truces.push(tr);
-      if(me === a || me === b) sayMine(NAME[top]+' is ahead: '+NAME[a]+' and '+NAME[b]+' are holding fire on each other for now.', 'warn');
-      else if(me === top) sayMine(NAME[a]+' and '+NAME[b]+' are holding fire on each other while you are ahead.', 'bad');
-    } else {
-      tr.until = Math.max(tr.until, S.t + 2);
+  const i = S.truces.findIndex(k=>(k.a === 'blue' && k.b === 'red') || (k.a === 'red' && k.b === 'blue'));
+  if(greyLeft >= 5){
+    if(i < 0){
+      S.truces.push({a:'blue', b:'red', from:0, until:1e9, antiLeader:1});
+      if(S.t < 1 && (me === 'blue' || me === 'red')) sayMine('Blue and Red hold an alliance against the Grey Team.', 'good');
+      else if(S.t < 1 && me === 'grey') sayMine('Blue and Red have allied against you.', 'bad');
     }
-  }
-  // the truce lapses by itself (its `until` goes past): let the player know when it does
-  for(let i=S.truces.length-1;i>=0;i--){
-    const k = S.truces[i];
-    if(k.antiLeader && S.t >= k.until + 0.001 && !k.ended){
-      k.ended = 1;
-      if(me === k.a || me === k.b) sayMine(NAME[k.a]+' and '+NAME[k.b]+' are fighting each other again.', 'warn');
-    }
+  } else if(i >= 0 && !S.lv.truceBroken){
+    S.truces.splice(i, 1);
+    S.lv.truceBroken = 1;
+    sayMine('Grey is on the ropes. The Blue-Red alliance breaks down — all three sides fight again.', me === 'grey' ? 'good' : 'warn');
   }
 }
 
