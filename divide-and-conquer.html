@@ -23568,7 +23568,10 @@ function aarLossTiles(){
   const side = (nm, a, s, r)=>'<div class="om" style="margin:0"><div class="omh"><b>'+nm+'</b></div><p><b>'+a+'</b> aircraft · <b>'+s+'</b> ship'+(s === 1 ? '' : 's')+(r ? ' · '+r : '')+'</p></div>';
   const blueSide = [bat ? bat+' batter'+(bat === 1 ? 'y' : 'ies') : '', st.owaTeamLost ? st.owaTeamLost+' drone team'+(st.owaTeamLost === 1 ? '' : 's') : ''].filter(Boolean).join(' · ');
   const redSide = L ? lsRed+' of them landing ships' : '';
-  // told from the side you commanded
+  const airG = (st.greyLost||0), shipsG = (st.greyShipLost||0);
+  // told from the side you commanded; for the Grey player, two "Theirs" columns, one per side
+  if(greyPlay()) return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0">'
+    + side('Yours', airG, shipsG, '') + side('Blue', airB, shipsB, blueSide) + side('Red', airR, shipsR, redSide) + '</div>';
   return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">'
     + (redPlay() ? side('Yours', airR, shipsR, redSide ? redSide.replace('of them', 'of them') : '') + side('Theirs', airB, shipsB, blueSide)
                  : side('Yours', airB, shipsB, blueSide) + side('Theirs', airR, shipsR, redSide)) + '</div>';
