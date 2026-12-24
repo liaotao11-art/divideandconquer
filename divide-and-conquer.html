@@ -17745,8 +17745,56 @@ function aaRec(side, w){
   const A = S.stat.aa || (S.stat.aa = {}), k = side+':'+w;
   return A[k] || (A[k] = {f:0, h:0, out:0, gone:0, b:AA_BANDS.map(()=>[0,0]).concat([[0,0]])});
 }
+// Sound framework (Phase 9): a small Web Audio mixer with four buses and procedural SFX.  Everything is generated on the
+// fly -- no samples bundled -- so the game stays a single HTML file.  All cues gate on SFX.on; the tests run with sound
+// off by default.  An AudioContext is lazily created on the first cue after a user gesture, so autoplay policies are
+// respected.
+const SFX = {on:false, ctx:null, gain:{master:null, sfx:null, voice:null, alert:null, amb:null}, vol:{master:0.6, sfx:1, voice:1, alert:1, amb:0.5}, last:{}};
+function sfxCtx(){
+  if(SFX.ctx) return SFX.ctx;
+  if(typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined') return null;
+  const AC = typeof AudioContext !== 'undefined' ? AudioContext : webkitAudioContext;
+  try { SFX.ctx = new AC(); } catch(e){ return null; }
+  const g = SFX.gain;
+  g.master = SFX.ctx.createGain(); g.master.gain.value = SFX.vol.master; g.master.connect(SFX.ctx.destination);
+  for(const k of ['sfx','voice','alert','amb']){ g[k] = SFX.ctx.createGain(); g[k].gain.value = SFX.vol[k]; g[k].connect(g.master); }
+  return SFX.ctx;
+}
+function sfxMute(on){ SFX.on = !on; if(SFX.gain.master) SFX.gain.master.gain.value = SFX.on ? SFX.vol.master : 0; }
+// one cue; bus is sfx/voice/alert/amb; opts.at is [x,y] in map coords for pan; opts.pri throttles to one per family/0.1 s
+function sfxPlay(id, bus, opts){
+  if(!SFX.on) return; const ctx = sfxCtx(); if(!ctx) return;
+  const now = ctx.currentTime, key = id+(opts && opts.fam ? '.'+opts.fam : '');
+  if(SFX.last[key] && now - SFX.last[key] < 0.08) return; SFX.last[key] = now;
+  const dst = SFX.gain[bus] || SFX.gain.sfx; const g = ctx.createGain(); g.connect(dst);
+  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if(pan){ g.disconnect(); g.connect(pan); pan.connect(dst); }
+  if(opts && opts.at && pan){ const cx = (BX0+BX1)*0.5, w = Math.max(1, BX1 - BX0); pan.pan.value = Math.max(-1, Math.min(1, (opts.at[0] - cx) / (w * 0.5))); }
+  // procedural per cue id -- cheap, enough to tell events apart
+  if(id === 'launch'){                               // missile launch: noise hiss + low sweep
+    const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate*0.4, ctx.sampleRate), d = buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * (1 - i/d.length); n.buffer = buf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 0.8; n.connect(bp).connect(g);
+    g.gain.setValueAtTime(0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.4); n.start(now); n.stop(now + 0.4);
+  } else if(id === 'hit'){                           // warhead on target: short low thump
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+    o.connect(g); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3); o.start(now); o.stop(now + 0.3);
+  } else if(id === 'chime'){                         // UI / objective met
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 880;
+    o.connect(g); g.gain.setValueAtTime(0.2, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.25); o.start(now); o.stop(now + 0.25);
+  } else if(id === 'alert'){                         // RWR / missile warning
+    for(let i=0;i<3;i++){ const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 1200;
+      const gg = ctx.createGain(); gg.connect(g); o.connect(gg); const t0 = now + i*0.12;
+      gg.gain.setValueAtTime(0.18, t0); gg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08); o.start(t0); o.stop(t0 + 0.09); }
+  } else if(id === 'squelch'){                       // radio key-up before voice
+    const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate*0.06, ctx.sampleRate), d = buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * 0.7;
+    n.buffer = buf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 2; n.connect(bp).connect(g);
+    g.gain.setValueAtTime(0.25, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06); n.start(now); n.stop(now + 0.06);
+  }
+}
 function fire(shooter, target, w, quality){
   const W_ = WPN[w], d0 = dist(shooter, target);
+  sfxPlay('launch', 'sfx', {at:[shooter.x, shooter.y], fam:w});
   S.missiles.push({
     id:uid++, x:shooter.x, y:shooter.y, hdg:Math.atan2(target.y-shooter.y, target.x-shooter.x),
     spd:W_.spd, tgt:target.id, side:shooter.side, w, flown:0, max:W_.rng*(w==='R172'?1.15:1.25), q:quality||1, from:shooter.id,
