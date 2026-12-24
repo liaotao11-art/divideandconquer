@@ -921,14 +921,14 @@
       <button class="tool fl lvo" id="t-f9">9<small>—</small></button>
       <button class="tool w2 lvo" id="t-sweep">Sweep<small>W</small></button>
       <button class="tool w2 lvo" id="t-escort">Escort<small>E</small></button>
-      <button class="tool w2 lvo" id="t-ret">Return<small>R</small></button>
+      <button class="tool w2 lvo" id="t-ret">RTB<small>R</small></button>
       <button class="tool w3 lvo" id="t-type">All of type<small>T</small></button>
       <button class="tool w3 lvo" id="t-idle">Next idle<small>X</small></button>
     </div>
 
     <div id="actions">
   <button class="act" id="a-dash">Supercruise<small>off</small></button>
-  <button class="act" id="a-def" disabled>Hold here<small>support &amp; ships</small></button>
+  <button class="act" id="a-def" disabled>Hold position<small>support &amp; ships</small></button>
   <button class="act" id="a-tank">Tanker<small>refuel</small></button>
   <button class="act" id="a-launch">Sorties<small>—</small></button>
   <button class="act" id="a-withdraw" style="background-color:#D8574B;">Withdraw<small>all forces</small></button>
@@ -1012,7 +1012,7 @@
         <div class="npcnote"><b>Blue is all NPC.</b> You command the PLA. Everything on Blue's side (the Americans, the island and Japan) is played by the game. You can play the island or Japan only in the training range, its mini battles and the combined-arms games.</div>
         <p>You command Red Team. Your J-20s, J-16s and J-10Cs cross at the start and stay in the fight: each squadron keeps its strength in the air, flying its jets home to refuel and rearm and sending them back, for as long as it has jets to send — only what Blue shoots down is gone until tomorrow. Three squadrons hold the island, three J-16 squadrons go for Blue's ships (two with YJ-83Ks, one as escort), and your JH-7As hunt the island's batteries. Your first echelon, about 17,200 troops in twenty landing ships, is already in the strait, a little over two hours from its beaches. Blue holds the air over the island with F-22s, F-35s and carrier jets, and its strikes, its submarines and the island's own batteries and drones will go for your landing ships.</p>
         <p>Your job is to take the air over the island and put the landing ashore. Hold the air and the landing gets through; lose it and Blue's strikes sink it on the way in. The battle ends once the landing has been decided, and the score is what gets ashore.</p>
-        <p class="small">Tap one of your aircraft, or a card for a whole type, then the sea to send it, a Blue aircraft to go after it, a Blue ship or one of the island's batteries to strike it, or a swarm of the island's drones to hunt them down. Tap a ship of a carrier group for the whole group, then the sea to move it or a Blue ship for a YJ-18 salvo. The KJ-500 and the KQ-200s orbit where you send them; the Rocket Force card fires a DF-21D or DF-26B salvo at a Blue ship your aircraft hold on radar. Hold here stops a landing group off the coast until you send it on. Anything you do not send follows the plan. You see what your radars and the KJ-500 see: Blue's stealth fighters only close in, the island's mobile launchers only for the few minutes after they fire, before they move.</p>
+        <p class="small">Tap one of your aircraft, or a card for a whole type, then the sea to send it, a Blue aircraft to go after it, a Blue ship or one of the island's batteries to strike it, or a swarm of the island's drones to hunt them down. Tap a ship of a carrier group for the whole group, then the sea to move it or a Blue ship for a YJ-18 salvo. The KJ-500 and the KQ-200s orbit where you send them; the Rocket Force card fires a DF-21D or DF-26B salvo at a Blue ship your aircraft hold on radar. Hold position stops a landing group off the coast until you send it on. Anything you do not send follows the plan. You see what your radars and the KJ-500 see: Blue's stealth fighters only close in, the island's mobile launchers only for the few minutes after they fire, before they move.</p>
       </div>
 
     <h2>Where you fly from</h2>
@@ -12996,7 +12996,7 @@ function levelIntroHtml(){
     + forces + reinf
     + (L.brief ? '<h3>Situation</h3><p class="os-lead">'+L.brief+'</p>' : '')
     + '<p class="small">The boxes at the top of the screen keep the count as you play; tap one to see this again.</p>'
-    + '</div><div class="os-foot"><button class="go" id="os-go">Begin</button></div>';
+    + '</div><div class="os-foot"><button class="go" id="os-go">Take command</button></div>';
 }
 // the objectives, as they stand, in the pop-up from the status strip
 function levelObjHtml(){
@@ -15687,7 +15687,7 @@ function tapRed(sx, sy){
     else if(isAirR(hit) && sels.length && sels.every(isAirR) && !S.sel.includes(hit.id)) S.sel = S.sel.concat(hit.id);   // add to the aircraft already picked up
     else {
       S.sel = g.map(u=>u.id);
-      if(hit.lg != null) sayMine('The '+S.land.groups[hit.lg].nm+' landing group selected: Hold here stops it, again sends it on.', '');
+      if(hit.lg != null) sayMine('The '+S.land.groups[hit.lg].nm+' landing group selected: Hold position stops it, again sends it on.', '');
       else if(hit.T.ship) sayMine(upFirst(redGroupName(hit))+' selected: tap the sea to move it, a Blue ship to fire YJ-18s.', '');
       else if(hit.T.aew || hit.T.asw) sayMine(hit.T.n+' selected: tap the sea to move its orbit.', '');
       else if(!S.redHint){ S.redHint = 1; sayMine('Selected: tap the sea, a Blue aircraft, ship, battery or drone swarm.', ''); }
@@ -15721,7 +15721,7 @@ function tapRed(sx, sy){
     }
     if(air.length) sayMine(upFirst(redWhat(air))+' on the way, '+Math.round(Math.min(...air.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
     if(moved) sayMine((cvs.length > 1 ? 'The groups are' : upFirst(redGroupName(ships[0]))+' is')+' under way, '+Math.round(Math.min(...ships.map(u=>Math.hypot(u.x-x, u.y-y))))+' nm.', 'mine');
-    if(land.length && !air.length && !ships.length && !sup.length) sayMine('Landing groups sail on the plan: Hold here stops one.', '');
+    if(land.length && !air.length && !ships.length && !sup.length) sayMine('Landing groups sail on the plan: Hold position stops one.', '');
   }
   hud();
 }
@@ -15931,7 +15931,7 @@ function hudGrey(){
   const fs = sels.filter(u=>u.T.fighter), ss = sels.filter(u=>u.T.ship);
   const set = (id, t, sm, dis)=>{ const b = el(id); b.style.display = ''; b.disabled = !!dis; b.classList.remove('on'); b.firstChild.textContent = t; b.querySelector('small').textContent = sm; };
   set('a-dash', 'Own judgement', sels.some(u=>(u.pOrder && !u.pOrder.ai) || u.pHold || u.pSt || u.ssmTgt != null) ? 'lift your orders' : 'their own targets', !sels.length);
-  set('a-def', 'Hold here', 'stop where they are', !sels.length);
+  set('a-def', 'Hold position', 'stop where they are', !sels.length);
   if(S.lv && (lvDef().home || {}).grey === 'edge') set('a-tank', 'Escape', fs.length ? fs.length+' off the nearest edge' : 'off the nearest edge', !fs.length);
   else set('a-tank', 'Home', fs.length ? fs.length+' to refuel & rearm' : 'refuel & rearm', !fs.length);
   const arm = ss.filter(u=>u.T.asmW), left = arm.reduce((a,u)=>a + (u.asm||0), 0);
@@ -16217,7 +16217,7 @@ function hudRed(){
   { const qm = msamOf(S.samPick);          // a mainland battery picked: this is its radar's switch
     if(qm && qm.radar){ const r = qm.radar; set('a-dash', 'Radar', (r.alive ? (r.on ? 'on' : 'off') : 'gone')+' · '+(r.manual ? 'held '+r.manual : 'its own judgement'), !r.alive); } }
   if(rf) set('a-def', S.rfHold ? 'Fire on the plan' : 'Hold fire', S.rfHold ? 'their own salvos again' : 'only on your order', false);
-  else set('a-def', 'Hold here', lg.length ? (lg.some(u=>S.land.groups[u.lg].hold) ? 'send it on' : 'stop the landing group') : 'stop where they are', !sels.length);
+  else set('a-def', 'Hold position', lg.length ? (lg.some(u=>S.land.groups[u.lg].hold) ? 'send it on' : 'stop the landing group') : 'stop where they are', !sels.length);
   const rcv = !fs.length ? shCv.filter(cv=>cv.alive) : [];
   if(rq != null){                      // a squadron: Launch while any of it is aboard and not launched, else Recall
     const k = rcsCount(rq), m = rcsMode(rq), nm = NSQ[rq].card;
@@ -24255,7 +24255,7 @@ function hudCore(){
     const on = rds.every(r=>r.on), st = rds.every(r=>r.manual === 'on') ? 'held on' : rds.every(r=>r.manual === 'off') ? 'held off' : rds.some(r=>r.manual) ? 'mixed' : 'its own judgement';
     bDash.disabled = false; bDash.classList.toggle('on', on);
     bDash.firstChild.textContent = 'Radar'; bDash.querySelector('small').textContent = (on ? 'on' : rds.some(r=>r.on) ? 'some on' : 'off')+' · '+st;
-    bDef.disabled = true; bDef.classList.remove('on'); bDef.firstChild.textContent = 'Hold here'; bDef.querySelector('small').textContent = 'support & ships';
+    bDef.disabled = true; bDef.classList.remove('on'); bDef.firstChild.textContent = 'Hold position'; bDef.querySelector('small').textContent = 'support & ships';
     bTank.disabled = true; bTank.classList.remove('on'); bTank.firstChild.textContent = 'Tanker'; bTank.querySelector('small').textContent = 'refuel';
   } else if(hvaOnly && hs.every(u=>u.T.buddy)){
     // only Super Hornet tankers picked: their track, and back aboard to be filled
@@ -24276,7 +24276,7 @@ function hudCore(){
 
     bDef.disabled = false;
     bDef.classList.remove('on');
-    bDef.firstChild.textContent = 'Hold here';
+    bDef.firstChild.textContent = 'Hold position';
     bDef.querySelector('small').textContent = shipsIn ? 'stop and hold' : 'orbit this spot';
 
     bTank.disabled = hs.some(u=>u.T.sub);
@@ -24315,7 +24315,7 @@ function hudCore(){
     // fighters defend on their own: this button only holds support aircraft and ships
     bDef.disabled = true;
     bDef.classList.remove('on');
-    bDef.firstChild.textContent = 'Hold here';
+    bDef.firstChild.textContent = 'Hold position';
     bDef.querySelector('small').textContent = 'support & ships';
 
     bTank.disabled = fs.length===0;
@@ -25968,7 +25968,7 @@ const TOUR_RED = [
     check:()=> (S.sel||[]).length>=2 },
 
   { t:'Back to the plan',
-    b:'Anything you do not send follows the plan: the squadrons fly their patrols and raids as the war plan says, and the plan changes as the war does. Back to the plan lifts your orders from whatever you have picked up. Hold here stops it where it is, and Home sends it back to refuel and rearm. A card that has been held or launched by hand says so.',
+    b:'Anything you do not send follows the plan: the squadrons fly their patrols and raids as the war plan says, and the plan changes as the war does. Back to the plan lifts your orders from whatever you have picked up. Hold position stops it where it is, and Home sends it back to refuel and rearm. A card that has been held or launched by hand says so.',
     d:'Pick something up and the three buttons by the plot show what they will do for it.',
     focus:'a-dash' },
 
@@ -26000,8 +26000,8 @@ const TOUR_RED = [
     focus:'[data-rk="msam"]', tab:'sup' },
 
   { t:'The landing groups',
-    b:'Your landing ships start in port, and the groups sail in waves from about forty minutes in, twenty-five minutes apart, when the plan says. Each group has its own card. Hold here on a group stops it off the coast, or keeps it in port, until you send it on again; the same button sends it on. The island\'s coastal missiles and drones wait for a group to come inside about 30 nm of its beaches, so the air over them matters more than anything else.',
-    d:'Tap a landing group\'s card, under Navy, and watch what Hold here does for it.',
+    b:'Your landing ships start in port, and the groups sail in waves from about forty minutes in, twenty-five minutes apart, when the plan says. Each group has its own card. Hold position on a group stops it off the coast, or keeps it in port, until you send it on again; the same button sends it on. The island\'s coastal missiles and drones wait for a group to come inside about 30 nm of its beaches, so the air over them matters more than anything else.',
+    d:'Tap a landing group\'s card, under Navy, and watch what Hold position does for it.',
     tab:'navy',
     check:()=> !!(S.land && S.land.groups.some(g=>g.hold)) },
 

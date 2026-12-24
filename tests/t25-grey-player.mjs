@@ -43,7 +43,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
     return { none, dash: t('a-dash'), def: t('a-def'), tank: t('a-tank'), launch: t('a-launch'), launchDis: el('a-launch').disabled, wd: t('a-withdraw') + t('a-withdraw-sel'),
       mag: el('st-mag').textContent };
   });
-  T.ok(!/Supercruise|Tanker|YJ-18/.test(btn.none + btn.launch) && btn.dash === 'Own judgement' && btn.def === 'Hold here' && btn.tank === 'Home' && /s$/.test(btn.launch) && !btn.launchDis && !btn.wd,
+  T.ok(!/Supercruise|Tanker|YJ-18/.test(btn.none + btn.launch) && btn.dash === 'Own judgement' && btn.def === 'Hold position' && btn.tank === 'Home' && /s$/.test(btn.launch) && !btn.launchDis && !btn.wd,
     `${tag}: the Grey Team's own buttons — own judgement, hold here, home, and the arsenal ship's missiles by name`, btn);
   T.ok(/fighters up/.test(btn.mag) && /^6/.test(btn.mag), `${tag}: the status strip counts Grey's fighters (6 up)`, btn.mag);
 
