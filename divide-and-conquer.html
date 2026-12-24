@@ -17951,11 +17951,22 @@ function sfxPlay(id, bus, opts){
   const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if(pan){ g.disconnect(); g.connect(pan); pan.connect(dst); }
   if(opts && opts.at && pan){ const cx = (BX0+BX1)*0.5, w = Math.max(1, BX1 - BX0); pan.pan.value = Math.max(-1, Math.min(1, (opts.at[0] - cx) / (w * 0.5))); }
   // procedural per cue id -- cheap, enough to tell events apart
-  if(id === 'launch'){                               // missile launch: noise hiss + low sweep
-    const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate*0.4, ctx.sampleRate), d = buf.getChannelData(0);
+  if(id === 'launch'){                               // missile launch: noise hiss + low sweep.  The family (opts.fam) is
+    // the weapon id, which picks a timbre: short-range AAMs crack sharply, cruise and ballistic have a long low rumble,
+    // SAMs sit between, and torpedoes carry an under-water filtered thump.
+    const w = (opts && opts.fam) || '', cls = /^(AIM-9|R-73|PL-10|IRIS)/.test(w) ? 'aam-sr'
+      : /^(AIM-120|PL-15|PL-17|R-77|R-37|METEOR|R-172)/.test(w) ? 'aam-lr'
+      : /^(TLAM|JASSM|LRASM|CJ-10|YJ-18|YJ-12|YJ-83|Kh-)/.test(w) ? 'cruise'
+      : /^(DF-|CPS|ARRW)/.test(w) ? 'ballistic'
+      : /^(SM-|RIM-|HHQ|TK3|Aster|S-)/.test(w) ? 'sam'
+      : /^(Mk-48|Yu-6|torp)/.test(w) ? 'torp' : 'gen';
+    const dur = cls === 'aam-sr' ? 0.22 : cls === 'cruise' ? 0.8 : cls === 'ballistic' ? 1.0 : 0.4;
+    const centre = cls === 'aam-sr' ? 1600 : cls === 'aam-lr' ? 1100 : cls === 'cruise' ? 450 : cls === 'ballistic' ? 300 : cls === 'sam' ? 900 : cls === 'torp' ? 500 : 800;
+    const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate*dur, ctx.sampleRate), d = buf.getChannelData(0);
     for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * (1 - i/d.length); n.buffer = buf;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 0.8; n.connect(bp).connect(g);
-    g.gain.setValueAtTime(0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.4); n.start(now); n.stop(now + 0.4);
+    const bp = ctx.createBiquadFilter(); bp.type = cls === 'torp' ? 'lowpass' : 'bandpass'; bp.frequency.value = centre; bp.Q.value = cls === 'torp' ? 1 : 0.9; n.connect(bp).connect(g);
+    const peak = cls === 'ballistic' ? 0.45 : cls === 'cruise' ? 0.38 : 0.32;
+    g.gain.setValueAtTime(peak, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur); n.start(now); n.stop(now + dur);
   } else if(id === 'hit'){                           // warhead on target: short low thump
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(40, now + 0.3);
     o.connect(g); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3); o.start(now); o.stop(now + 0.3);
