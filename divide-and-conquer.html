@@ -11322,8 +11322,8 @@ const LEVELS = {
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
                 {at:180, units:{ARKTIKA:2, T52:2, T54A:2, T093:1}, from:'north', every:0, count:1, order:{at:'r_ice1'}, label:'Arktika icebreakers with escort'}],
-           grey:[{at:60, units:{MIG29K:4}, from:'north', every:90, count:4, label:'MiG-29K harass'},
-                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:120, count:3, label:'YF-23 raid'}]},
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
     home:{blue:'east', red:'west', grey:'north'}, ai:{red:'aggressive', grey:'raider'},
     win:[{type:'eliminate', side:'red', clock:20, what:'Red Team eliminated'},
          {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
@@ -11395,8 +11395,8 @@ const LEVELS = {
                  {at:90, units:{B1B:2}, from:'east', every:90, count:5, opts:{load:'LRASM'}, order:{at:'g_sea'}, label:'B-1B strike (focus Grey)'},
                  {at:105, units:{F22:8}, from:'north', every:100, count:5, order:{at:'g_sea'}, label:'F-22 SEAD sweep ahead of the hypersonic strike'},
                  {at:120, units:{B1B:6}, from:'north', every:100, count:5, opts:{load:'ARRW'}, order:{at:'g_sea'}, label:'B-1B ARRW hypersonic strike at Habakkuk'}],
-           grey:[{at:60, units:{MIG29K:4}, from:'north', every:90, count:4, label:'MiG-29K harass'},
-                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:120, count:3, label:'YF-23 raid'}]},
+           grey:[{at:60, units:{MIG29K:4}, from:'north', every:60, count:7, label:'MiG-29K harass'},
+                 {at:90, units:{YF23:2, SU47:2}, from:'north', every:90, count:5, label:'YF-23 raid'}]},
     home:{red:'west', blue:'east', grey:'north'}, ai:{blue:'defensive', grey:'raider'},
     win:[{type:'eliminate', side:'blue', clock:20, what:'Blue Team eliminated'},
          {type:'eliminate', side:'grey', clock:20, what:'Grey Team eliminated'}],
@@ -13258,6 +13258,15 @@ function stepGreyScaffold(){
 // hostility on paper.
 function stepAntiLeaderTruce(){
   if(!(S.lv && S.lv.id && S.lv.id.slice(1) === '12')) return;
+  // Experiment: Blue and Red are permanently allied against Grey for the full level.
+  S.truces = S.truces || [];
+  if(!S.truces.some(k=>(k.a === 'blue' && k.b === 'red') || (k.a === 'red' && k.b === 'blue'))){
+    S.truces.push({a:'blue', b:'red', from:0, until:1e9, antiLeader:1});
+    const me = S.cfg && S.cfg.side;
+    if(me === 'blue' || me === 'red') sayMine('Blue and Red hold a full-level alliance against the Grey Team.', 'good');
+    else if(me === 'grey') sayMine('Blue and Red have allied against you for the whole battle.', 'bad');
+  }
+  return;
   const sides = ['blue', 'red', 'grey'], NAME = {blue:'Blue', red:'Red', grey:'the Grey Team'}, start = {blue:0, red:0, grey:0}, left = {blue:0, red:0, grey:0};
   for(const u of S.units) if(u.cmdAsset){ start[u.side] = (start[u.side]||0) + 1; if(u.alive) left[u.side] = (left[u.side]||0) + 1; }
   let top = null, topR = -1;

@@ -8,15 +8,15 @@ Per-run max clock: 240 min (the AI's eliminate objective ends the level when one
 
 | Seed | Viewer | Over | Ended (min) | Fielded B / R / G | Killed B / R / G | cmd left / start B / R / G | Lead (by ratio) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | blue | no | 500 | 682 / 300 / 560 | 601 / 241 / 510 | 3/6 / 3/5 / 5/7 | grey |
-| 2 | red | no | 500 | 547 / 355 / 501 | 481 / 299 / 464 | 4/6 / 3/6 / 5/7 | grey |
-| 3 | grey | no | 500 | 517 / 301 / 660 | 473 / 243 / 598 | 4/6 / 4/5 / 6/7 | grey |
-| 11 | blue | no | 500 | 665 / 214 / 533 | 588 / 182 / 495 | 3/6 / 3/5 / 5/7 | grey |
-| 22 | red | no | 500 | 515 / 383 / 453 | 484 / 326 / 408 | 4/6 / 4/6 / 6/7 | grey |
-| 33 | grey | no | 500 | 496 / 305 / 717 | 455 / 258 / 650 | 4/6 / 4/5 / 6/7 | grey |
+| 1 | blue | no | 500 | 679 / 384 / 538 | 592 / 314 / 500 | 5/6 / 4/5 / 4/7 | blue |
+| 2 | red | no | 500 | 435 / 380 / 439 | 399 / 327 / 399 | 4/6 / 6/6 / 5/7 | red |
+| 3 | grey | no | 500 | 623 / 383 / 749 | 588 / 321 / 687 | 4/6 / 5/5 / 6/7 | red |
+| 11 | blue | no | 500 | 681 / 282 / 525 | 593 / 233 / 484 | 5/6 / 4/5 / 4/7 | blue |
+| 22 | red | no | 500 | 498 / 430 / 265 | 439 / 348 / 246 | 5/6 / 6/6 / 4/7 | red |
+| 33 | grey | no | 500 | 625 / 434 / 617 | 584 / 367 / 568 | 5/6 / 5/5 / 6/7 | red |
 
 Wins (full elimination): Blue 0, Red 0, Grey 0, Draw 6.
-Lead (most cmdAssets at run end): Blue 0, Red 0, Grey 6, Tie 0.
+Lead (most cmdAssets at run end): Blue 2, Red 4, Grey 0, Tie 0.
 
 Phase 7 target at Normal: each side 25–40 % of 20 runs. This 6-run baseline at 500 min a game proves the harness. The next step is 20 runs a side, tuning the strength ratings between rounds and logging each change here.
 
