@@ -12852,12 +12852,37 @@ function progWin(V){
 }
 // the Grey Team's campaign opens once the Blue or the Red campaign is won (the designer's rule, 6 December)
 function campaignWon(team){ return !!PROG[team].won[{blue:'B', red:'R', grey:'G'}[team]+'12']; }
+// a plain HTML view of Global War state: 19 regions, which side owns each (by the holder of its cmd assets), how many
+// forces of each side are present, and chokepoint owners.  Called by gwarMapHtml() and pasted into a dialog.
+function gwarMapHtml(){
+  const g = GWAR_STATE || (S && S.gwar); if(!g) return '<p>No Global War state yet.</p>';
+  const rows = Object.entries(GWAR.regions).map(([rid, rd])=>{
+    const fs = g.forces.filter(f=>f.region === rid && f.str > 0);
+    const byS = {}; for(const f of fs) byS[f.side] = (byS[f.side]||0) + f.str;
+    const assets = ['blue','red','grey'].map(s=>({s, n:g.cmdAssets[s].filter(a=>a.region === rid).length})).filter(x=>x.n);
+    const choke = GWAR_CHOKE[rid] ? ' ⟶ '+GWAR_CHOKE[rid]+(g.chokeOwner && g.chokeOwner[rid] ? ' ('+SIDE_NM[g.chokeOwner[rid]]+')' : ' (unheld)') : '';
+    const forceWords = Object.entries(byS).map(([s, st])=>SIDE_NM[s]+' '+st).join(', ') || '—';
+    const assetWords = assets.length ? ' · assets: '+assets.map(a=>SIDE_NM[a.s]+' ×'+a.n).join(', ') : '';
+    return '<tr><td>'+rd.name+choke+'</td><td>'+forceWords+assetWords+'</td></tr>';
+  }).join('');
+  return '<h2>Global War · turn '+g.turn+(g.done ? ' (over, '+(g.victor ? SIDE_NM[g.victor]+' wins' : 'stalemate')+')' : '')+'</h2>'
+    + '<p>Command assets left: Blue '+g.cmdAssets.blue.length+' · Red '+g.cmdAssets.red.length+' · Grey '+g.cmdAssets.grey.length+'</p>'
+    + '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Region</th><th style="text-align:left">Forces + assets</th></tr></thead><tbody>'
+    + rows + '</tbody></table>';
+}
 // ---- Global War (Phase 10 scaffold): 19 regions, task forces that move a day at a time, strategic AI and auto-resolve.
 // Battles play on the region's theatre; two-AI battles auto-resolve from strength ratings.  The world map, routes and
 // strategic AI layer on top of this data in later commits.
 // chokepoint regions: a force moving through pays a strength tax.  The holder (whoever last battled-and-won there, or
 // has forces there unopposed) is the beneficiary; passing hostile forces lose 10% strength per turn in transit.
 const GWAR_CHOKE = {malacca:'Malacca', panama:'Panama', horn:'Bab-el-Mandeb', arctic:'Bering Strait'};
+// coordinates for the world-map screen: rough world positions in longitude/latitude (unitless), east positive, north positive
+const GWAR_POS = {
+  taiwan:   [121,  23], eco: [128,  27], yellow: [122,  36], jsouth: [132,  32],
+  luzon:    [121,  20], scs: [115,  15], philsea:[142,  18], cpac:   [-160,  20],
+  npac:     [-170, 48], epac:[-135, 30], auscoral:[150, -15], spac:  [-170, -15],
+  sothoc:   [120,  -55], malacca:[100,   3], indian:[75,   -5], horn:  [45,   12],
+  panama:   [-80,  10], natlantic:[-40, 45], arctic:[-170, 70]};
 const GWAR = {
   regions:{
     taiwan:   {name:'Taiwan Strait',             theatre:'strait',   adj:['yellow','scs','luzon','jsouth']},
