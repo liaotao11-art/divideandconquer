@@ -13246,12 +13246,35 @@ function stepGreyScaffold(){
   for(const ty of G.wave.mix) greySend(ty);
 }
 
+// At L12, when one side's cmdAsset survival ratio stays higher than the others',
+// the other two sides' AIs stop firing at each other for a short window — a dynamic
+// truce, snapping back as soon as the leader falls to parity. Not a scripted truce
+// (the outline forbids one at the final battle): a per-minute recomputation that
+// makes two-of-three team up against whoever is winning, without them ever losing
+// hostility on paper.
+function stepAntiLeaderTruce(){
+  if(!(S.lv && S.lv.id && S.lv.id.slice(1) === '12')) return;
+  const sides = ['blue', 'red', 'grey'], start = {blue:0, red:0, grey:0}, left = {blue:0, red:0, grey:0};
+  for(const u of S.units) if(u.cmdAsset){ start[u.side] = (start[u.side]||0) + 1; if(u.alive) left[u.side] = (left[u.side]||0) + 1; }
+  let top = null, topR = -1;
+  for(const s of sides){ const r = start[s] ? left[s]/start[s] : 0; if(r > topR + 0.001){ topR = r; top = s; } else if(Math.abs(r - topR) < 0.001){ top = null; } }
+  S.truces = S.truces || [];
+  const bands = sides.filter(s=>s !== top);
+  if(top && bands.length === 2){
+    const a = bands[0], b = bands[1];
+    let tr = S.truces.find(k=>(k.a === a && k.b === b) || (k.a === b && k.b === a));
+    if(!tr){ tr = {a, b, from:S.t, until:S.t + 2}; S.truces.push(tr); }
+    else { tr.until = Math.max(tr.until, S.t + 2); }
+  }
+}
+
 function stepBody(dtMin){
   S.t += dtMin;
   if(S.t - (S.pruned||0) > 5){                  // a long war leaves a lot of wreckage in the list
     S.pruned = S.t;
     S.units = S.units.filter(u=>u.alive || u.side!=='red' || u.lvTag);
   }
+  stepAntiLeaderTruce();
   buildCaches();
 
   // each command's war plan: whether it keeps it, and the lift in port sailing
