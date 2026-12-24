@@ -813,6 +813,7 @@
     <button class="sysb" id="savebtn" aria-label="Save and load" aria-expanded="false" aria-controls="savep" title="Save and load games">💾&#xFE0E;</button>
     <button class="sysb" id="menubtn" aria-label="Return to the main menu" title="Return to the main menu">⌂&#xFE0E;</button>
     <button class="sysb" id="dispbtn" aria-label="Display settings" aria-expanded="false" aria-controls="disp" title="Display settings and keys (?)">⚙&#xFE0E;</button>
+    <button class="sysb" id="sndbtn" aria-label="Sound off" aria-pressed="false" title="Sound on/off">🔈&#xFE0E;</button>
     <button class="sysb" id="railbtn" aria-label="Put the unit panel away (H)" aria-pressed="false" title="Put the unit panel away (H)">▥</button>
   </div>
 </div>
@@ -963,7 +964,7 @@
         <div class="bp-hero-aus">AUSTRALIA</div>
         <div class="bp-hero-overlay">
           <h1><em>THE INDO-PACIFIC, 2027</em>Divide &amp; Conquer: Indo-Pacific</h1>
-          <p class="lede">Pick a team for its campaign, or a side for its guided tutorial and training range.</p>
+          <p class="lede">Pick a team for its campaign.</p>
         </div>
       </div>
       <button class="go hidden" id="contbtn"></button>
@@ -980,19 +981,18 @@
       <h2>The campaigns: which team?</h2>
       <div class="sidepick teams" id="teampick"></div>
 
-      <h2>The tutorial and the training range: which side?</h2>
-      <div class="sidepick">
+      <h2 style="display:none">The tutorial and the training range: which side?</h2>
+      <div class="sidepick" style="display:none">
         <button class="side blue" data-side="blue"><em>BLUE TEAM</em><b>Hold the air, or stop the landing.</b>F-22s, F-35s and F-15EXs, one or two carrier air wings, B-1Bs and submarines, with the island's F-16s, batteries and drones and Japan beside you, both of them NPCs that the game plays. Red comes on its plan.</button>
         <button class="side red" data-side="red"><em>RED TEAM</em><b>Take the air. Put the landing ashore.</b>J-20s, J-16s and J-10Cs crossing in pushes, JH-7As for the island's batteries, H-6J bombers, three carrier groups with their YJ-18s, and twenty landing ships. Blue fights under a commander of its own.</button>
       </div>
       <button class="ghost" id="svtog">Saved games</button>
       <div id="svwrap" class="hidden"><div id="svlist" class="svlist"></div></div>
       <div class="introtext">
-      <p>Red Team's invasion fleet is crossing the strait for the island's west coast, and its fighters cross with it in strength to take the air over the island. Blue Team, the American fighters, carriers and bombers with the island's own forces and Japan beside them, has to hold that air or stop the landing.</p>
-      <p class="win">It comes down to two things: the air over the island, and the troops the landing puts ashore. Red wins only with both: <b>5,000 troops ashore</b> in a battle <b>and air superiority over the island for more than half of it</b>, its aircraft there outnumbering Blue's fighters more than two to one. Blue wins by denying either.</p>
-      <p class="small">Built from the 2008 RAND briefing that argued American air superiority rests on three assumptions: close secure bases, working stealth, and missiles that perform as advertised. Set them and fly the result.</p>
+      <p>Three sides: Blue, Red and the Grey Team.  Each has a twelve-level campaign fought across the Indo-Pacific, from the Yellow Sea to the Arctic.  The Grey Team campaign unlocks once Blue or Red is won.</p>
+      <p class="small" style="display:none">(single-battle setup kept for free play after a campaign is won)</p>
 
-      <div class="npcnote"><b>Who you play.</b> In the war you command one side's own forces: Blue's American ones, or Red's. <b>The island's forces</b> (its F-16s, navy, batteries, radars and drone teams) <b>and Japan's</b> (its fighters and ships) <b>are NPCs</b>: the game plays them, each on its own authority, and you cannot take them over. You can play the island and Japan only in the <b>training range</b>, its <b>mini battles</b> and the <b>combined-arms games</b>, all under the training-range button you reach after picking a side.</div>
+      <div class="npcnote" style="display:none"><b>Who you play.</b> In the war you command one side's own forces: Blue's American ones, or Red's.</div>
 
       </div>
       </div><!-- bp-home -->
@@ -1163,10 +1163,10 @@
 
     <p class="small">The briefing runs both of these from 1.0 down to 0.01, because nobody knows who had the last move in the measure–countermeasure game. Either is the chance for a shot in the heart of the envelope: head-on, inside about a third of the missile's range, unjammed. A shot from further out, at a target crossing its nose or running away from it, or into jamming keeps only part of it — at its full range about half — and your pilots hold their fire on a fighter running away until it is closer. The briefing puts the AMRAAM's combat record at 0.59, ten kills for seventeen missiles, and at 0.46 beyond visual range. Both start at 0.80: over a battle's shots, near and far, from every side, that comes to about half of them hitting, the AMRAAM's record, for either side's missiles. The RAND briefing's own question — what if theirs work and yours do not — is a slide away.</p>
 
-      <button class="go" id="guided">Guided tutorial, in chapters</button>
-      <button class="go" id="tutorial">Training range: equipment lessons, mini battles and combined-arms games (the only place to play the island and Japan)</button>
-      <button class="ghost retired" id="start">Quick tour of the controls</button>
-      <button class="ghost freeplay" id="startskip">Skip the walkthrough</button>
+      <button class="go" id="guided" style="display:none">Guided tutorial, in chapters</button>
+      <button class="go" id="tutorial" style="display:none">Training range: equipment lessons, mini battles and combined-arms games</button>
+      <button class="ghost retired" id="start" style="display:none">Quick tour of the controls</button>
+      <button class="ghost freeplay" id="startskip" style="display:none">Skip the walkthrough</button>
     </div>
   </div>
 </div>
@@ -9903,12 +9903,14 @@ function blueSensors(){
 // a unit's own radar's range against the 5 m² the ranges are given for, by the convention of the AI that flies it: a Blue
 // jet's is its T.radar, a Red jet's its T.rdrX (65 where a type gives none), a ship's SHIP_RADAR, a radar plane's T.det or T.aewR
 function radarOf(u){
-  const T = u.T;
-  if(T.det) return T.det;
-  if(T.aewR) return T.aewR;
-  if(T.fighter) return doctrineOf(u) === 'red' ? (T.rdrX || 65) : (T.radar || 0);
-  if(T.ship) return SHIP_RADAR[u.type] || 0;
-  return 0;
+  const T = u.T; let r = 0;
+  if(T.det) r = T.det;
+  else if(T.aewR) r = T.aewR;
+  else if(T.fighter) r = doctrineOf(u) === 'red' ? (T.rdrX || 65) : (T.radar || 0);
+  else if(T.ship) r = SHIP_RADAR[u.type] || 0;
+  // picture site bonus: +20% radar reach per held picture site of the unit's side
+  if(r > 0 && S && S.lv && S.lv.sites){ const n = S.lv.sites.filter(s=>s.owner === u.side && s.bonus === 'picture').length; if(n) r = r * (1 + 0.2 * n); }
+  return r;
 }
 // every radar of this side with its 5 m² range, the longest first: a fighter's own set, a ship's, a radar plane's
 function sensorsOf(side){
@@ -22888,6 +22890,9 @@ document.querySelectorAll('#disp .seg button').forEach(x=>{
 document.querySelectorAll('.pop-x').forEach(x=>{ x.onclick = ()=> popToggle(x.dataset.close, false); });
 el('dispbtn').onclick = ()=> popToggle('disp');
 el('railbtn').onclick = ()=> railToggle();
+if(el('sndbtn')) el('sndbtn').onclick = ()=>{ const b = el('sndbtn'); const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+  b.textContent = on ? '🔊\uFE0E' : '🔈\uFE0E'; SFX.on = on; if(on){ sfxCtx(); if(SFX.gain && SFX.gain.master) SFX.gain.master.gain.value = SFX.vol.master; sfxPlay('chime','voice'); } };
 el('focusbtn').onclick = ()=>{ UI.focus = UI.focus ? 0 : 1; uiSave(); uiApply(); };
 el('i-lasso').onclick = ()=> el('t-lasso').click();
 el('i-clear').onclick = ()=> el('t-clear').click();
