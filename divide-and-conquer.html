@@ -13465,6 +13465,19 @@ function stepStrategicSites(){
 }
 // site bonuses applied where they matter
 function siteBonus(side, kind){ return S.lv && S.lv.sites ? S.lv.sites.filter(s=>s.owner === side && s.bonus === kind).length : 0; }
+// per-tick effects of owned sites: repair heals ships within 50 nm of a repair site at 2 hp/hr; resupply refills a missile
+// stock at 1 per 10 min cap starting load.  (rearm and picture read siteBonus() where they are consumed.)
+function stepSiteEffects(dt){
+  if(!S.lv || !S.lv.sites || !S.lv.sites.length) return;
+  const repairs = S.lv.sites.filter(s=>s.owner && s.bonus === 'repair');
+  if(repairs.length) for(const u of S.units) if(u.alive && u.T.ship && u.hp0 && u.hp < u.hp0)
+    for(const r of repairs) if(u.side === r.owner && dist(u, r) <= 50){ u.hp = Math.min(u.hp0, u.hp + 2 * dt / 60); break; }
+  const resups = S.lv.sites.filter(s=>s.owner && s.bonus === 'resupply');
+  if(resups.length){ S.lv.sitesResupT = (S.lv.sitesResupT||0) + dt;
+    if(S.lv.sitesResupT >= 10){ S.lv.sitesResupT = 0;
+      for(const u of S.units) if(u.alive && u.T.ship && u.asm0 != null && u.asm < u.asm0)
+        for(const r of resups) if(u.side === r.owner && dist(u, r) <= 50){ u.asm = Math.min(u.asm0, u.asm + 1); break; } } }
+}
 
 function stepBody(dtMin){
   S.t += dtMin;
@@ -13475,6 +13488,7 @@ function stepBody(dtMin){
   stepAntiLeaderTruce();
   stepL12BlueNavalStrike();
   stepStrategicSites();
+  stepSiteEffects(dtMin);
   buildCaches();
 
   // each command's war plan: whether it keeps it, and the lift in port sailing
