@@ -28336,7 +28336,7 @@ function frameBody(now){
 // between days (campSave) is a different thing and stays as it was.
 const SAVE = {ver:1, slots:['1', '2', '3'], auto:'auto', every:10, pre:'falconsweep.save.', idx:'falconsweep.saves'};
 function saveRoots(){
-  return {S, CAMP, VFA, NSQ, KDD_PLAN, FFGR_PLAN, TCC_PLAN, KH6_PLAN, ISL_AX, uid, wd:[withdrawalActive, withdrawalEndTime]};
+  return {S, CAMP, VFA, NSQ, KDD_PLAN, FFGR_PLAN, TCC_PLAN, KH6_PLAN, ISL_AX, uid, wd:[withdrawalActive, withdrawalEndTime], GWAR_STATE};
 }
 function saveEnc(root){
   const ids = new Map(), nodes = [], typeKey = new Map();
@@ -28447,6 +28447,7 @@ function saveInstall(R){
   SAVE_FIX = fix; saveFix();
   VFA = R.VFA; NSQ = R.NSQ; KDD_PLAN = R.KDD_PLAN; FFGR_PLAN = R.FFGR_PLAN; TCC_PLAN = R.TCC_PLAN; KH6_PLAN = R.KH6_PLAN; ISL_AX = R.ISL_AX;
   uid = R.uid; withdrawalActive = R.wd[0]; withdrawalEndTime = R.wd[1];
+  if(R.GWAR_STATE) GWAR_STATE = R.GWAR_STATE;
   S.gate = null; S.sel = []; S.autoAt = S.t + SAVE.every; S.speed = 0;
   S.pings = []; S.gunFx = [];
   if(S.tut2) tut2Resume();                                          // the picture's own short-lived effects run on the screen's clock, not the war's
