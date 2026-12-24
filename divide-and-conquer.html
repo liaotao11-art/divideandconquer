@@ -4544,7 +4544,9 @@ function stepBomber(u, dt){
       if(n <= 0){ u.alive = false; u.departed = 1; u.backAt = null; S.sel = S.sel.filter(i=>i!==u.id);
         sayBlue(u.cs+' is home, and the theatre is out of LRASMs to rearm her with.', 'bad'); return; }
       u.alive = false; u.departed = 1; u.rearmLoad = load; u.rearmN = n;
-      u.backAt = S.t + bomberTurn(); (S.bombHome = S.bombHome || []).push(u);
+      // rearm site bonus: each held rearm site shaves 20% off this side's turnaround
+      const rb = (S.lv && S.lv.sites) ? S.lv.sites.filter(s=>s.owner === u.side && s.bonus === 'rearm').length : 0;
+      u.backAt = S.t + bomberTurn() * Math.max(0.3, 1 - 0.2 * rb); (S.bombHome = S.bombHome || []).push(u);
       S.sel = S.sel.filter(i=>i!==u.id);
       const st = u.station || BOMBERS.at[0], back = Math.round(bomberTurn() + Math.hypot(W + 40 - st[0], clamp(st[1], 320, H-20) - st[1])/u.T.cruise);
       sayBlue(u.cs+' has fired out and is going home to rearm — back on station in about '+back+' minutes, with '+WPN[WLD(load)].name+'s.', '');
@@ -18692,6 +18694,17 @@ function draw(){
   // the part of the plot that stands still, from its cache while the view does
   drawBG();
 
+  // strategic sites: faint circle + name for each, in the owner's side colour or grey if unheld
+  if(S.lv && S.lv.sites && S.lv.sites.length){
+    ctx.save(); ctx.lineWidth = 1;
+    for(const st of S.lv.sites){
+      const col = st.owner ? (FORCES.TEAMS[st.owner] ? FORCES.TEAMS[st.owner].color : '#888') : '#666';
+      const [cx, cy] = w2s(st.x, st.y); const rpx = st.r * cw / Math.max(1, BX1 - BX0);
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(cx, cy, rpx, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.8; ctx.fillStyle = col; ctx.font = mf(9); ctx.fillText(st.name+(st.owner ? '' : ' · unheld'), cx + 4, cy - rpx - 3);
+    }
+    ctx.restore();
+  }
   // how many of theirs are on the ground at each field being refuelled and rearmed
   if(S.redGround && S.redGround.length && labelFade() > 0){
     const n = GEO.bases.map(()=>0);
