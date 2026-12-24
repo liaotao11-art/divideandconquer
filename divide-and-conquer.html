@@ -18449,6 +18449,8 @@ function say(text, kind, lvl){
     kind = kind === 'bad' ? 'win' : kind === 'good' ? 'bad' : kind === 'red' ? 'mine' : kind;
   if(S) (S.log = S.log || []).push({text, kind, t:S.t, lvl:lvl || (S.inStep ? '' : 'you')});
   if(lvl === 'lo' || (lvl !== 'hi' && S && S.inStep)) return;
+  // announcer: radio squelch before the toast, then a chime for good news or an alert for bad
+  sfxPlay('squelch', 'voice'); if(kind === 'good') sfxPlay('chime', 'voice'); else if(kind === 'bad') sfxPlay('alert', 'alert');
   toast(brief(text), kind);
 }
 const TOAST_PHONE = window.matchMedia ? window.matchMedia('(max-width:640px), (max-height:480px)') : {matches:false};
