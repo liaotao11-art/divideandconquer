@@ -13254,17 +13254,31 @@ function stepGreyScaffold(){
 // hostility on paper.
 function stepAntiLeaderTruce(){
   if(!(S.lv && S.lv.id && S.lv.id.slice(1) === '12')) return;
-  const sides = ['blue', 'red', 'grey'], start = {blue:0, red:0, grey:0}, left = {blue:0, red:0, grey:0};
+  const sides = ['blue', 'red', 'grey'], NAME = {blue:'Blue', red:'Red', grey:'the Grey Team'}, start = {blue:0, red:0, grey:0}, left = {blue:0, red:0, grey:0};
   for(const u of S.units) if(u.cmdAsset){ start[u.side] = (start[u.side]||0) + 1; if(u.alive) left[u.side] = (left[u.side]||0) + 1; }
   let top = null, topR = -1;
   for(const s of sides){ const r = start[s] ? left[s]/start[s] : 0; if(r > topR + 0.001){ topR = r; top = s; } else if(Math.abs(r - topR) < 0.001){ top = null; } }
   S.truces = S.truces || [];
   const bands = sides.filter(s=>s !== top);
+  const me = S.cfg && S.cfg.side;
   if(top && bands.length === 2){
     const a = bands[0], b = bands[1];
     let tr = S.truces.find(k=>(k.a === a && k.b === b) || (k.a === b && k.b === a));
-    if(!tr){ tr = {a, b, from:S.t, until:S.t + 2}; S.truces.push(tr); }
-    else { tr.until = Math.max(tr.until, S.t + 2); }
+    if(!tr){
+      tr = {a, b, from:S.t, until:S.t + 2, antiLeader:1}; S.truces.push(tr);
+      if(me === a || me === b) sayMine(NAME[top]+' is ahead: '+NAME[a]+' and '+NAME[b]+' are holding fire on each other for now.', 'warn');
+      else if(me === top) sayMine(NAME[a]+' and '+NAME[b]+' are holding fire on each other while you are ahead.', 'bad');
+    } else {
+      tr.until = Math.max(tr.until, S.t + 2);
+    }
+  }
+  // the truce lapses by itself (its `until` goes past): let the player know when it does
+  for(let i=S.truces.length-1;i>=0;i--){
+    const k = S.truces[i];
+    if(k.antiLeader && S.t >= k.until + 0.001 && !k.ended){
+      k.ended = 1;
+      if(me === k.a || me === k.b) sayMine(NAME[k.a]+' and '+NAME[k.b]+' are fighting each other again.', 'warn');
+    }
   }
 }
 
