@@ -12912,18 +12912,29 @@ function gwarStep(){
     else { own.sort((a,b)=>b.str - a.str); own[0].str += 30; }
   }
   // move: for each force, step one region closer to its chosen target.  A force that already shares a region with a
-  // hostile force stays put so the two can fight this turn.
+  // hostile force stays put so the two can fight this turn.  Target choice follows the side's strategic doctrine:
+  //   Red swarms the nearest foe's largest force or asset;
+  //   Blue steers to the weakest hostile cmd asset first (preserves HVA);
+  //   Grey vultures: picks the side with the lowest total strength to hit.
   for(const f of g.forces){
     if(f.str <= 0) continue;
     const hostileHere = g.forces.some(o=>o !== f && o.str > 0 && o.region === f.region && o.side !== f.side);
     if(hostileHere) continue;
     const foes = ['blue','red','grey'].filter(s=>s !== f.side);
-    const tgts = foes.flatMap(s=>g.cmdAssets[s]).filter(a=>a.region !== f.region);
-    if(!tgts.length){ continue; }
+    let preferred = null;
+    if(f.side === 'grey'){                        // vulture: whichever side has the lowest total strength
+      const strSum = {}; for(const s of foes) strSum[s] = g.forces.filter(x=>x.side === s).reduce((a,x)=>a + Math.max(0,x.str), 0);
+      preferred = foes.sort((a,b)=>strSum[a] - strSum[b])[0];
+    } else if(f.side === 'blue'){                 // preserves HVA: pick the side with fewest cmd assets (easier to finish)
+      preferred = foes.sort((a,b)=>g.cmdAssets[a].length - g.cmdAssets[b].length)[0];
+    }                                             // red: no preference, goes for nearest -- swarming behaviour
+    const tgts = (preferred ? g.cmdAssets[preferred] : foes.flatMap(s=>g.cmdAssets[s])).filter(a=>a.region !== f.region);
+    const useTgts = tgts.length ? tgts : foes.flatMap(s=>g.cmdAssets[s]).filter(a=>a.region !== f.region);
+    if(!useTgts.length){ continue; }
     // BFS one step toward the nearest target region
     const q = [[f.region, []]], seen = new Set([f.region]); let path = null;
     while(q.length && !path){ const [r, pth] = q.shift();
-      if(tgts.some(t=>t.region === r)){ path = pth; break; }
+      if(useTgts.some(t=>t.region === r)){ path = pth; break; }
       for(const nb of GWAR.regions[r].adj) if(!seen.has(nb)){ seen.add(nb); q.push([nb, pth.concat(nb)]); } }
     if(path && path.length){ f.region = path[0]; f.moves.push({t:g.turn, to:path[0]}); }
   }
