@@ -4152,6 +4152,9 @@ const WPN = {
   // land attack, for the strikes you order on the island's batteries commanding Red Team (GND_W)
   KD88: {spd:9.5, rng:97, gnd:1, name:'KD-88'},   // the YJ-83's land-attack sibling: subsonic, a TV seeker flown in over the datalink, about 180 km
   JASSM:{spd:8.5, rng:500, gnd:1, lo:1, name:'JASSM-ER'},  // AGM-158B on the B-1B: low, stealthy, ~925 km, for mainland batteries and airfields
+  // AGM-183 ARRW: an air-launched hypersonic on the B-1B. Boosts, glides at Mach 5+, around 1,000 nm.
+  // In L12 the Lancers carry it to put a strike on the Grey carriers from outside their CAP ring.
+  ARRW: {spd:50, rng:600, asm:1, lo:1, dmg:2, name:'ARRW'},
   // Hsiung Feng III, the island's own: a ramjet, Mach 2.5 low over the water, about 150 km (81 nm)
   HF3:  {spd:27, rng:81,  asm:1, skim:1, isle:1, dmg:1, name:'Hsiung Feng III'},
   // Hsiung Feng II, the Ching-kuo's air-launched anti-ship missile: subsonic, sea-skimming, with an
@@ -4577,7 +4580,7 @@ function stepBomber(u, dt){
   moveTo(u, dt, false);
 }
 // the weapon a B-1B's load fires
-function WLD(load){ return load === 'JASSM' ? 'JASSM' : 'LRASM'; }
+function WLD(load){ return load === 'JASSM' ? 'JASSM' : load === 'ARRW' ? 'ARRW' : 'LRASM'; }
 // a B-1B back on station with a fresh load, once her turnaround is up
 function stepBombersBack(){
   if(!S.bombHome || !S.bombHome.length) return;
@@ -11305,10 +11308,12 @@ const LEVELS = {
     waves:{blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep from Alaska'},
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'},
                  {at:90, units:{B1B:2}, from:'east', every:90, count:5, opts:{load:'LRASM'}, label:'B-1B pair from off the map'},
-                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'LRASM'}, order:{at:'g_sea'}, label:'B-1B anti-Habakkuk raid'}],
+                 {at:105, units:{F22:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'F-22 SEAD sweep ahead of the hypersonic strike'},
+                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'ARRW'}, order:{at:'g_sea'}, label:'B-1B ARRW hypersonic strike at Habakkuk'}],
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
                 {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
+                {at:135, units:{J20:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'J-20 SEAD sweep ahead of the northern raid'},
                 {at:150, units:{H6K:2}, from:'north', every:120, count:3, opts:{load:'YJ12'}, order:{at:'g_sea'}, label:'H-6J northern raid at Habakkuk'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
@@ -11376,6 +11381,7 @@ const LEVELS = {
     waves:{red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
                 {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
+                {at:135, units:{J20:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'J-20 SEAD sweep ahead of the northern raid'},
                 {at:150, units:{H6K:2}, from:'north', every:120, count:3, opts:{load:'YJ12'}, order:{at:'g_sea'}, label:'H-6J northern raid at Habakkuk'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
@@ -11383,7 +11389,8 @@ const LEVELS = {
            blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep from Alaska'},
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'},
                  {at:90, units:{B1B:2}, from:'east', every:90, count:5, opts:{load:'LRASM'}, label:'B-1B pair from off the map'},
-                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'LRASM'}, order:{at:'g_sea'}, label:'B-1B anti-Habakkuk raid'}],
+                 {at:105, units:{F22:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'F-22 SEAD sweep ahead of the hypersonic strike'},
+                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'ARRW'}, order:{at:'g_sea'}, label:'B-1B ARRW hypersonic strike at Habakkuk'}],
            grey:[{at:60, units:{MIG29K:4}, from:'north', every:90, count:4, label:'MiG-29K harass'},
                  {at:90, units:{YF23:2, SU47:2}, from:'north', every:120, count:3, label:'YF-23 raid'}]},
     home:{red:'west', blue:'east', grey:'north'}, ai:{blue:'defensive', grey:'raider'},
@@ -11446,10 +11453,12 @@ const LEVELS = {
            blue:[{at:30, units:{F22:4}, from:'east', every:30, count:15, label:'F-22A sweep'},
                  {at:60, units:{F35:4}, from:'east', every:60, count:7, label:'F-35A strike'},
                  {at:90, units:{B1B:2}, from:'east', every:90, count:5, opts:{load:'LRASM'}, label:'B-1B pair from off the map'},
-                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'LRASM'}, order:{at:'g_sea'}, label:'B-1B anti-Habakkuk raid'}],
+                 {at:105, units:{F22:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'F-22 SEAD sweep ahead of the hypersonic strike'},
+                 {at:120, units:{B1B:2}, from:'north', every:120, count:3, opts:{load:'ARRW'}, order:{at:'g_sea'}, label:'B-1B ARRW hypersonic strike at Habakkuk'}],
            red:[{kind:'salvo', missile:'DF26', n:4, at:60, every:120, count:4},
                 {at:30, units:{J20:4}, from:'west', every:30, count:15, label:'J-20 sweep'},
                 {at:60, units:{H6K:2}, from:'west', every:60, count:8, opts:{load:'YJ12'}, label:'H-6J anti-ship strike'},
+                {at:135, units:{J20:4}, from:'north', every:120, count:3, order:{at:'g_sea'}, label:'J-20 SEAD sweep ahead of the northern raid'},
                 {at:150, units:{H6K:2}, from:'north', every:120, count:3, opts:{load:'YJ12'}, order:{at:'g_sea'}, label:'H-6J northern raid at Habakkuk'},
                 {at:120, units:{FLK:2}, from:'west', every:30, count:12, order:{kind:'cap', zone:'icelane'}, label:'J-16 icelane CAP'},
                 {at:120, units:{KJ500:1}, from:'west', every:0, count:1, order:{kind:'orbit', at:'icelane_hub'}, label:'Icelane AEW'},
