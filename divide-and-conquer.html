@@ -10599,6 +10599,8 @@ const LEVELS = {
     brief:'Pratas Island sits 400 km south-west of Taiwan, with a small garrison and a coastal radar. Two Sky Bow III batteries guard the airstrip, two Kee Lung destroyers and four Cheng Kung frigates stand offshore. Red is sending J-16s armed with YJ-83K anti-ship missiles, then H-6J bombers, and finally a pair of Type 052D destroyers with CJ-10 cruise missiles aimed at the airstrip and radar. Hold for three hours.',
     points:{pratas:[-6, 390], fleet:[-50, 410], radar:[10, 385], airstrip:[-20, 395], battery1:[-15, 388], battery2:[5, 392]},
     zones:{},
+    sites:{pratasPort:{name:'Pratas Port', x:-10, y:398, r:35, bonus:'repair', owner:'blue'},
+           pratasRadar:{name:'Pratas Radar', x:10, y:385, r:30, bonus:'picture', owner:'blue'}},
     start:{blue:[{take:{SAM:2}, at:'battery1', opts:{sys:'TK3'}, label:'Sky Bow III batteries'},
                  {take:{RDRC:1}, at:'radar', tag:'radar', label:'Pratas radar'},
                  {take:{SITE_A:1}, at:'airstrip', tag:'airstrip', label:'Pratas airstrip'},
@@ -11542,7 +11544,9 @@ function levelStart(id){
   S.budDeck = []; S.budAt = []; S.cas = []; S.isleShut = 0; S.baseShut = 0;      // nothing of the war's own opening is left
   S.sides = L.sides.slice();
   S.truces = L.truces ? L.truces.map(t=>Object.assign({}, t)) : [];
-  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}, kc:{}};
+  S.lv = {id, turn:[], kills:{}, lost:{}, down:{}, sunk:{}, obj:[], result:null, grp:{}, downBy:{}, sunkBy:{}, subBy:{}, escaped:{}, kc:{}, sites:[]};
+  // strategic sites (ports, airfields, radar stations, depots): one bonus a site, held by whoever dominates the circle for 15 min
+  if(L.sites) for(const [sid, sd] of Object.entries(L.sites)) S.lv.sites.push({id:sid, name:sd.name, x:sd.x, y:sd.y, r:sd.r||40, bonus:sd.bonus||'rearm', owner:sd.owner||null, lead:null, since:null});
   S.vmap = new Map();                                          // every unit's lasting identity this level, for veteran kill credit
   S.lv.waves = wavePlan(L);
   vetPool(L);                                                  // the core-force pool, before units are placed: levelAdd pops from it
@@ -13317,6 +13321,27 @@ function stepL12BlueNavalStrike(){
     sayMine('Blue destroyers fire CPS hypersonics at Grey.', 'good');
   }
 }
+// strategic sites: each named site is held by whoever dominates its circle for 15 min. A held site gives a bonus to its owner
+// (rearm: aircraft turn round faster at any field; repair: ships heal 2 hp/hr; picture: owner's sensor reach +20%; resupply:
+// ships refill one missile every 10 min, up to their starting load). Checked once a minute, cheap.
+function stepStrategicSites(){
+  if(!S.lv || !S.lv.sites || !S.lv.sites.length) return;
+  if((S.lv.sitesNext||0) > S.t) return;
+  S.lv.sitesNext = S.t + 1;
+  for(const st of S.lv.sites){
+    const inRing = S.units.filter(u=>u.alive && dist(u, st) <= st.r && (u.T.ship || u.T.sub || u.T.fighter || u.T.bomber || u.T.aew));
+    const by = {blue:0, red:0, grey:0};
+    for(const u of inRing) by[u.side] = (by[u.side]||0) + (u.T.ship ? 3 : u.T.aew ? 2 : 1);
+    let lead = null, best = 0; for(const sd of ['blue','red','grey']) if(by[sd] > best){ best = by[sd]; lead = sd; }
+    if(!lead){ st.lead = null; st.since = null; continue; }
+    if(lead === st.lead){ if(S.t - st.since >= 15 && st.owner !== lead){
+      st.owner = lead; const mySide = greyPlay() ? 'grey' : redPlay() ? 'red' : 'blue';
+      sayMine(st.name+' is held by '+SIDE_NM[lead]+' now ('+st.bonus+').', lead === mySide ? 'good' : 'bad'); } }
+    else { st.lead = lead; st.since = S.t; }
+  }
+}
+// site bonuses applied where they matter
+function siteBonus(side, kind){ return S.lv && S.lv.sites ? S.lv.sites.filter(s=>s.owner === side && s.bonus === kind).length : 0; }
 
 function stepBody(dtMin){
   S.t += dtMin;
@@ -13326,6 +13351,7 @@ function stepBody(dtMin){
   }
   stepAntiLeaderTruce();
   stepL12BlueNavalStrike();
+  stepStrategicSites();
   buildCaches();
 
   // each command's war plan: whether it keeps it, and the lift in port sailing
