@@ -8,12 +8,12 @@ Per-run max clock: 240 min (the AI's eliminate objective ends the level when one
 
 | Seed | Viewer | Over | Ended (min) | Fielded B / R / G | Killed B / R / G | cmd left / start B / R / G | Lead (by ratio) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | blue | yes | 289 | 295 / 215 / 483 | 281 / 167 / 411 | 0/6 / 3/5 / 7/7 | grey |
-| 2 | red | no | 500 | 332 / 214 / 729 | 313 / 183 / 636 | 3/6 / 3/6 / 7/7 | grey |
-| 3 | grey | no | 500 | 288 / 172 / 824 | 276 / 144 / 698 | 2/6 / 3/5 / 7/7 | grey |
-| 11 | blue | no | 500 | 626 / 203 / 819 | 552 / 159 / 716 | 3/6 / 3/5 / 7/7 | grey |
-| 22 | red | no | 500 | 351 / 205 / 800 | 340 / 173 / 700 | 2/6 / 3/6 / 7/7 | grey |
-| 33 | grey | no | 500 | 306 / 183 / 826 | 290 / 155 / 699 | 3/6 / 3/5 / 7/7 | grey |
+| 1 | blue | yes | 287 | 295 / 223 / 492 | 281 / 164 / 409 | 0/6 / 3/5 / 7/7 | grey |
+| 2 | red | no | 500 | 340 / 209 / 710 | 320 / 178 / 619 | 3/6 / 3/6 / 7/7 | grey |
+| 3 | grey | no | 500 | 309 / 174 / 831 | 290 / 150 / 700 | 2/6 / 3/5 / 7/7 | grey |
+| 11 | blue | no | 500 | 625 / 185 / 748 | 550 / 155 / 664 | 3/6 / 3/5 / 6/7 | grey |
+| 22 | red | no | 500 | 354 / 206 / 781 | 338 / 182 / 684 | 2/6 / 3/6 / 6/7 | grey |
+| 33 | grey | no | 500 | 313 / 180 / 820 | 293 / 156 / 695 | 3/6 / 3/5 / 6/7 | grey |
 
 Wins (full elimination): Blue 0, Red 0, Grey 0, Draw 6.
 Lead (most cmdAssets at run end): Blue 0, Red 0, Grey 6, Tie 0.
