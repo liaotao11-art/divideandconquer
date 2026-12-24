@@ -12850,6 +12850,9 @@ function campaignWon(team){ return !!PROG[team].won[{blue:'B', red:'R', grey:'G'
 // ---- Global War (Phase 10 scaffold): 19 regions, task forces that move a day at a time, strategic AI and auto-resolve.
 // Battles play on the region's theatre; two-AI battles auto-resolve from strength ratings.  The world map, routes and
 // strategic AI layer on top of this data in later commits.
+// chokepoint regions: a force moving through pays a strength tax.  The holder (whoever last battled-and-won there, or
+// has forces there unopposed) is the beneficiary; passing hostile forces lose 10% strength per turn in transit.
+const GWAR_CHOKE = {malacca:'Malacca', panama:'Panama', horn:'Bab-el-Mandeb', arctic:'Bering Strait'};
 const GWAR = {
   regions:{
     taiwan:   {name:'Taiwan Strait',             theatre:'strait',   adj:['yellow','scs','luzon','jsouth']},
@@ -12936,7 +12939,12 @@ function gwarStep(){
     while(q.length && !path){ const [r, pth] = q.shift();
       if(useTgts.some(t=>t.region === r)){ path = pth; break; }
       for(const nb of GWAR.regions[r].adj) if(!seen.has(nb)){ seen.add(nb); q.push([nb, pth.concat(nb)]); } }
-    if(path && path.length){ f.region = path[0]; f.moves.push({t:g.turn, to:path[0]}); }
+    if(path && path.length){
+      // chokepoint tax: moving into a chokepoint region that another side owns costs 10% strength
+      const next = path[0]; if(GWAR_CHOKE[next]){
+        const owner = (g.chokeOwner||{})[next];
+        if(owner && owner !== f.side){ f.str = Math.round(f.str * 0.9); g.log.push({t:g.turn, r:next, choke:next, taxed:f.side, owner}); } }
+      f.region = next; f.moves.push({t:g.turn, to:next}); }
   }
   // resolve: any two forces of hostile sides in the same region fight
   for(const r of Object.keys(g.regions)){
@@ -12953,6 +12961,7 @@ function gwarStep(){
     // smaller sides sitting out this round (3-way tie in a region) keep their strength but are noted
     for(let i=2;i<agg.length;i++) g.log.push({t:g.turn, r, bystander:agg[i].side});
     g.log.push({t:g.turn, r, w:res.winner, loser:res.winner === A.side ? B.side : A.side});
+    if(GWAR_CHOKE[r]){ (g.chokeOwner = g.chokeOwner || {})[r] = res.winner; }
     // any command asset of the losing side in this region is captured by the winner
     const loser = res.winner === A.side ? B.side : A.side;
     for(const ast of g.cmdAssets[loser].slice()) if(ast.region === r){
