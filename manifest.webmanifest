@@ -1,0 +1,19 @@
+{
+  "name": "Divide & Conquer: Indo-Pacific",
+  "short_name": "Divide & Conquer",
+  "description": "A three-sided Indo-Pacific campaign RTS across 36 levels — Blue, Red, and the never-built Grey Team.",
+  "start_url": "./divide-and-conquer.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#070B11",
+  "theme_color": "#070B11",
+  "lang": "en",
+  "categories": ["games", "strategy"],
+  "icons": [
+    { "src": "pwa/icons/icon-192.png",          "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icons/icon-512.png",          "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "pwa/icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "pwa/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- deep-ocean theatre background with a faint radial highlight -->
+  <defs>
+    <radialGradient id="sea" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#1A2638"/>
+      <stop offset="60%" stop-color="#0C1422"/>
+      <stop offset="100%" stop-color="#050A12"/>
+    </radialGradient>
+    <linearGradient id="horizon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3D5B7C" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#3D5B7C" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="0.6"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="88" ry="88" fill="url(#sea)"/>
+  <rect x="0" y="100" width="512" height="200" fill="url(#horizon)"/>
+
+  <!-- the three-way radar fan: three faint sweeps in team colours, hinting at the three sides -->
+  <g opacity="0.14" transform="translate(256 256)">
+    <path d="M0 0 L -170 -100 A 196 196 0 0 1 -72 -182 Z" fill="#8FB9CE"/>
+    <path d="M0 0 L 72 -182 A 196 196 0 0 1 170 -100 Z" fill="#E8825C"/>
+    <path d="M0 0 L -14 196 A 196 196 0 0 1 -112 161 Z" fill="#B79BEA"/>
+  </g>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#1E3550" stroke-width="2" opacity="0.5"/>
+  <circle cx="256" cy="256" r="128" fill="none" stroke="#1E3550" stroke-width="1" opacity="0.4"/>
+
+  <!-- YF-23 Black Widow II planform in Grey Team violet, top-down, nose up -->
+  <g transform="translate(256 258)" filter="url(#soft)">
+    <!-- diamond planform: nose, outer wing tips, trailing-edge diamond -->
+    <path d="M 0 -150
+             L 24 -92
+             L 118 -14
+             L 150 32
+             L 108 50
+             L 42 24
+             L 20 70
+             L 8 118
+             L -8 118
+             L -20 70
+             L -42 24
+             L -108 50
+             L -150 32
+             L -118 -14
+             L -24 -92 Z"
+          fill="#B79BEA" stroke="#D7C4F2" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- fuselage spine and canopy -->
+    <path d="M 0 -150 L 10 -40 L 10 80 L -10 80 L -10 -40 Z" fill="#8F72C8"/>
+    <ellipse cx="0" cy="-70" rx="9" ry="22" fill="#F0E6FF" opacity="0.9"/>
+    <!-- intake shadow lines -->
+    <path d="M -18 -36 L -40 -12" stroke="#7658B3" stroke-width="2" opacity="0.7"/>
+    <path d="M 18 -36 L 40 -12" stroke="#7658B3" stroke-width="2" opacity="0.7"/>
+    <!-- V-tail hint -->
+    <path d="M -16 46 L -34 76 L -22 46 Z" fill="#8F72C8"/>
+    <path d="M 16 46 L 34 76 L 22 46 Z" fill="#8F72C8"/>
+    <!-- exhaust slot -->
+    <rect x="-10" y="82" width="20" height="8" fill="#E6D4FF" opacity="0.85"/>
+  </g>
+
+  <!-- title band -->
+  <g font-family="'Helvetica Neue', 'Arial', sans-serif" text-anchor="middle">
+    <text x="256" y="440" font-size="38" font-weight="800" letter-spacing="3" fill="#CFD8E4">DIVIDE &amp;</text>
+    <text x="256" y="478" font-size="34" font-weight="800" letter-spacing="3" fill="#B79BEA">CONQUER</text>
+  </g>
+</svg>
