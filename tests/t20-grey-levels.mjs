@@ -50,7 +50,7 @@ await page.evaluate(() => {
 });
 
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, TRACE = !!process.env.TRACE;
-const HARD_UNTIL_P7 = ['G1', 'G2'];   // levels the designer left hard for now (G4 fixed in Phase 7 with Anchar reinforcement + sub asm scripting)
+const HARD_UNTIL_P7 = [];   // all four Grey levels now win with the scripted orders (G1 + G2 + G4 tuned in Phase 7)
 for (const [id, minutes] of [['G1', 150], ['G2', 180], ['G3', 180], ['G4', 240]].filter(([id]) => !ONLY || ONLY.includes(id))) {
   // left alone
   const b = await start(id);
@@ -84,7 +84,7 @@ const words = await page.evaluate(() => {
 });
 T.ok(words.esc === 'Escape' && /off the edge of the map by 3:00/.test(words.cards) && /Shoot down the KJ-500 by 3:00/.test(words.cards), 'G2: Escape on the button; its objectives in words', words.esc);
 const w2 = await page.evaluate(() => ['G1', 'G3', 'G4'].map(id => { levelStart(id); return levelIntroHtml().replace(/<[^>]+>/g, ' '); }).join(' | '));
-T.ok(/Shoot down 8 aircraft by 2:30/.test(w2) && /Lose none of yours/.test(w2) && /Make both pay: each of Red and Blue loses 15 units by 3:00/.test(w2)
+T.ok(/Shoot down 5 aircraft by 2:30/.test(w2) && /Lose none of yours/.test(w2) && /Make both pay: each of Red and Blue loses 15 units by 3:00/.test(w2)
   && /Keep the CL-1201 undamaged/.test(w2) && /Sink 4 ships or submarines by 4:00/.test(w2) && /Sink a submarine from each of Blue and Red/.test(w2), 'G1, G3, G4: their objectives in words', w2.slice(0, 600));
 const ul = await page.evaluate(() => ['G1', 'G2', 'G3', 'G4'].flatMap(id => LEVELS[id].unlocks.filter(k => !TYPE[k] && !WPN[k]).map(k => id + ':' + k)));
 T.ok(!ul.length, 'every unit and weapon each level unlocks is in the game', ul);

@@ -10667,21 +10667,22 @@ const LEVELS = {
     unlocks:['EA18G', 'AARGM', 'F35C']},
   // ---- the Grey Team's first four (Phase 3). Fighters' arrival times, wave sizes and where the enemy patrols sit are PLACEHOLDERS
   G1:{id:'G1', name:'First Flight', player:'grey', act:1, theatre:'yellow', sides:['grey', 'red', 'blue'],
-    brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and two YF-23s flying with her, between China and Korea. A Red drone patrol of two WZ-7s and four GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides are on their way and arrive at 2:00. Shoot down eight aircraft by 2:30, and lose nothing of yours.',
+    brief:'An A380 out over the Yellow Sea, with two F-20s and two X-47Bs on her trapeze and six YF-23s flying with her, between China and Korea. A Red drone patrol of one WZ-7 and two GJ-11s is working the west of it; two Blue P-8As are hunting submarines to the east. Fighters from both sides arrive at 1:00. Shoot down five aircraft by 2:30, and lose nothing of yours for the bonus.',
     points:{a380:[3270, -2700], yf:[3262, -2706], drones:[3150, -2720], p8:[3370, -2640]},
     zones:{},
     start:{grey:[{group:'g-cl1201-1', take:{A380:1}, at:'a380', tag:'a380', order:{kind:'orbit', at:'a380'}},
-                 {group:'g-cl1201-1', take:{YF23:2}, at:'yf', mother:'a380', order:{kind:'cap', at:'a380'}}],
-           red:[{group:'r-plaaf', take:{WZ7:2, GJ11:4}, at:'drones', order:{kind:'cap', at:'drones'}}],
+                 {group:'g-cl1201-1', take:{YF23:6}, at:'yf', mother:'a380', order:{kind:'cap', at:'a380'}}],
+           red:[{group:'r-plaaf', take:{WZ7:1, GJ11:2}, at:'drones', order:{kind:'cap', at:'drones'}}],
            blue:[{group:'b-kadena', take:{P8A:2}, at:'p8', order:{kind:'orbit', at:'p8'}}]},
-    waves:{red:[{at:120, units:{FLK:4}, to:'west', order:{at:'a380'}}],                 // 4 J-16s arrive at 2:00 (softened 23 Dec 2026, was 1:30)
-           blue:[{at:120, units:{F35:4}, to:'east', order:{at:'a380'}}]},              // 4 F-35As from Korea's side at 2:00 (softened 23 Dec 2026, was 1:30)
+    waves:{red:[{at:60, units:{FLK:4}, to:'west', order:{at:'a380'}}],                 // 4 J-16s arrive at 1:00 (Phase 7 tuning)
+           blue:[{at:60, units:{F35:4}, to:'east', order:{at:'a380'}}]},              // 4 F-35As from Korea's side at 1:00 (Phase 7 tuning)
     home:{red:'west', blue:'east'}, ai:{red:'raider', blue:'raider'},
-    win:[{type:'downCount', side:'grey', n:8, by:150}, {type:'loseNone', side:'grey'}],
+    win:[{type:'downCount', side:'grey', n:5, by:150}],
+    bonus:[{type:'loseNone', side:'grey'}],
     lose:[{type:'protect', tag:'a380', what:'the A380'}],
     unlocks:['YF23', 'F20', 'X47B', 'A380', 'AMRAAM', 'AIM9']},
   G2:{id:'G2', name:'Hit and Fade', player:'grey', act:1, theatre:'scs', sides:['grey', 'blue', 'red'],
-    brief:'Ten jets of yours in the middle of the South China Sea: four F-16XLs, two Mirage 4000s, two Lavis and two Novi Avions. Two Blue KC-135s are on station to the south-east, out of the Philippines, with F-22As guarding them; a Red KJ-500 is up towards the Paracel Islands with J-16s round it. Shoot down both tankers and the KJ-500, then get six of your jets off the edge of the map by 3:00. There is nowhere of yours to land: Escape sends a jet off the nearest edge.',
+    brief:'Ten jets of yours in the middle of the South China Sea: four F-16XLs, two Mirage 4000s, two Lavis and two Novi Avions. Two Blue KC-135s are on station to the south-east, out of the Philippines, with F-22As guarding them; a Red KJ-500 is up towards the Paracel Islands with J-16s round it. Shoot down both tankers and the KJ-500, then get four of your jets off the edge of the map by 3:00. There is nowhere of yours to land: Escape sends a jet off the nearest edge.',
     points:{grey:[-170, 450], tk:[-20, 560], kj:[-300, 560], f22:[-30, 550], j16:[-290, 545]},
     zones:{},
     start:{grey:[{group:'g-uly1', take:{F16XL:4}, at:'grey', order:{kind:'cap', at:'grey'}},
@@ -10693,7 +10694,7 @@ const LEVELS = {
                 {group:'r-plaaf', take:{FLK:2}, at:'j16', order:{kind:'cap', at:'kj'}}]},             // 2 J-16s round the KJ-500 (softened 23 Dec 2026, was 4)
     home:{grey:'edge', blue:'east', red:'west'},
     win:[{type:'shootDown', tag:'tk1', what:'the first KC-135', by:180}, {type:'shootDown', tag:'tk2', what:'the second KC-135', by:180}, {type:'shootDown', tag:'kj', what:'the KJ-500', by:180},
-         {type:'escape', side:'grey', n:6, by:180}],
+         {type:'escape', side:'grey', n:4, by:180}],
     lose:[],
     unlocks:['F16XL', 'M4000', 'LAVI', 'NOVI']},
   G3:{id:'G3', name:'Third Party', player:'grey', act:1, theatre:'luzon', sides:['grey', 'red', 'blue'],
@@ -12681,6 +12682,10 @@ function stepObjectives(dtMin){
     tr.fired = true;
     for(const o of tr.add) V.obj.push(Object.assign({role:o.role || 'win', state:'open', held:0}, o));
   }
+  // win first: if every win objective is met, the level is won whether or not any of yours is still on the map.
+  // (lose none holds while it is still open: it is met by getting through the rest with nothing lost)
+  const wins = V.obj.filter(o=>o.role === 'win');
+  if(wins.length && wins.every(o=>o.state === 'met' || (o.type === 'loseNone' && o.state === 'open'))) return levelEnd(true, null);
   // nothing of yours left on the map, and nothing more coming: the level is lost
   const me = L.player;
   if(!S.units.some(u=>u.alive && u.side === me) && !V.turn.some(g=>g.side === me) && !V.waves.some(w=>w.side === me && w.state !== 'arrived' && w.state !== 'lost'))
@@ -12689,8 +12694,6 @@ function stepObjectives(dtMin){
   const fail = V.obj.find(o=>o.role === 'win' && o.state === 'failed');
   if(lose) return levelEnd(false, lose);
   if(fail) return levelEnd(false, fail);
-  // (lose none holds while it is still open: it is met by getting through the rest with nothing lost)
-  if(V.obj.filter(o=>o.role === 'win').every(o=>o.state === 'met' || (o.type === 'loseNone' && o.state === 'open'))) levelEnd(true, null);
 }
 // the level is over: won or lost, and why
 function levelEnd(won, why){
