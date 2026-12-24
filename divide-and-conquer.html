@@ -12546,6 +12546,7 @@ function zoneAir(z, side){
 // the objectives, each step: met, failed, or still open; and the level's end
 function stepObjectives(dtMin){
   const L = lvDef(), V = S.lv;
+  const was = V.obj.map(o=>o.state);
   for(const o of V.obj){
     if(o.state !== 'open') continue;
     // time-window filter: skip evaluation outside the window
@@ -12685,6 +12686,10 @@ function stepObjectives(dtMin){
     const src = V.obj[tr.obj]; if(!src || src.state !== 'met') continue;
     tr.fired = true;
     for(const o of tr.add) V.obj.push(Object.assign({role:o.role || 'win', state:'open', held:0}, o));
+  }
+  // chime on a win objective that just turned met; a lower alert on a lose that just turned met
+  for(let i=0;i<was.length;i++) if(was[i] === 'open' && V.obj[i].state === 'met'){
+    if(V.obj[i].role === 'lose') sfxPlay('alert','alert'); else sfxPlay('chime','voice');
   }
   // win first: if every win objective is met, the level is won whether or not any of yours is still on the map.
   // (lose none holds while it is still open: it is met by getting through the rest with nothing lost)
@@ -15256,6 +15261,7 @@ function damageShip(t, dmg, m){
   t.hitAt = S.t;
   t.dmg = (t.dmg||0) + dmg;
   t.nHits = (t.nHits||0) + 1;                  // the hits themselves; dmg is what they weigh
+  sfxPlay('hit', 'sfx', {at:[t.x, t.y], fam:'ship'});
   if(t.lg != null){ S.stat.fleetHit = (S.stat.fleetHit||0) + 1; if(!(m && (m.torp || m.rkt || m.owa || m.mine))) S.stat.fleetMslHit = (S.stat.fleetMslHit||0) + 1; }
   if(t.T.amph){
     // a hit on a ship full of troops: a share of everyone aboard her, her troops included
