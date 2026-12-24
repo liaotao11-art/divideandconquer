@@ -13013,7 +13013,7 @@ function gwarStep(){
   const alive = ['blue','red','grey'].filter(s=>g.cmdAssets[s].length);
   if(alive.length <= 1){ g.done = true; g.victor = alive[0] || null; }
 }
-function greyOpen(){ return campaignWon('blue') || campaignWon('red'); }
+function greyOpen(){ return true; }                                   // Grey is open from the start in this build
 
 // ---- the technology filter. Each campaign unlocks its side's units and weapons level by level (the outline's New tech
 // column, by the game's type and weapon keys; a name the game has no key for stays as words). A level plays with what its

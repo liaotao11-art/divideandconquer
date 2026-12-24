@@ -14,7 +14,7 @@ for (const vp of [{ width: 1366, height: 1024 }, { width: 1920, height: 1080 }])
   const names = await page.$$eval('#teampick button.side em', els => els.map(e => e.textContent.trim()));
   T.ok(names.length === 3 && names.some(n => /BLUE/.test(n)) && names.some(n => /RED/.test(n)) && names.some(n => /GREY/.test(n)), `${tag}: team labels are Blue, Red and Grey`, names);
   const locked = await page.locator('#teampick button.side.locked').count();
-  T.ok(locked === 1, `${tag}: the Grey team starts locked`, { locked });
+  T.ok(locked === 0, `${tag}: all three teams are open from the start`, { locked });
   await page.click('#teampick button.side[data-team="blue"]');
   T.ok(await visible(page, '#lvlist'), `${tag}: the Blue campaign's level list opens`);
   const btns = await page.locator('#lvlist button.side').count();
