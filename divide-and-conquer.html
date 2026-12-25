@@ -18603,7 +18603,10 @@ function s2w(sx,sy){ return [(sx-cam.x)/cam.k, (sy-cam.y)/cam.k]; }
 // alone, the picture is squeezed to fit while taps are still read against the old size,
 // so a tap lands short of whatever it is aimed at.
 function resize(){
-  dpr = Math.min(window.devicePixelRatio||1, 2);
+  // Lift the pixel-ratio cap to 3 so Retina iPads and dense desktop panels draw at native
+  // resolution; set high-quality bilinear filtering when sprites are stretched between
+  // their cached zoom steps, so planes, ships and weapons read sharp instead of smeared.
+  dpr = Math.min(window.devicePixelRatio||1, 3);
   const r = cv.getBoundingClientRect();
   const ow = cw, oh = ch;
   cw = r.width; ch = r.height;
@@ -18611,6 +18614,8 @@ function resize(){
   if(cv.width !== nw) cv.width = nw;
   if(cv.height !== nh) cv.height = nh;
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.imageSmoothingEnabled = true;
+  if(ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
   if(!S) return;
   zoomTo = null;
   if(!cam.user || !ow || !oh) fitCam();
@@ -18893,23 +18898,26 @@ function draw(){
       continue;
     }
     const len = Math.max(L, m.asm || m.w==='R172' ? MSL_DASH + 1 : MSL_DASH), cx = Math.cos(m.hdg), cy = Math.sin(m.hdg);
-    ctx.strokeStyle = m.side==='blue' ? 'rgba(143,185,206,.95)' : 'rgba(224,161,56,.95)';
+    // missile dash takes its colour from the firing side, including Grey — no more a single amber for everything that is not Blue
+    ctx.strokeStyle = teamColor(m.side);
     ctx.lineWidth = m.w==='R172' ? 1.8 : m.asm ? 1.7 : 1.3;
     ctx.beginPath(); ctx.moveTo(x - cx*len, y - cy*len); ctx.lineTo(x, y); ctx.stroke();
   }
 
-  // the island's rockets, in flight
+  // the island's rockets, in flight — colour by the firing ship's side
   if(S.rkts && S.rkts.length){
-    ctx.fillStyle = 'rgba(203,216,224,.9)'; ctx.strokeStyle = 'rgba(127,201,166,.45)'; ctx.lineWidth = 1;
     for(const r of S.rkts){
+      const col = teamColor(r.side || 'blue');
+      // the smoke trail is a faded version of the side's colour; parse the hex to add alpha
+      const hex = col.replace('#',''), rr = parseInt(hex.slice(0,2),16), gg = parseInt(hex.slice(2,4),16), bb = parseInt(hex.slice(4,6),16);
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba('+rr+','+gg+','+bb+',0.45)'; ctx.lineWidth = 1;
       const f = clamp((S.t - r.t0)/(r.t1 - r.t0), 0, 1), dx = r.x1 - r.x0, dy = r.y1 - r.y0;
       const [ax,ay] = w2s(r.x0, r.y0), [bx,by] = w2s(r.x0 + dx*f, r.y0 + dy*f);
       ctx.beginPath(); ctx.moveTo(ax + (bx-ax)*Math.max(0, 1 - 0.35/(f+0.01)), ay + (by-ay)*Math.max(0, 1 - 0.35/(f+0.01))); ctx.lineTo(bx,by); ctx.stroke();
       const rp = mslPxm();
       if(MSL.GMLRS.L*rp >= MSL_MIN){                                  // close in, the rockets themselves
         const h = Math.atan2(dy, dx), b = null;
-        for(let k=0;k<3;k++){ ctx.save(); ctx.translate(bx + (k-1)*2*rp*0.25, by + ((k*7)%3 - 1)*2*rp*0.25); ctx.rotate(h); drawMsl('GMLRS', teamColor('blue'), rp, rp, b); ctx.restore(); }
-        ctx.fillStyle = 'rgba(203,216,224,.9)';
+        for(let k=0;k<3;k++){ ctx.save(); ctx.translate(bx + (k-1)*2*rp*0.25, by + ((k*7)%3 - 1)*2*rp*0.25); ctx.rotate(h); drawMsl('GMLRS', col, rp, rp, b); ctx.restore(); }
       } else
       for(let k=0;k<3;k++){ ctx.beginPath(); ctx.arc(bx + (k-1)*2, by + ((k*7)%3 - 1)*2, 1.3, 0, Math.PI*2); ctx.fill(); }
     }
@@ -23776,7 +23784,7 @@ for(const t of PACK_TYPES){
   AIR_DRAW[t] = T.flycv ? (c, s)=>{ ctx.save(); ctx.scale(1/s, 1/s); FORCES.drawCarrier(ctx, T.pack, {ppm:s*1.178*k, color:c}); ctx.restore(); }
     : (c, s)=>FORCES.drawGame(ctx, T.pack, c, s, 1.178);
 }
-const SPR_STEP = Math.log(1.04);
+const SPR_STEP = Math.log(1.02);                                       // tighter zoom steps so sprites stretch less between cache entries
 function sprAir(u, c, sc){
   const fn = AIR_DRAW[u.type]; if(!fn || !UI.spr) return false;
   const R0 = BIG_AIR[u.type] ? BIG_AIR[u.type].r : (SPR_R[u.type] || 16), half = R0*sc + 3;
@@ -29814,7 +29822,7 @@ function labFire(w, sh, tg){
     for(let i=0;i<n;i++) S.torps.push({id:uid++, x:sh.x, y:sh.y, hdg:Math.atan2(tg.y - sh.y, tg.x - sh.x) + (i - (n-1)/2)*0.08, tgt:tg.id, from:sh.id, side:sh.side, run:0});
     S.stat.torpFired = (S.stat.torpFired||0) + n;
   } else if(w === 'GMLRS'){
-    tg.phase = 'unload'; S.rkts.push({x0:sh.x, y0:sh.y, x1:tg.x, y1:tg.y, t0:S.t, t1:S.t + MLRS.flight, n, ship:tg.id, beach:null, from:sh.id});
+    tg.phase = 'unload'; S.rkts.push({x0:sh.x, y0:sh.y, x1:tg.x, y1:tg.y, t0:S.t, t1:S.t + MLRS.flight, n, ship:tg.id, beach:null, from:sh.id, side:sh.side});
   } else if(w === 'DF21' || w === 'DF26'){
     S.asbmLeft = Math.max(S.asbmLeft, n); S.df26Left = Math.max(S.df26Left, n);
     asbmLaunch(tg.x, tg.y, n, w === 'DF26' ? 'DF26' : null);
